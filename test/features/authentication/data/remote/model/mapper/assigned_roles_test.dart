@@ -18,4 +18,10 @@ void main() {
     expect(AuthMapper.mapMeResponseToDomain(user).roles,
         ['pengelola', 'nasabah']);
   });
+
+  test('rejects non-string session roles inside the mapping error boundary', () {
+    expect(() => AuthMapper.mapMeResponseToDomain({
+      'id': 'u1', 'role': 'pengelola', 'roles': ['pengelola', 42],
+    }), throwsA(isA<TypeError>()));
+  });
 }
