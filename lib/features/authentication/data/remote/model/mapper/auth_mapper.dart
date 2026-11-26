@@ -42,7 +42,7 @@ class AuthMapper {
       bankSampahNama: json['bank_sampah_nama']?.toString(),
       bankSampahStatus: json['bank_sampah_status']?.toString(),
       role: json['role']?.toString(),
-      roles: (json['roles'] as List?)?.cast<String>(),
+      roles: (json['roles'] as List?)?.map((role) => role as String).toList(),
       isPrimaryPengelola: json['is_primary_pengelola'] == true,
       noHp: json['no_hp']?.toString() ?? '',
       jenisKelamin: json['jenis_kelamin']?.toString() ?? '',
