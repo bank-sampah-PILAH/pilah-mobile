@@ -1,4 +1,6 @@
 import 'package:dartz/dartz.dart';
+import 'dart:async';
+import 'package:pilah_mobile/core/client/network_exception.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -49,5 +51,21 @@ void main() {
       expect(container.read(authenticationProvider), isA<AuthenticationFailure>(),
         reason: 'Invalid role list: $roles');
     }
+  });
+
+  test('does not submit the same role twice while activation is pending', () async {
+    final auth = account(roles: ['pengelola', 'nasabah']);
+    when(() => useCases.postLogin('ayu@example.test', 'secret'))
+      .thenAnswer((_) async => Right(auth));
+    await notifier.postLogin('ayu@example.test', 'secret');
+    final response = Completer<Either<NetworkException, AuthEntity>>();
+    when(() => useCases.selectRole('nasabah')).thenAnswer((_) => response.future);
+    final first = notifier.selectRole('nasabah');
+    final second = notifier.selectRole('nasabah');
+    expect(container.read(authenticationProvider),
+      isA<RoleSelectionRequired>().having((s) => s.isSubmitting, 'busy', isTrue));
+    response.complete(Right(account(role: 'nasabah', roles: auth.roles)));
+    await Future.wait([first, second]);
+    verify(() => useCases.selectRole('nasabah')).called(1);
   });
 }
