@@ -126,6 +126,21 @@ class AppRouterConfig {
         di<InviteTokenStore>().save(inviteToken);
       }
 
+      final accountState = ProviderScope.containerOf(context, listen: false)
+          .read(authenticationProvider);
+      if (accountState is RoleSelectionRequired) {
+        return path == ActiveRoleSelectionPage.route
+            ? null
+            : ActiveRoleSelectionPage.route;
+      }
+      if (path == ActiveRoleSelectionPage.route && accountState is Authenticated) {
+        return locationForAuthStep(
+          accountState.authEntity.nextStep,
+          role: accountState.authEntity.role,
+          hasPendingInvite: di<InviteTokenStore>().hasToken,
+        );
+      }
+
       final store = di<InviteTokenStore>();
       if (!store.hasToken) return _roleRedirect(context, path);
 
