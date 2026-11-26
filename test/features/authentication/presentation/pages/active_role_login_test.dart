@@ -9,9 +9,12 @@ import '../../../../support/pump_app.dart';
 import '../providers/multi_role_provider_test.dart' show account;
 
 void main() {
-  testWidgets('login sends a multi-role account to active-role selection', (tester) async {
+  testWidgets('login sends a multi-role account to active-role selection',
+      (tester) async {
     final auth = TestAuthenticationNotifier();
-    await pumpRouted(tester, const LoginPage(debugShowDemoLogin: false),
+    await pumpRouted(
+      tester,
+      const LoginPage(debugShowDemoLogin: false),
       extraRoutes: ['/select-role', '/dashboard'],
       size: const Size(390, 844),
       wrap: (app) => ProviderScope(overrides: [

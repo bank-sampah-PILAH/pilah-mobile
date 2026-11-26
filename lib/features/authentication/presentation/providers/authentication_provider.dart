@@ -68,8 +68,11 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
     final current = state;
     if (current is! RoleSelectionRequired || current.isSubmitting) return;
     if (!current.authEntity.hasValidAssignedRoles ||
-        !(current.authEntity.roles?.contains(role) ?? false)) return;
-    state = RoleSelectionRequired(authEntity: current.authEntity, isSubmitting: true);
+        !(current.authEntity.roles?.contains(role) ?? false)) {
+      return;
+    }
+    state = RoleSelectionRequired(
+        authEntity: current.authEntity, isSubmitting: true);
     final result = await _useCases.selectRole(role);
     if (!ref.mounted) return;
     result.fold(
@@ -247,7 +250,8 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
 
   void _completeLogin(AuthEntity entity) {
     if (!entity.hasValidAssignedRoles) {
-      state = AuthenticationFailure(message: 'Peran akun tidak valid. Silakan masuk kembali.');
+      state = AuthenticationFailure(
+          message: 'Peran akun tidak valid. Silakan masuk kembali.');
       return;
     }
     if ((entity.roles?.toSet().length ?? 1) > 1) {

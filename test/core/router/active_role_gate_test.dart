@@ -7,13 +7,16 @@ import 'package:pilah_mobile/features/authentication/presentation/providers/auth
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/services/di.dart';
 import '../../support/auth_support.dart';
-import '../../features/authentication/presentation/providers/multi_role_provider_test.dart' show account;
+import '../../features/authentication/presentation/providers/multi_role_provider_test.dart'
+    show account;
 
 void main() {
-  testWidgets('pending role selection stays gated when another URL is opened', (tester) async {
+  testWidgets('pending role selection stays gated when another URL is opened',
+      (tester) async {
     di.registerSingleton<InviteTokenStore>(InviteTokenStore());
     addTearDown(() => di.unregister<InviteTokenStore>());
-    final auth = TestAuthenticationNotifier(initialState: RoleSelectionRequired(
+    final auth = TestAuthenticationNotifier(
+        initialState: RoleSelectionRequired(
       authEntity: account(roles: ['pengelola', 'nasabah']),
     ));
     final router = AppRouterConfig.getRouter();

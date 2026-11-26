@@ -133,7 +133,8 @@ class AppRouterConfig {
             ? null
             : ActiveRoleSelectionPage.route;
       }
-      if (path == ActiveRoleSelectionPage.route && accountState is Authenticated) {
+      if (path == ActiveRoleSelectionPage.route &&
+          accountState is Authenticated) {
         return locationForAuthStep(
           accountState.authEntity.nextStep,
           role: accountState.authEntity.role,

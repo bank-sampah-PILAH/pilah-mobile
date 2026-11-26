@@ -24,7 +24,8 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<AuthEntity> _persistSession(AuthResponse response) async {
     final entity = AuthMapper.mapResponseToDomain(response);
     if (!entity.hasValidAssignedRoles) {
-      throw const FormatException('Peran akun tidak valid. Silakan masuk kembali.');
+      throw const FormatException(
+          'Peran akun tidak valid. Silakan masuk kembali.');
     }
     await _localDataSources.saveToken(
       SaveTokenRequest(

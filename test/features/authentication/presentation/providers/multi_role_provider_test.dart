@@ -11,12 +11,20 @@ import 'package:pilah_mobile/features/authentication/presentation/providers/auth
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 
 class MockUseCases extends Mock implements AuthenticationUseCases {}
+
 class MockGoogle extends Mock implements LoginWithGoogleUseCase {}
 
-AuthEntity account({String role = 'pengelola', List<String>? roles}) => AuthEntity(
-  id: 'u1', name: 'Ayu', email: 'ayu@example.test', photoUrl: '',
-  token: 'access', role: role, roles: roles, nextStep: 'dashboard',
-);
+AuthEntity account({String role = 'pengelola', List<String>? roles}) =>
+    AuthEntity(
+      id: 'u1',
+      name: 'Ayu',
+      email: 'ayu@example.test',
+      photoUrl: '',
+      token: 'access',
+      role: role,
+      roles: roles,
+      nextStep: 'dashboard',
+    );
 
 void main() {
   late MockUseCases useCases;
@@ -28,55 +36,99 @@ void main() {
     useCases = MockUseCases();
     google = MockGoogle();
     container = ProviderContainer(overrides: [
-      authenticationProvider.overrideWith(() => AuthenticationNotifier(useCases, google)),
+      authenticationProvider
+          .overrideWith(() => AuthenticationNotifier(useCases, google)),
     ]);
     notifier = container.read(authenticationProvider.notifier);
   });
   tearDown(() => container.dispose());
 
-  test('multi-role password login waits for a role before authenticating', () async {
+  test('multi-role password login waits for a role before authenticating',
+      () async {
     final auth = account(roles: ['pengelola', 'nasabah']);
     when(() => useCases.postLogin('ayu@example.test', 'secret'))
-      .thenAnswer((_) async => Right(auth));
+        .thenAnswer((_) async => Right(auth));
     await notifier.postLogin('ayu@example.test', 'secret');
-    expect(container.read(authenticationProvider),
-      isA<RoleSelectionRequired>().having((s) => s.authEntity, 'account', same(auth)));
+    expect(
+        container.read(authenticationProvider),
+        isA<RoleSelectionRequired>()
+            .having((s) => s.authEntity, 'account', same(auth)));
   });
 
   test('invalid assigned-role data cannot enter the app', () async {
-    for (final roles in <List<String>>[[], ['unknown'], ['pengelola', 'unknown']]) {
+    for (final roles in <List<String>>[
+      [],
+      ['unknown'],
+      ['pengelola', 'unknown']
+    ]) {
       when(() => useCases.postLogin('ayu@example.test', 'secret'))
-        .thenAnswer((_) async => Right(account(roles: roles)));
+          .thenAnswer((_) async => Right(account(roles: roles)));
       await notifier.postLogin('ayu@example.test', 'secret');
-      expect(container.read(authenticationProvider), isA<AuthenticationFailure>(),
-        reason: 'Invalid role list: $roles');
+      expect(
+          container.read(authenticationProvider), isA<AuthenticationFailure>(),
+          reason: 'Invalid role list: $roles');
     }
   });
 
-  test('does not submit the same role twice while activation is pending', () async {
+  test('does not submit the same role twice while activation is pending',
+      () async {
     final auth = account(roles: ['pengelola', 'nasabah']);
     when(() => useCases.postLogin('ayu@example.test', 'secret'))
-      .thenAnswer((_) async => Right(auth));
+        .thenAnswer((_) async => Right(auth));
     await notifier.postLogin('ayu@example.test', 'secret');
     final response = Completer<Either<NetworkException, AuthEntity>>();
-    when(() => useCases.selectRole('nasabah')).thenAnswer((_) => response.future);
+    when(() => useCases.selectRole('nasabah'))
+        .thenAnswer((_) => response.future);
     final first = notifier.selectRole('nasabah');
     final second = notifier.selectRole('nasabah');
-    expect(container.read(authenticationProvider),
-      isA<RoleSelectionRequired>().having((s) => s.isSubmitting, 'busy', isTrue));
+    expect(
+        container.read(authenticationProvider),
+        isA<RoleSelectionRequired>()
+            .having((s) => s.isSubmitting, 'busy', isTrue));
     response.complete(Right(account(role: 'nasabah', roles: auth.roles)));
     await Future.wait([first, second]);
     verify(() => useCases.selectRole('nasabah')).called(1);
   });
 
   test('cannot activate a role that was not offered to the account', () async {
-    when(() => useCases.postLogin('ayu@example.test', 'secret'))
-      .thenAnswer((_) async => Right(account(roles: ['pengelola', 'nasabah'])));
+    when(() => useCases.postLogin('ayu@example.test', 'secret')).thenAnswer(
+        (_) async => Right(account(roles: ['pengelola', 'nasabah'])));
     await notifier.postLogin('ayu@example.test', 'secret');
-    when(() => useCases.selectRole('superadmin')).thenAnswer((_) async =>
-      Left(GeneralException(message: 'Peran tidak diberikan.')));
+    when(() => useCases.selectRole('superadmin')).thenAnswer(
+        (_) async => Left(GeneralException(message: 'Peran tidak diberikan.')));
     await notifier.selectRole('superadmin');
     verifyNever(() => useCases.selectRole(any()));
-    expect(container.read(authenticationProvider), isA<RoleSelectionRequired>());
+    expect(
+        container.read(authenticationProvider), isA<RoleSelectionRequired>());
+  });
+
+  test('single-role and legacy accounts still enter directly', () async {
+    for (final auth in [
+      account(roles: ['pengelola']),
+      account()
+    ]) {
+      when(() => useCases.postLogin('ayu@example.test', 'secret'))
+          .thenAnswer((_) async => Right(auth));
+      await notifier.postLogin('ayu@example.test', 'secret');
+      expect(
+          container.read(authenticationProvider),
+          isA<Authenticated>()
+              .having((s) => s.authEntity.role, 'role', 'pengelola'));
+    }
+  });
+
+  test('Google login and session restore also gate multi-role accounts',
+      () async {
+    final auth = account(roles: ['pengelola', 'nasabah']);
+    when(() => google.execute('google-token'))
+        .thenAnswer((_) async => Right(GoogleSession(auth)));
+    await notifier.loginWithGoogle('google-token');
+    expect(
+        container.read(authenticationProvider), isA<RoleSelectionRequired>());
+    when(() => useCases.hasSession()).thenAnswer((_) async => true);
+    when(() => useCases.getMe()).thenAnswer((_) async => Right(auth));
+    await notifier.checkSession();
+    expect(
+        container.read(authenticationProvider), isA<RoleSelectionRequired>());
   });
 }

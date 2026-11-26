@@ -12,7 +12,8 @@ import 'package:pilah_mobile/features/authentication/presentation/providers/auth
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import '../../../../support/auth_support.dart';
 import '../../../../support/pump_app.dart';
-import '../providers/multi_role_provider_test.dart' show account, MockUseCases, MockGoogle;
+import '../providers/multi_role_provider_test.dart'
+    show account, MockUseCases, MockGoogle;
 import '../providers/role_activation_test.dart' show PendingNotifier;
 
 void main() {
@@ -20,10 +21,13 @@ void main() {
   tearDown(() async => di.unregister<InviteTokenStore>());
 
   testWidgets('offers only the roles assigned to the account', (tester) async {
-    final auth = TestAuthenticationNotifier(initialState: RoleSelectionRequired(
+    final auth = TestAuthenticationNotifier(
+        initialState: RoleSelectionRequired(
       authEntity: account(role: 'nasabah', roles: ['nasabah', 'superadmin']),
     ));
-    await pumpRouted(tester, const ActiveRoleSelectionPage(),
+    await pumpRouted(
+      tester,
+      const ActiveRoleSelectionPage(),
       size: const Size(390, 844),
       wrap: (app) => ProviderScope(overrides: [
         authenticationProvider.overrideWith(() => auth),
@@ -35,40 +39,51 @@ void main() {
     expect(find.text('Pengurus Bank Sampah'), findsNothing);
   });
 
-  testWidgets('selects Pengurus then enters its home with the activated session', (tester) async {
+  testWidgets(
+      'selects Pengurus then enters its home with the activated session',
+      (tester) async {
     final useCases = MockUseCases();
     when(() => useCases.selectRole('pengelola')).thenAnswer((_) async => Right(
-      account(roles: ['pengelola', 'nasabah']),
-    ));
-    await pumpRouted(tester, const ActiveRoleSelectionPage(),
+          account(roles: ['pengelola', 'nasabah']),
+        ));
+    await pumpRouted(
+      tester,
+      const ActiveRoleSelectionPage(),
       extraRoutes: ['/dashboard'],
       wrap: (app) => ProviderScope(overrides: [
-        authenticationProvider.overrideWith(() => PendingNotifier(useCases, MockGoogle())),
+        authenticationProvider
+            .overrideWith(() => PendingNotifier(useCases, MockGoogle())),
       ], child: app),
     );
     expect(tester.widget<AppButton>(find.byType(AppButton)).onPressed, isNull);
     await tester.tap(find.text('Pengurus Bank Sampah'));
     await tester.pump();
-    expect(tester.widget<AppButton>(find.byType(AppButton)).onPressed, isNotNull);
+    expect(
+        tester.widget<AppButton>(find.byType(AppButton)).onPressed, isNotNull);
     await tester.tap(find.text('Lanjutkan'));
     await tester.pumpAndSettle();
     verify(() => useCases.selectRole('pengelola')).called(1);
     expect(find.text('route:/dashboard'), findsOneWidget);
   });
 
-  testWidgets('failed activation keeps the choice, reports the error and can retry', (tester) async {
+  testWidgets(
+      'failed activation keeps the choice, reports the error and can retry',
+      (tester) async {
     final useCases = MockUseCases();
     var attempts = 0;
     when(() => useCases.selectRole('nasabah')).thenAnswer((_) async {
       attempts++;
       return attempts == 1
-        ? Left(GeneralException(message: 'Koneksi terputus. Coba lagi.'))
-        : Right(account(role: 'nasabah', roles: ['pengelola', 'nasabah']));
+          ? Left(GeneralException(message: 'Koneksi terputus. Coba lagi.'))
+          : Right(account(role: 'nasabah', roles: ['pengelola', 'nasabah']));
     });
-    await pumpRouted(tester, const ActiveRoleSelectionPage(),
+    await pumpRouted(
+      tester,
+      const ActiveRoleSelectionPage(),
       extraRoutes: ['/dashboard'],
       wrap: (app) => ProviderScope(overrides: [
-        authenticationProvider.overrideWith(() => PendingNotifier(useCases, MockGoogle())),
+        authenticationProvider
+            .overrideWith(() => PendingNotifier(useCases, MockGoogle())),
       ], child: app),
     );
     await tester.tap(find.text('Nasabah'));
@@ -77,18 +92,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Koneksi terputus. Coba lagi.'), findsOneWidget);
     expect(find.text('route:/dashboard'), findsNothing);
-    expect(tester.widget<AppButton>(find.byType(AppButton)).onPressed, isNotNull);
+    expect(
+        tester.widget<AppButton>(find.byType(AppButton)).onPressed, isNotNull);
     await tester.tap(find.text('Lanjutkan'));
     await tester.pumpAndSettle();
     expect(attempts, 2);
     expect(find.text('route:/dashboard'), findsOneWidget);
   });
 
-  testWidgets('can confirm logout and choose a different account', (tester) async {
-    final auth = TestAuthenticationNotifier(initialState: RoleSelectionRequired(
+  testWidgets('can confirm logout and choose a different account',
+      (tester) async {
+    final auth = TestAuthenticationNotifier(
+        initialState: RoleSelectionRequired(
       authEntity: account(roles: ['pengelola', 'nasabah']),
     ));
-    await pumpRouted(tester, const ActiveRoleSelectionPage(),
+    await pumpRouted(
+      tester,
+      const ActiveRoleSelectionPage(),
       extraRoutes: ['/login'],
       wrap: (app) => ProviderScope(overrides: [
         authenticationProvider.overrideWith(() => auth),
