@@ -68,4 +68,15 @@ void main() {
     await Future.wait([first, second]);
     verify(() => useCases.selectRole('nasabah')).called(1);
   });
+
+  test('cannot activate a role that was not offered to the account', () async {
+    when(() => useCases.postLogin('ayu@example.test', 'secret'))
+      .thenAnswer((_) async => Right(account(roles: ['pengelola', 'nasabah'])));
+    await notifier.postLogin('ayu@example.test', 'secret');
+    when(() => useCases.selectRole('superadmin')).thenAnswer((_) async =>
+      Left(GeneralException(message: 'Peran tidak diberikan.')));
+    await notifier.selectRole('superadmin');
+    verifyNever(() => useCases.selectRole(any()));
+    expect(container.read(authenticationProvider), isA<RoleSelectionRequired>());
+  });
 }
