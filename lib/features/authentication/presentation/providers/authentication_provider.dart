@@ -248,8 +248,12 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
 
   /// Refreshes user data without a loading state and keeps the session on error.
   Future<void> refreshUser() async {
+    if (state is! Authenticated) return;
+    final revision = _sessionRevision;
     final result = await _useCases.getMe();
-    if (!ref.mounted) return;
+    if (!ref.mounted || revision != _sessionRevision || state is! Authenticated) {
+      return;
+    }
     result.fold((_) {}, _emitAuthenticated);
   }
 
