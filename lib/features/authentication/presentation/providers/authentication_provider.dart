@@ -286,7 +286,9 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
         ? previousId == nextId
         : previous?.email.trim().toLowerCase() ==
             entity.email.trim().toLowerCase();
-    if (previous != null && !sameAccount) _emitUnauthenticated();
+    if (previous != null && (!sameAccount || previous.role != entity.role)) {
+      _emitUnauthenticated();
+    }
     if (previous == null || !sameAccount) {
       unawaited(
           _pushSession?.start().catchError((_) {}) ?? Future<void>.value());
