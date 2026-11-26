@@ -157,4 +157,48 @@ void main() {
     // The overlay follows the page, not the little list.
     expect(tracker.liveOffset, page.offset);
   });
+
+  testWidgets(
+      'a list that never scrolls itself does not claim a tap on a scrolled page',
+      (tester) async {
+    final tracker = ScrollOffsetTracker();
+    final page = ScrollController();
+    addTearDown(page.dispose);
+    await tester.pumpWidget(
+      _screen(
+        tracker,
+        SingleChildScrollView(
+          controller: page,
+          child: Column(
+            children: [
+              // Like a grid of cards laid out inside the page: it is a
+              // scrollable, but it has nothing to scroll.
+              ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: 5,
+                itemBuilder: (_, i) => SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: Text('card $i'),
+                ),
+              ),
+              for (var i = 0; i < 30; i++)
+                SizedBox(
+                  width: double.infinity,
+                  height: 100,
+                  child: Text('row $i'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    page.jumpTo(100);
+    await tester.pump();
+    await tester.tapAt(const Offset(200, 150));
+
+    expect(tracker.tapOffset, 100);
+    expect(tracker.liveOffset, 100);
+  });
 }
