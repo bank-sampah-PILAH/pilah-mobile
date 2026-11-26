@@ -131,4 +131,19 @@ void main() {
     expect(
         container.read(authenticationProvider), isA<RoleSelectionRequired>());
   });
+
+  test('an earlier user refresh cannot bypass a new role selection', () async {
+    when(() => useCases.postLogin('ayu@example.test', 'secret'))
+      .thenAnswer((_) async => Right(account()));
+    await notifier.postLogin('ayu@example.test', 'secret');
+    final response = Completer<Either<NetworkException, AuthEntity>>();
+    when(() => useCases.getMe()).thenAnswer((_) => response.future);
+    final refresh = notifier.refreshUser();
+    when(() => useCases.postLogin('ayu@example.test', 'secret'))
+      .thenAnswer((_) async => Right(account(roles: ['pengelola', 'nasabah'])));
+    await notifier.postLogin('ayu@example.test', 'secret');
+    response.complete(Right(account()));
+    await refresh;
+    expect(container.read(authenticationProvider), isA<RoleSelectionRequired>());
+  });
 }
