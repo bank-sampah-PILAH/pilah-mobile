@@ -1,12 +1,79 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pilah_mobile/design/constants/colors.dart';
+import 'package:pilah_mobile/design/constants/radius.dart';
+import 'package:pilah_mobile/design/constants/spacing.dart';
+import 'package:pilah_mobile/design/constants/text_style.dart';
+import 'package:pilah_mobile/design/widgets/app_button.dart';
+import 'package:pilah_mobile/design/widgets/app_tap_target.dart';
+import '../providers/authentication_provider.dart';
+import '../states/authentication_states.dart';
 
-class ActiveRoleSelectionPage extends StatelessWidget {
+class ActiveRoleSelectionPage extends ConsumerWidget {
   const ActiveRoleSelectionPage({super.key});
 
   static const route = '/select-role';
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
-    body: SafeArea(child: Center(child: Text('Pilih Peran'))),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(authenticationProvider);
+    final roles = state is RoleSelectionRequired
+        ? state.authEntity.roles?.toSet() ?? <String>{}
+        : <String>{};
+    return Scaffold(
+      backgroundColor: AppColors.surface,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.recycling, color: AppColors.greenDark, size: 48),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text('Pilih Peran', style: AppTextStyle.headline1),
+                  const SizedBox(height: AppSpacing.sm),
+                  const Text('Pilih peran yang ingin Anda gunakan untuk masuk.'),
+                  const SizedBox(height: AppSpacing.xl),
+                  for (final role in roles) ...[
+                    Material(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      child: AppTapTarget(
+                        onTap: null,
+                        inGroup: true,
+                        selected: false,
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          child: Row(children: [
+                            const Icon(Icons.radio_button_off, color: AppColors.greenDark),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(child: Text(_roleTitle(role), style: AppTextStyle.headline3)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  const SizedBox(height: AppSpacing.md),
+                  const AppButton(label: 'Lanjutkan', onPressed: null),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
+
+String _roleTitle(String role) => switch (role) {
+  'nasabah' => 'Nasabah',
+  'pengelola' => 'Pengurus Bank Sampah',
+  'superadmin' => 'Super Admin',
+  _ => role,
+};
