@@ -201,4 +201,43 @@ void main() {
     expect(tracker.tapOffset, 100);
     expect(tracker.liveOffset, 100);
   });
+
+  testWidgets(
+      'a screen kept alive behind the visible one does not claim the taps',
+      (tester) async {
+    final tracker = ScrollOffsetTracker();
+    final hidden = ScrollController();
+    final shown = ScrollController();
+    addTearDown(hidden.dispose);
+    addTearDown(shown.dispose);
+    Widget page(ScrollController controller) => ListView.builder(
+          controller: controller,
+          itemCount: 60,
+          itemExtent: 100,
+          itemBuilder: (_, i) => Text('row $i'),
+        );
+    // Like the tabs of the app: the one that is not showing stays mounted, with
+    // its animations switched off, in the same place as the one that is.
+    await tester.pumpWidget(
+      _screen(
+        tracker,
+        Stack(
+          children: [
+            Positioned.fill(
+              child: Offstage(
+                child: TickerMode(enabled: false, child: page(hidden)),
+              ),
+            ),
+            Positioned.fill(child: page(shown)),
+          ],
+        ),
+      ),
+    );
+    shown.jumpTo(300);
+    await tester.pump();
+    await tester.tapAt(const Offset(200, 300));
+
+    expect(tracker.tapOffset, 300);
+    expect(tracker.liveOffset, 300);
+  });
 }
