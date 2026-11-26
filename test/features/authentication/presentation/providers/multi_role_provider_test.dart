@@ -40,4 +40,14 @@ void main() {
     expect(container.read(authenticationProvider),
       isA<RoleSelectionRequired>().having((s) => s.authEntity, 'account', same(auth)));
   });
+
+  test('invalid assigned-role data cannot enter the app', () async {
+    for (final roles in <List<String>>[[], ['unknown'], ['pengelola', 'unknown']]) {
+      when(() => useCases.postLogin('ayu@example.test', 'secret'))
+        .thenAnswer((_) async => Right(account(roles: roles)));
+      await notifier.postLogin('ayu@example.test', 'secret');
+      expect(container.read(authenticationProvider), isA<AuthenticationFailure>(),
+        reason: 'Invalid role list: $roles');
+    }
+  });
 }
