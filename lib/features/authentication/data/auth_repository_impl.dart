@@ -40,6 +40,9 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Either<NetworkException, AuthEntity>> selectRole(String role) async {
     try {
       final response = await _remoteDataSources.selectRole(role);
+      if (response.user.role != role) {
+        throw const FormatException('Peran aktif tidak sesuai pilihan. Silakan coba lagi.');
+      }
       return Right(await _persistSession(response));
     } on Exception catch (error) {
       return Left(NetworkException.handleException(error));
