@@ -83,4 +83,24 @@ void main() {
     expect(attempts, 2);
     expect(find.text('route:/dashboard'), findsOneWidget);
   });
+
+  testWidgets('can confirm logout and choose a different account', (tester) async {
+    final auth = TestAuthenticationNotifier(initialState: RoleSelectionRequired(
+      authEntity: account(roles: ['pengelola', 'nasabah']),
+    ));
+    await pumpRouted(tester, const ActiveRoleSelectionPage(),
+      extraRoutes: ['/login'],
+      wrap: (app) => ProviderScope(overrides: [
+        authenticationProvider.overrideWith(() => auth),
+      ], child: app),
+    );
+    expect(find.text('Keluar'), findsOneWidget);
+    await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+    expect(auth.calls, isNot(contains('logout')));
+    await tester.tap(find.widgetWithText(AppButton, 'Keluar'));
+    await tester.pumpAndSettle();
+    expect(auth.calls, contains('logout'));
+    expect(find.text('route:/login'), findsOneWidget);
+  });
 }
