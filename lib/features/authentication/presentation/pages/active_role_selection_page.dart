@@ -81,6 +81,13 @@ class _ActiveRoleSelectionPageState extends ConsumerState<ActiveRoleSelectionPag
                     const SizedBox(height: AppSpacing.md),
                   ],
                   const SizedBox(height: AppSpacing.md),
+                  if (state is RoleSelectionRequired && state.message != null) ...[
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(state.message!, style: AppTextStyle.small.copyWith(color: AppColors.danger)),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
                   AppButton(
                     label: 'Lanjutkan',
                     isLoading: busy,
