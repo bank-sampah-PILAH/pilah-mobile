@@ -146,4 +146,22 @@ void main() {
     await refresh;
     expect(container.read(authenticationProvider), isA<RoleSelectionRequired>());
   });
+
+  test('changing active role on the same account resets session-scoped data', () async {
+    when(() => useCases.postLogin('ayu@example.test', 'secret'))
+      .thenAnswer((_) async => Right(account()));
+    await notifier.postLogin('ayu@example.test', 'secret');
+    when(() => useCases.postLogin('ayu@example.test', 'secret'))
+      .thenAnswer((_) async => Right(account(roles: ['pengelola', 'nasabah'])));
+    await notifier.postLogin('ayu@example.test', 'secret');
+    when(() => useCases.selectRole('nasabah')).thenAnswer((_) async => Right(
+      account(role: 'nasabah', roles: ['pengelola', 'nasabah'])));
+    final states = <AuthenticationStates>[];
+    final subscription = container.listen(authenticationProvider, (_, next) => states.add(next));
+    await notifier.selectRole('nasabah');
+    subscription.close();
+    expect(states, contains(isA<Unauthenticated>()));
+    expect(states.last, isA<Authenticated>()
+      .having((s) => s.authEntity.role, 'active role', 'nasabah'));
+  });
 }
