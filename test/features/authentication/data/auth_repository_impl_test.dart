@@ -45,7 +45,9 @@ void main() {
     verifyNever(() => local.saveToken(any()));
   });
 
-  test('an overtaken compatibility token write returns failure without throwing', () async {
+  test(
+      'an overtaken compatibility token write returns failure without throwing',
+      () async {
     when(() => local.readRefreshToken()).thenAnswer((_) async => null);
     when(() => local.clearToken()).thenAnswer((_) async {});
     final pending = repo.saveToken('old-access', 'old-refresh');

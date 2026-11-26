@@ -166,7 +166,7 @@ class AuthRepositoryImpl implements AuthRepository {
       });
       return const Right(null);
     } catch (e) {
-      return Left(e as Exception);
+      return Left(e is Exception ? e : Exception(e.toString()));
     }
   }
 
