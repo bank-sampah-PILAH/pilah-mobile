@@ -8,8 +8,8 @@ import 'package:pilah_mobile/core/analytics/heatmap/scroll_position_source.dart'
 /// never sees the page scroll. A tap's position on the screen alone would put
 /// every tap on the first screenful.
 class ScrollOffsetTracker implements ScrollPositionSource {
-  /// The last vertical offset each scrollable reported.
-  final Map<BuildContext, double> _offsets = {};
+  /// The last vertical position each scrollable reported.
+  final Map<BuildContext, ({double offset, double extent})> _positions = {};
   double _tapOffset = 0;
 
   /// How far the list under the last tap was scrolled, or 0 when the tap landed
@@ -60,16 +60,19 @@ class ScrollOffsetTracker implements ScrollPositionSource {
 
   /// How many scrollables are remembered, for tests.
   @visibleForTesting
-  int get trackedScrollables => _offsets.length;
+  int get trackedScrollables => _positions.length;
 
   void _remember(BuildContext? context, ScrollMetrics metrics) {
     if (context != null && metrics.axis == Axis.vertical) {
       // A screen that has gone leaves its context behind. Forgetting those when
       // a new list shows up keeps the map from growing while nobody taps.
-      if (!_offsets.containsKey(context)) {
-        _offsets.removeWhere((known, _) => !known.mounted);
+      if (!_positions.containsKey(context)) {
+        _positions.removeWhere((known, _) => !known.mounted);
       }
-      _offsets[context] = metrics.pixels;
+      _positions[context] = (
+        offset: metrics.pixels,
+        extent: metrics.maxScrollExtent,
+      );
     }
   }
 
@@ -87,15 +90,19 @@ class ScrollOffsetTracker implements ScrollPositionSource {
     _tapOffset = offset;
   }
 
-  /// The scrollables that are on screen now, with where each one is drawn.
+  /// The scrollables that are on screen now and have something to scroll, with
+  /// where each one is drawn. A list laid out inside the page that never
+  /// scrolls itself (a grid of cards, say) is left out: it moves with the page,
+  /// so the page is what places a tap.
   Iterable<({Rect area, double offset})> _scrollables() sync* {
-    _offsets.removeWhere((context, _) => !context.mounted);
-    for (final entry in _offsets.entries) {
+    _positions.removeWhere((context, _) => !context.mounted);
+    for (final entry in _positions.entries) {
+      if (entry.value.extent <= 0) continue;
       final box = entry.key.findRenderObject();
       if (box is! RenderBox || !box.attached || !box.hasSize) continue;
       yield (
         area: box.localToGlobal(Offset.zero) & box.size,
-        offset: entry.value,
+        offset: entry.value.offset,
       );
     }
   }
