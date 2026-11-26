@@ -20,6 +20,7 @@ import 'package:pilah_mobile/services/di.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/forgot_password_page.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/login_page.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/role_selection_page.dart';
+import 'package:pilah_mobile/features/authentication/presentation/pages/active_role_selection_page.dart';
 import 'package:pilah_mobile/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:pilah_mobile/features/harga/domain/entities/harga_entity.dart';
 import 'package:pilah_mobile/features/harga/presentation/pages/harga_page.dart';
@@ -166,6 +167,10 @@ class AppRouterConfig {
         path: LoginPage.route,
         name: LoginPage.route,
         builder: (context, state) => const LoginPage(),
+      ),
+      GoRoute(
+        path: ActiveRoleSelectionPage.route,
+        builder: (context, state) => const ActiveRoleSelectionPage(),
       ),
       GoRoute(
         path: RoleSelectionPage.route,
