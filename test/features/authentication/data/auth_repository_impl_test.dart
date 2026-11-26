@@ -45,6 +45,17 @@ void main() {
     verifyNever(() => local.saveToken(any()));
   });
 
+  test('an overtaken compatibility token write returns failure without throwing', () async {
+    when(() => local.readRefreshToken()).thenAnswer((_) async => null);
+    when(() => local.clearToken()).thenAnswer((_) async {});
+    final pending = repo.saveToken('old-access', 'old-refresh');
+    final logout = repo.logout();
+    final result = await pending;
+    await logout;
+    expect(result.isLeft(), isTrue);
+    verifyNever(() => local.saveToken(any()));
+  });
+
   group('loginWithGoogle error handling', () {
     test('surfaces a parse Error as a Left instead of throwing (M1)', () async {
       // A malformed 2xx body makes AuthResponse.fromJson throw a
