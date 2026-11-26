@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/bases/widgets/app_confirm_dialog.dart';
 import 'package:pilah_mobile/core/router/auth_routing.dart';
 import 'package:pilah_mobile/core/router/invite_token_store.dart';
 import 'package:pilah_mobile/services/di.dart';
@@ -12,6 +13,7 @@ import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/design/widgets/app_tap_target.dart';
 import '../providers/authentication_provider.dart';
 import '../states/authentication_states.dart';
+import 'login_page.dart';
 
 class ActiveRoleSelectionPage extends ConsumerStatefulWidget {
   const ActiveRoleSelectionPage({super.key});
@@ -25,6 +27,19 @@ class ActiveRoleSelectionPage extends ConsumerStatefulWidget {
 class _ActiveRoleSelectionPageState extends ConsumerState<ActiveRoleSelectionPage> {
   String? _selectedRole;
 
+  Future<void> _logout() async {
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Keluar dari Akun?',
+      message: 'Anda dapat masuk kembali dengan akun lain.',
+      confirmLabel: 'Keluar',
+      destructive: true,
+    );
+    if (confirmed && mounted) {
+      await ref.read(authenticationProvider.notifier).logout();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(authenticationProvider, (_, state) {
@@ -34,6 +49,8 @@ class _ActiveRoleSelectionPageState extends ConsumerState<ActiveRoleSelectionPag
           role: state.authEntity.role,
           hasPendingInvite: di<InviteTokenStore>().hasToken,
         ));
+      } else if (state is Unauthenticated) {
+        context.go(LoginPage.route);
       }
     });
     final state = ref.watch(authenticationProvider);
@@ -93,6 +110,12 @@ class _ActiveRoleSelectionPageState extends ConsumerState<ActiveRoleSelectionPag
                     isLoading: busy,
                     onPressed: _selectedRole == null || busy ? null : () =>
                       ref.read(authenticationProvider.notifier).selectRole(_selectedRole!),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  TextButton.icon(
+                    onPressed: busy ? null : _logout,
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Keluar'),
                   ),
                 ],
               ),
