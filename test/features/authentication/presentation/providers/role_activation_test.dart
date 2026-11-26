@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -29,6 +30,34 @@ void main() {
   setUpAll(() => registerFallbackValue(
         const SaveTokenRequest(accessToken: '', refreshToken: ''),
       ));
+
+  test('logout wins over an activation response that arrives later', () async {
+    final network = MockNetwork();
+    final local = MockLocal();
+    final repo = AuthRepositoryImpl(AuthRemoteDataSourceImpl(network), local);
+    final container = ProviderContainer(overrides: [
+      authenticationProvider.overrideWith(() => PendingNotifier(
+        AuthenticationInteractor(repo), LoginWithGoogleUseCase(repo))),
+    ]);
+    addTearDown(container.dispose);
+    final response = Completer<Response>();
+    when(() => network.post('/api/v1/auth/select-role', data: {'role': 'nasabah'}))
+      .thenAnswer((_) => response.future);
+    when(() => local.readRefreshToken()).thenAnswer((_) async => null);
+    when(() => local.clearToken()).thenAnswer((_) async {});
+    when(() => local.saveToken(any())).thenAnswer((_) async {});
+    final notifier = container.read(authenticationProvider.notifier);
+    final pending = notifier.selectRole('nasabah');
+    await notifier.logout();
+    response.complete(Response(requestOptions: RequestOptions(), data: {
+      'access_token': 'late-access', 'refresh_token': 'late-refresh',
+      'user': {'id': 'u1', 'role': 'nasabah', 'roles': ['pengelola', 'nasabah']},
+      'next_step': 'nasabah_dashboard',
+    }));
+    await pending;
+    expect(container.read(authenticationProvider), isA<Unauthenticated>());
+    verifyNever(() => local.saveToken(any()));
+  });
 
   test(
       'activates Nasabah and stores both returned tokens before entering the app',
