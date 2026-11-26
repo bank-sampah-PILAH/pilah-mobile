@@ -7,6 +7,7 @@ import 'package:pilah_mobile/features/authentication/data/local/auth_local_data_
 import 'package:pilah_mobile/features/authentication/data/remote/auth_remote_data_sources.dart';
 import 'package:pilah_mobile/features/authentication/data/remote/model/request/save_token_request.dart';
 import 'package:pilah_mobile/features/authentication/domain/model/auth.dart';
+import 'package:pilah_mobile/features/authentication/data/remote/model/responses/auth_response.dart';
 
 class _MockAuthRemote extends Mock implements AuthRemoteDataSources {}
 
@@ -27,6 +28,17 @@ void main() {
     remote = _MockAuthRemote();
     local = _MockAuthLocal();
     repo = AuthRepositoryImpl(remote, local);
+  });
+
+  test('does not save a session whose active role differs from the selection', () async {
+    when(() => remote.selectRole('nasabah')).thenAnswer((_) async => const AuthResponse(
+      accessToken: 'wrong-access', refreshToken: 'wrong-refresh',
+      user: UserResponse(id: 'u1', role: 'pengelola', roles: ['pengelola', 'nasabah']),
+    ));
+    when(() => local.saveToken(any())).thenAnswer((_) async {});
+    final result = await repo.selectRole('nasabah');
+    expect(result.isLeft(), isTrue);
+    verifyNever(() => local.saveToken(any()));
   });
 
   group('loginWithGoogle error handling', () {
