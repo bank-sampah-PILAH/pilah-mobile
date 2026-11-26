@@ -90,7 +90,7 @@ class ScrollOffsetTracker implements ScrollPositionSource {
     _tapOffset = offset;
   }
 
-  /// The scrollables that are on screen now and have something to scroll, with
+  /// The scrollables that are showing now and have something to scroll, with
   /// where each one is drawn. A list laid out inside the page that never
   /// scrolls itself (a grid of cards, say) is left out: it moves with the page,
   /// so the page is what places a tap.
@@ -98,6 +98,9 @@ class ScrollOffsetTracker implements ScrollPositionSource {
     _positions.removeWhere((context, _) => !context.mounted);
     for (final entry in _positions.entries) {
       if (entry.value.extent <= 0) continue;
+      // A tab or screen that is not showing stays mounted, in the same place as
+      // the one that is, with its animations switched off.
+      if (!TickerMode.valuesOf(entry.key).enabled) continue;
       final box = entry.key.findRenderObject();
       if (box is! RenderBox || !box.attached || !box.hasSize) continue;
       yield (
