@@ -64,6 +64,8 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
     }
   }
 
+  Future<void> selectRole(String role) async {}
+
   Future<void> loginWithGoogle(String idToken) async {
     _rememberCurrentSession();
     state = AuthenticationLoading();
