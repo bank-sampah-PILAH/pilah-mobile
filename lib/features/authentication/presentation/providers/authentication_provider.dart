@@ -244,6 +244,10 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
   }
 
   void _completeLogin(AuthEntity entity) {
+    if (!entity.hasValidAssignedRoles) {
+      state = AuthenticationFailure(message: 'Peran akun tidak valid. Silakan masuk kembali.');
+      return;
+    }
     if ((entity.roles?.toSet().length ?? 1) > 1) {
       state = RoleSelectionRequired(authEntity: entity);
       return;

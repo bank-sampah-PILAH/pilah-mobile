@@ -10,6 +10,17 @@ class AuthEntity {
   final String? role;
   final List<String>? roles;
 
+  /// A missing list is the legacy single-role contract; an explicit list must
+  /// describe a valid account, including the role carried by its token.
+  bool get hasValidAssignedRoles {
+    final assigned = roles;
+    if (assigned == null) return true;
+    return assigned.isNotEmpty &&
+        assigned.toSet().length == assigned.length &&
+        assigned.contains(role) &&
+        assigned.every(const {'nasabah', 'pengelola', 'superadmin'}.contains);
+  }
+
   /// Whether this pengurus is the Pengurus Utama of their bank sampah. Read
   /// again after a hand-over so the session never disagrees with the roster.
   final bool isPrimaryPengelola;
