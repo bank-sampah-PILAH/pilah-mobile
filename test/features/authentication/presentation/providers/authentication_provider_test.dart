@@ -357,7 +357,8 @@ void main() {
           await harness.notifier.changeRole(GoogleRegistrationRole.nasabah);
 
       expect(error, isNull);
-      expect(harness.states, [Unauthenticated(), Authenticated(authEntity: asNasabah)]);
+      expect(harness.states,
+          [Unauthenticated(), Authenticated(authEntity: asNasabah)]);
     });
 
     test('a refusal keeps the current session and reports why', () async {

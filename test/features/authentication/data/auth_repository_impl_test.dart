@@ -30,11 +30,15 @@ void main() {
     repo = AuthRepositoryImpl(remote, local);
   });
 
-  test('does not save a session whose active role differs from the selection', () async {
-    when(() => remote.selectRole('nasabah')).thenAnswer((_) async => const AuthResponse(
-      accessToken: 'wrong-access', refreshToken: 'wrong-refresh',
-      user: UserResponse(id: 'u1', role: 'pengelola', roles: ['pengelola', 'nasabah']),
-    ));
+  test('does not save a session whose active role differs from the selection',
+      () async {
+    when(() => remote.selectRole('nasabah'))
+        .thenAnswer((_) async => const AuthResponse(
+              accessToken: 'wrong-access',
+              refreshToken: 'wrong-refresh',
+              user: UserResponse(
+                  id: 'u1', role: 'pengelola', roles: ['pengelola', 'nasabah']),
+            ));
     when(() => local.saveToken(any())).thenAnswer((_) async {});
     final result = await repo.selectRole('nasabah');
     expect(result.isLeft(), isTrue);

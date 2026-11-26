@@ -251,7 +251,9 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
     if (state is! Authenticated) return;
     final revision = _sessionRevision;
     final result = await _useCases.getMe();
-    if (!ref.mounted || revision != _sessionRevision || state is! Authenticated) {
+    if (!ref.mounted ||
+        revision != _sessionRevision ||
+        state is! Authenticated) {
       return;
     }
     result.fold((_) {}, _emitAuthenticated);

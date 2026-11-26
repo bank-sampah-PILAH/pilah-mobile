@@ -134,34 +134,39 @@ void main() {
 
   test('an earlier user refresh cannot bypass a new role selection', () async {
     when(() => useCases.postLogin('ayu@example.test', 'secret'))
-      .thenAnswer((_) async => Right(account()));
+        .thenAnswer((_) async => Right(account()));
     await notifier.postLogin('ayu@example.test', 'secret');
     final response = Completer<Either<NetworkException, AuthEntity>>();
     when(() => useCases.getMe()).thenAnswer((_) => response.future);
     final refresh = notifier.refreshUser();
-    when(() => useCases.postLogin('ayu@example.test', 'secret'))
-      .thenAnswer((_) async => Right(account(roles: ['pengelola', 'nasabah'])));
+    when(() => useCases.postLogin('ayu@example.test', 'secret')).thenAnswer(
+        (_) async => Right(account(roles: ['pengelola', 'nasabah'])));
     await notifier.postLogin('ayu@example.test', 'secret');
     response.complete(Right(account()));
     await refresh;
-    expect(container.read(authenticationProvider), isA<RoleSelectionRequired>());
+    expect(
+        container.read(authenticationProvider), isA<RoleSelectionRequired>());
   });
 
-  test('changing active role on the same account resets session-scoped data', () async {
+  test('changing active role on the same account resets session-scoped data',
+      () async {
     when(() => useCases.postLogin('ayu@example.test', 'secret'))
-      .thenAnswer((_) async => Right(account()));
+        .thenAnswer((_) async => Right(account()));
     await notifier.postLogin('ayu@example.test', 'secret');
-    when(() => useCases.postLogin('ayu@example.test', 'secret'))
-      .thenAnswer((_) async => Right(account(roles: ['pengelola', 'nasabah'])));
+    when(() => useCases.postLogin('ayu@example.test', 'secret')).thenAnswer(
+        (_) async => Right(account(roles: ['pengelola', 'nasabah'])));
     await notifier.postLogin('ayu@example.test', 'secret');
-    when(() => useCases.selectRole('nasabah')).thenAnswer((_) async => Right(
-      account(role: 'nasabah', roles: ['pengelola', 'nasabah'])));
+    when(() => useCases.selectRole('nasabah')).thenAnswer((_) async =>
+        Right(account(role: 'nasabah', roles: ['pengelola', 'nasabah'])));
     final states = <AuthenticationStates>[];
-    final subscription = container.listen(authenticationProvider, (_, next) => states.add(next));
+    final subscription =
+        container.listen(authenticationProvider, (_, next) => states.add(next));
     await notifier.selectRole('nasabah');
     subscription.close();
     expect(states, contains(isA<Unauthenticated>()));
-    expect(states.last, isA<Authenticated>()
-      .having((s) => s.authEntity.role, 'active role', 'nasabah'));
+    expect(
+        states.last,
+        isA<Authenticated>()
+            .having((s) => s.authEntity.role, 'active role', 'nasabah'));
   });
 }
