@@ -8,6 +8,7 @@ class AuthEntity {
   final String? bankSampahNama;
   final String? bankSampahStatus; // pending | active | rejected | null
   final String? role;
+  final List<String>? roles;
 
   /// Whether this pengurus is the Pengurus Utama of their bank sampah. Read
   /// again after a hand-over so the session never disagrees with the roster.
@@ -32,6 +33,7 @@ class AuthEntity {
     this.bankSampahNama,
     this.bankSampahStatus,
     this.role,
+    this.roles,
     this.isPrimaryPengelola = false,
     this.noHp = '',
     this.jenisKelamin = '',
