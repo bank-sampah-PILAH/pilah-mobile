@@ -41,11 +41,13 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
   final PushSession? _pushSession;
   final PushPresentation<RemoteMessage>? _pushPresentation;
   AuthEntity? _activeSession;
+  int _sessionRevision = 0;
 
   @override
   AuthenticationStates build() => AuthenticationInitial();
 
   Future<void> postLogin(String email, String password) async {
+    ++_sessionRevision;
     _rememberCurrentSession();
     state = AuthenticationLoading();
     final response = await _useCases.postLogin(email, password);
@@ -71,10 +73,11 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
         !(current.authEntity.roles?.contains(role) ?? false)) {
       return;
     }
+    final revision = ++_sessionRevision;
     state = RoleSelectionRequired(
         authEntity: current.authEntity, isSubmitting: true);
     final result = await _useCases.selectRole(role);
-    if (!ref.mounted) return;
+    if (!ref.mounted || revision != _sessionRevision) return;
     result.fold(
       (failure) => state = RoleSelectionRequired(
         authEntity: current.authEntity,
@@ -85,6 +88,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
   }
 
   Future<void> loginWithGoogle(String idToken) async {
+    ++_sessionRevision;
     _rememberCurrentSession();
     state = AuthenticationLoading();
     final response = await _loginWithGoogleUseCase.execute(idToken);
@@ -108,6 +112,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
   }
 
   Future<void> registerGoogleRole(GoogleRegistrationRole role) async {
+    ++_sessionRevision;
     final registration = switch (state) {
       GoogleRegistrationPending(:final registration) => registration,
       GoogleRegistrationFailure(:final registration) => registration,
@@ -146,6 +151,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
   /// for the new role is in place, or the server's reason when the change is
   /// refused, in which case the current session is left as it was.
   Future<String?> changeRole(GoogleRegistrationRole role) async {
+    ++_sessionRevision;
     final result = await _loginWithGoogleUseCase.changeRole(role);
     return result.fold(
       (failure) => failure.displayMessage,
@@ -159,6 +165,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
   /// Disconnect Google too; otherwise the next authenticate call reuses its
   /// account and cannot switch identities. PILAH state is still cleared on error.
   Future<void> changeGoogleAccount() async {
+    ++_sessionRevision;
     _rememberCurrentSession();
     try {
       await GoogleSignIn.instance.disconnect();
@@ -168,6 +175,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
 
   /// Restores a persisted session on app start; rejected tokens are cleared.
   Future<void> checkSession() async {
+    ++_sessionRevision;
     _rememberCurrentSession();
     state = AuthenticationLoading();
     if (!await _useCases.hasSession()) {
@@ -187,6 +195,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
   }
 
   Future<void> logout() async {
+    ++_sessionRevision;
     state = AuthenticationLoading();
     if (_isWeb) {
       try {
@@ -213,6 +222,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
   /// a failure is reported through [onError].
   Future<void> discardRegistration(
       {void Function(String message)? onError}) async {
+    ++_sessionRevision;
     state = AuthenticationLoading();
     if (_isWeb) {
       try {

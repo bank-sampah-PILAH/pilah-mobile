@@ -16,34 +16,50 @@ class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteDataSources _remoteDataSources;
   final AuthLocalDataSources _localDataSources;
 
-  const AuthRepositoryImpl(
+  AuthRepositoryImpl(
     this._remoteDataSources,
     this._localDataSources,
   );
 
-  Future<AuthEntity> _persistSession(AuthResponse response) async {
+  int _sessionVersion = 0;
+  Future<void> _tokenWrites = Future<void>.value();
+
+  Future<void> _queueTokenWrite(Future<void> Function() write) {
+    final next = _tokenWrites.then((_) => write());
+    _tokenWrites = next.catchError((_) {});
+    return next;
+  }
+
+  Future<AuthEntity> _persistSession(AuthResponse response,
+      {required int version}) async {
     final entity = AuthMapper.mapResponseToDomain(response);
     if (!entity.hasValidAssignedRoles) {
       throw const FormatException(
           'Peran akun tidak valid. Silakan masuk kembali.');
     }
-    await _localDataSources.saveToken(
-      SaveTokenRequest(
-        accessToken: response.accessToken,
-        refreshToken: response.refreshToken,
-      ),
-    );
+    await _queueTokenWrite(() async {
+      if (version != _sessionVersion) throw StateError('Sesi telah berubah.');
+      await _localDataSources.saveToken(
+        SaveTokenRequest(
+          accessToken: response.accessToken,
+          refreshToken: response.refreshToken,
+        ),
+      );
+    });
+    if (version != _sessionVersion) throw StateError('Sesi telah berubah.');
     return entity;
   }
 
   @override
   Future<Either<NetworkException, AuthEntity>> selectRole(String role) async {
+    final version = ++_sessionVersion;
     try {
       final response = await _remoteDataSources.selectRole(role);
       if (response.user.role != role) {
-        throw const FormatException('Peran aktif tidak sesuai pilihan. Silakan coba lagi.');
+        throw const FormatException(
+            'Peran aktif tidak sesuai pilihan. Silakan coba lagi.');
       }
-      return Right(await _persistSession(response));
+      return Right(await _persistSession(response, version: version));
     } on Exception catch (error) {
       return Left(NetworkException.handleException(error));
     } catch (error) {
@@ -56,10 +72,11 @@ class AuthRepositoryImpl implements AuthRepository {
     String email,
     String password,
   ) async {
+    final version = ++_sessionVersion;
     final request = PostLoginRequest(email: email, password: password);
     try {
       final response = await _remoteDataSources.postLogin(request);
-      return Right(await _persistSession(response));
+      return Right(await _persistSession(response, version: version));
     } on Exception catch (error) {
       return Left(NetworkException.handleException(error));
     } catch (error) {
@@ -70,6 +87,7 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<NetworkException, GoogleAuthOutcome>> loginWithGoogle(
       String idToken) async {
+    final version = ++_sessionVersion;
     try {
       final payload = await _remoteDataSources.loginWithGoogle(idToken);
       if (payload['registration_required'] == true) {
@@ -83,7 +101,8 @@ class AuthRepositoryImpl implements AuthRepository {
           photoUrl: profile['picture']?.toString() ?? '',
         ));
       }
-      final entity = await _persistSession(AuthResponse.fromJson(payload));
+      final entity = await _persistSession(AuthResponse.fromJson(payload),
+          version: version);
       return Right(GoogleSession(entity));
     } on Exception catch (e) {
       return Left(NetworkException.handleException(e));
@@ -101,12 +120,14 @@ class AuthRepositoryImpl implements AuthRepository {
     required String registrationToken,
     required GoogleRegistrationRole role,
   }) async {
+    final version = ++_sessionVersion;
     try {
       final payload = await _remoteDataSources.registerGoogleUser(
         registrationToken,
         role.wireValue,
       );
-      final entity = await _persistSession(AuthResponse.fromJson(payload));
+      final entity = await _persistSession(AuthResponse.fromJson(payload),
+          version: version);
       return Right(entity);
     } on Exception catch (error) {
       return Left(NetworkException.handleException(error));
@@ -118,9 +139,11 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<NetworkException, AuthEntity>> changeRole(
       GoogleRegistrationRole role) async {
+    final version = ++_sessionVersion;
     try {
       final payload = await _remoteDataSources.changeRole(role.wireValue);
-      return Right(await _persistSession(AuthResponse.fromJson(payload)));
+      return Right(await _persistSession(AuthResponse.fromJson(payload),
+          version: version));
     } on Exception catch (error) {
       return Left(NetworkException.handleException(error));
     } catch (error) {
@@ -131,12 +154,16 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<Exception, void>> saveToken(
       String accessToken, String refreshToken) async {
+    final version = ++_sessionVersion;
     try {
       final request = SaveTokenRequest(
         accessToken: accessToken,
         refreshToken: refreshToken,
       );
-      await _localDataSources.saveToken(request);
+      await _queueTokenWrite(() async {
+        if (version != _sessionVersion) throw StateError('Sesi telah berubah.');
+        await _localDataSources.saveToken(request);
+      });
       return const Right(null);
     } catch (e) {
       return Left(e as Exception);
@@ -153,6 +180,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Either<NetworkException, void>> logout() async {
+    final version = ++_sessionVersion;
     // Best effort: revoke the refresh token server-side, but never block the
     // local sign-out on a network failure (expired token, offline, etc.).
     try {
@@ -163,12 +191,15 @@ class AuthRepositoryImpl implements AuthRepository {
     } catch (_) {
       // Ignore — the token is cleared locally regardless.
     }
-    await _localDataSources.clearToken();
+    await _queueTokenWrite(() async {
+      if (version == _sessionVersion) await _localDataSources.clearToken();
+    });
     return const Right(null);
   }
 
   @override
   Future<Either<NetworkException, void>> discardRegistration() async {
+    final version = ++_sessionVersion;
     // Unlike logout, a failure here is worth reporting: the caller offers the
     // user an explanation when the backend refuses to delete a committed
     // account (a profile already complete, or a linked membership row).
@@ -182,7 +213,9 @@ class AuthRepositoryImpl implements AuthRepository {
     } catch (e) {
       return Left(GeneralException(message: e.toString()));
     } finally {
-      await _localDataSources.clearToken();
+      await _queueTokenWrite(() async {
+        if (version == _sessionVersion) await _localDataSources.clearToken();
+      });
     }
   }
 
