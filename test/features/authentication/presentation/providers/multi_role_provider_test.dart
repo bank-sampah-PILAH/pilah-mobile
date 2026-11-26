@@ -1,0 +1,43 @@
+import 'package:dartz/dartz.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:pilah_mobile/features/authentication/domain/model/auth.dart';
+import 'package:pilah_mobile/features/authentication/domain/use_cases/authentication_use_cases.dart';
+import 'package:pilah_mobile/features/authentication/domain/use_cases/login_with_google_usecase.dart';
+import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
+import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
+
+class MockUseCases extends Mock implements AuthenticationUseCases {}
+class MockGoogle extends Mock implements LoginWithGoogleUseCase {}
+
+AuthEntity account({String role = 'pengelola', List<String>? roles}) => AuthEntity(
+  id: 'u1', name: 'Ayu', email: 'ayu@example.test', photoUrl: '',
+  token: 'access', role: role, roles: roles, nextStep: 'dashboard',
+);
+
+void main() {
+  late MockUseCases useCases;
+  late MockGoogle google;
+  late ProviderContainer container;
+  late AuthenticationNotifier notifier;
+
+  setUp(() {
+    useCases = MockUseCases();
+    google = MockGoogle();
+    container = ProviderContainer(overrides: [
+      authenticationProvider.overrideWith(() => AuthenticationNotifier(useCases, google)),
+    ]);
+    notifier = container.read(authenticationProvider.notifier);
+  });
+  tearDown(() => container.dispose());
+
+  test('multi-role password login waits for a role before authenticating', () async {
+    final auth = account(roles: ['pengelola', 'nasabah']);
+    when(() => useCases.postLogin('ayu@example.test', 'secret'))
+      .thenAnswer((_) async => Right(auth));
+    await notifier.postLogin('ayu@example.test', 'secret');
+    expect(container.read(authenticationProvider),
+      isA<RoleSelectionRequired>().having((s) => s.authEntity, 'account', same(auth)));
+  });
+}
