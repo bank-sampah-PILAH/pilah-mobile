@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_confirm_dialog.dart';
 import 'package:pilah_mobile/core/router/auth_routing.dart';
 import 'package:pilah_mobile/core/router/invite_token_store.dart';
+import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/services/di.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
@@ -21,10 +22,12 @@ class ActiveRoleSelectionPage extends ConsumerStatefulWidget {
   static const route = '/select-role';
 
   @override
-  ConsumerState<ActiveRoleSelectionPage> createState() => _ActiveRoleSelectionPageState();
+  ConsumerState<ActiveRoleSelectionPage> createState() =>
+      _ActiveRoleSelectionPageState();
 }
 
-class _ActiveRoleSelectionPageState extends ConsumerState<ActiveRoleSelectionPage> {
+class _ActiveRoleSelectionPageState
+    extends ConsumerState<ActiveRoleSelectionPage> {
   String? _selectedRole;
 
   Future<void> _logout() async {
@@ -70,27 +73,40 @@ class _ActiveRoleSelectionPageState extends ConsumerState<ActiveRoleSelectionPag
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.recycling, color: AppColors.greenDark, size: 48),
+                  const Icon(Icons.recycling,
+                      color: AppColors.greenDark, size: 48),
                   const SizedBox(height: AppSpacing.lg),
                   Text('Pilih Peran', style: AppTextStyle.headline1),
                   const SizedBox(height: AppSpacing.sm),
-                  const Text('Pilih peran yang ingin Anda gunakan untuk masuk.'),
+                  const Text(
+                      'Pilih peran yang ingin Anda gunakan untuk masuk.'),
                   const SizedBox(height: AppSpacing.xl),
                   for (final role in roles) ...[
                     Material(
-                      color: _selectedRole == role ? AppColors.greenLight : Colors.white,
+                      color: _selectedRole == role
+                          ? AppColors.greenLight
+                          : Colors.white,
                       borderRadius: BorderRadius.circular(AppRadius.lg),
                       child: AppTapTarget(
-                        onTap: busy ? null : () => setState(() => _selectedRole = role),
+                        onTap: busy
+                            ? null
+                            : () => setState(() => _selectedRole = role),
                         inGroup: true,
                         selected: _selectedRole == role,
                         borderRadius: BorderRadius.circular(AppRadius.lg),
                         child: Padding(
                           padding: const EdgeInsets.all(AppSpacing.lg),
                           child: Row(children: [
-                            Icon(_selectedRole == role ? Icons.radio_button_checked : Icons.radio_button_off, color: AppColors.greenDark),
+                            HideInReplay(
+                                child: Icon(
+                                    _selectedRole == role
+                                        ? Icons.radio_button_checked
+                                        : Icons.radio_button_off,
+                                    color: AppColors.greenDark)),
                             const SizedBox(width: AppSpacing.md),
-                            Expanded(child: Text(_roleTitle(role), style: AppTextStyle.headline3)),
+                            Expanded(
+                                child: Text(_roleTitle(role),
+                                    style: AppTextStyle.headline3)),
                           ]),
                         ),
                       ),
@@ -98,18 +114,24 @@ class _ActiveRoleSelectionPageState extends ConsumerState<ActiveRoleSelectionPag
                     const SizedBox(height: AppSpacing.md),
                   ],
                   const SizedBox(height: AppSpacing.md),
-                  if (state is RoleSelectionRequired && state.message != null) ...[
+                  if (state is RoleSelectionRequired &&
+                      state.message != null) ...[
                     Semantics(
                       liveRegion: true,
-                      child: Text(state.message!, style: AppTextStyle.small.copyWith(color: AppColors.danger)),
+                      child: Text(state.message!,
+                          style: AppTextStyle.small
+                              .copyWith(color: AppColors.danger)),
                     ),
                     const SizedBox(height: AppSpacing.md),
                   ],
                   AppButton(
                     label: 'Lanjutkan',
                     isLoading: busy,
-                    onPressed: _selectedRole == null || busy ? null : () =>
-                      ref.read(authenticationProvider.notifier).selectRole(_selectedRole!),
+                    onPressed: _selectedRole == null || busy
+                        ? null
+                        : () => ref
+                            .read(authenticationProvider.notifier)
+                            .selectRole(_selectedRole!),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   TextButton.icon(
@@ -128,8 +150,8 @@ class _ActiveRoleSelectionPageState extends ConsumerState<ActiveRoleSelectionPag
 }
 
 String _roleTitle(String role) => switch (role) {
-  'nasabah' => 'Nasabah',
-  'pengelola' => 'Pengurus Bank Sampah',
-  'superadmin' => 'Super Admin',
-  _ => role,
-};
+      'nasabah' => 'Nasabah',
+      'pengelola' => 'Pengurus Bank Sampah',
+      'superadmin' => 'Super Admin',
+      _ => role,
+    };
