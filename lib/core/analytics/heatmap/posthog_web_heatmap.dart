@@ -1,6 +1,7 @@
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_mirror_canvas.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_url_sanitizer.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/scroll_position_source.dart';
 import 'package:web/web.dart' as web;
@@ -21,6 +22,8 @@ class PosthogWebHeatmap {
 
   final ScrollPositionSource scroll;
   final HeatmapUrlSanitizer urls;
+
+  final _mirror = HeatmapMirrorCanvas();
 
   /// True while the browser is handling a click.
   bool _clicking = false;
@@ -48,6 +51,9 @@ class PosthogWebHeatmap {
     );
     // Flutter pages here scroll up and down only.
     manager.setProperty('scrollX'.toJS, (() => 0.toJS).toJS);
+    // So that "Save to PostHog" has a canvas it can find; only for people who
+    // opted in to viewing heatmaps.
+    if (HeatmapMirrorCanvas.wanted()) _mirror.start();
   }
 
   /// Opens PostHog's toolbar when the page was opened from its launch link, and
@@ -131,6 +137,7 @@ class PosthogWebHeatmap {
       .toList();
 
   void dispose() {
+    _mirror.dispose();
     web.window.removeEventListener('click', _onClick, true.toJS);
   }
 }
