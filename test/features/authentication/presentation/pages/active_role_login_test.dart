@@ -22,7 +22,7 @@ void main() {
       authEntity: account(roles: ['pengelola', 'nasabah']),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('/select-role'), findsOneWidget);
-    expect(find.text('/dashboard'), findsNothing);
+    expect(find.text('route:/select-role'), findsOneWidget);
+    expect(find.text('route:/dashboard'), findsNothing);
   });
 }
