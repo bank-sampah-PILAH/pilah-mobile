@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:dartz/dartz.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:pilah_mobile/core/router/invite_token_store.dart';
+import 'package:pilah_mobile/core/client/network_exception.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/services/di.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/active_role_selection_page.dart';
@@ -52,6 +53,34 @@ void main() {
     await tester.tap(find.text('Lanjutkan'));
     await tester.pumpAndSettle();
     verify(() => useCases.selectRole('pengelola')).called(1);
+    expect(find.text('route:/dashboard'), findsOneWidget);
+  });
+
+  testWidgets('failed activation keeps the choice, reports the error and can retry', (tester) async {
+    final useCases = MockUseCases();
+    var attempts = 0;
+    when(() => useCases.selectRole('nasabah')).thenAnswer((_) async {
+      attempts++;
+      return attempts == 1
+        ? Left(GeneralException(message: 'Koneksi terputus. Coba lagi.'))
+        : Right(account(role: 'nasabah', roles: ['pengelola', 'nasabah']));
+    });
+    await pumpRouted(tester, const ActiveRoleSelectionPage(),
+      extraRoutes: ['/dashboard'],
+      wrap: (app) => ProviderScope(overrides: [
+        authenticationProvider.overrideWith(() => PendingNotifier(useCases, MockGoogle())),
+      ], child: app),
+    );
+    await tester.tap(find.text('Nasabah'));
+    await tester.pump();
+    await tester.tap(find.text('Lanjutkan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Koneksi terputus. Coba lagi.'), findsOneWidget);
+    expect(find.text('route:/dashboard'), findsNothing);
+    expect(tester.widget<AppButton>(find.byType(AppButton)).onPressed, isNotNull);
+    await tester.tap(find.text('Lanjutkan'));
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
     expect(find.text('route:/dashboard'), findsOneWidget);
   });
 }
