@@ -44,6 +44,10 @@ class PreviewAuthenticationSession
       const Right(auth);
 
   @override
+  Future<Either<NetworkException, AuthEntity>> selectRole(String role) async =>
+      Left(GeneralException(message: 'Role activation is not configured'));
+
+  @override
   Future<Either<NetworkException, AuthEntity>> postLogin(
       String username, String password) async {
     _hasSession = true;

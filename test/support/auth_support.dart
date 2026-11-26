@@ -126,6 +126,10 @@ class _NoopAuthenticationUseCases implements AuthenticationUseCases {
       Left(GeneralException(message: 'No test session'));
 
   @override
+  Future<Either<NetworkException, AuthEntity>> selectRole(String role) async =>
+      Left(GeneralException(message: 'Role activation is not configured'));
+
+  @override
   Future<Either<NetworkException, AuthEntity>> postLogin(
           String email, String password) async =>
       Left(GeneralException(message: 'Not configured'));
@@ -152,6 +156,10 @@ class _NoopAuthRepository implements AuthRepository {
   Future<Either<NetworkException, GoogleAuthOutcome>> loginWithGoogle(
           String idToken) async =>
       Left(GeneralException(message: 'Not configured'));
+
+  @override
+  Future<Either<NetworkException, AuthEntity>> selectRole(String role) async =>
+      Left(GeneralException(message: 'Role activation is not configured'));
 
   @override
   Future<Either<NetworkException, AuthEntity>> postLogin(

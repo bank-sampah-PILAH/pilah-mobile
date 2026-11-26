@@ -64,7 +64,20 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
     }
   }
 
-  Future<void> selectRole(String role) async {}
+  Future<void> selectRole(String role) async {
+    final current = state;
+    if (current is! RoleSelectionRequired) return;
+    state = RoleSelectionRequired(authEntity: current.authEntity, isSubmitting: true);
+    final result = await _useCases.selectRole(role);
+    if (!ref.mounted) return;
+    result.fold(
+      (failure) => state = RoleSelectionRequired(
+        authEntity: current.authEntity,
+        message: failure.displayMessage,
+      ),
+      _emitAuthenticated,
+    );
+  }
 
   Future<void> loginWithGoogle(String idToken) async {
     _rememberCurrentSession();

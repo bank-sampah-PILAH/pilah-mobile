@@ -33,6 +33,18 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<Either<NetworkException, AuthEntity>> selectRole(String role) async {
+    try {
+      final response = await _remoteDataSources.selectRole(role);
+      return Right(await _persistSession(response));
+    } on Exception catch (error) {
+      return Left(NetworkException.handleException(error));
+    } catch (error) {
+      return Left(GeneralException(message: error.toString()));
+    }
+  }
+
+  @override
   Future<Either<NetworkException, AuthEntity>> postLogin(
     String email,
     String password,
