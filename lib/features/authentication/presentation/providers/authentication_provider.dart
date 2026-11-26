@@ -54,7 +54,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
       (failure) => state = AuthenticationFailure(
         message: failure.displayMessage,
       ),
-      _emitAuthenticated,
+      _completeLogin,
     );
   }
 
@@ -75,7 +75,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
       ),
       (outcome) {
         if (outcome is GoogleSession) {
-          _emitAuthenticated(outcome.auth);
+          _completeLogin(outcome.auth);
         } else if (outcome is GoogleRegistrationRequired) {
           state = GoogleRegistrationPending(registration: outcome);
         } else {
@@ -162,7 +162,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
         await _useCases.logout();
         if (ref.mounted) _emitUnauthenticated();
       },
-      (entity) async => _emitAuthenticated(entity),
+      (entity) async => _completeLogin(entity),
     );
   }
 
@@ -226,6 +226,14 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
   void _rememberCurrentSession() {
     final current = state;
     if (current is Authenticated) _activeSession = current.authEntity;
+  }
+
+  void _completeLogin(AuthEntity entity) {
+    if ((entity.roles?.toSet().length ?? 1) > 1) {
+      state = RoleSelectionRequired(authEntity: entity);
+      return;
+    }
+    _emitAuthenticated(entity);
   }
 
   void _emitAuthenticated(AuthEntity entity) {
