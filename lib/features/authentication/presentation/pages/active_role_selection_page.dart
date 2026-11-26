@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/router/auth_routing.dart';
+import 'package:pilah_mobile/core/router/invite_token_store.dart';
+import 'package:pilah_mobile/services/di.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
@@ -9,14 +13,31 @@ import 'package:pilah_mobile/design/widgets/app_tap_target.dart';
 import '../providers/authentication_provider.dart';
 import '../states/authentication_states.dart';
 
-class ActiveRoleSelectionPage extends ConsumerWidget {
+class ActiveRoleSelectionPage extends ConsumerStatefulWidget {
   const ActiveRoleSelectionPage({super.key});
 
   static const route = '/select-role';
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ActiveRoleSelectionPage> createState() => _ActiveRoleSelectionPageState();
+}
+
+class _ActiveRoleSelectionPageState extends ConsumerState<ActiveRoleSelectionPage> {
+  String? _selectedRole;
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(authenticationProvider, (_, state) {
+      if (state is Authenticated) {
+        context.go(locationForAuthStep(
+          state.authEntity.nextStep,
+          role: state.authEntity.role,
+          hasPendingInvite: di<InviteTokenStore>().hasToken,
+        ));
+      }
+    });
     final state = ref.watch(authenticationProvider);
+    final busy = state is RoleSelectionRequired && state.isSubmitting;
     final roles = state is RoleSelectionRequired
         ? state.authEntity.roles?.toSet() ?? <String>{}
         : <String>{};
@@ -40,17 +61,17 @@ class ActiveRoleSelectionPage extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.xl),
                   for (final role in roles) ...[
                     Material(
-                      color: Colors.white,
+                      color: _selectedRole == role ? AppColors.greenLight : Colors.white,
                       borderRadius: BorderRadius.circular(AppRadius.lg),
                       child: AppTapTarget(
-                        onTap: null,
+                        onTap: busy ? null : () => setState(() => _selectedRole = role),
                         inGroup: true,
-                        selected: false,
+                        selected: _selectedRole == role,
                         borderRadius: BorderRadius.circular(AppRadius.lg),
                         child: Padding(
                           padding: const EdgeInsets.all(AppSpacing.lg),
                           child: Row(children: [
-                            const Icon(Icons.radio_button_off, color: AppColors.greenDark),
+                            Icon(_selectedRole == role ? Icons.radio_button_checked : Icons.radio_button_off, color: AppColors.greenDark),
                             const SizedBox(width: AppSpacing.md),
                             Expanded(child: Text(_roleTitle(role), style: AppTextStyle.headline3)),
                           ]),
@@ -60,7 +81,12 @@ class ActiveRoleSelectionPage extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.md),
                   ],
                   const SizedBox(height: AppSpacing.md),
-                  const AppButton(label: 'Lanjutkan', onPressed: null),
+                  AppButton(
+                    label: 'Lanjutkan',
+                    isLoading: busy,
+                    onPressed: _selectedRole == null || busy ? null : () =>
+                      ref.read(authenticationProvider.notifier).selectRole(_selectedRole!),
+                  ),
                 ],
               ),
             ),
