@@ -66,7 +66,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
 
   Future<void> selectRole(String role) async {
     final current = state;
-    if (current is! RoleSelectionRequired) return;
+    if (current is! RoleSelectionRequired || current.isSubmitting) return;
     state = RoleSelectionRequired(authEntity: current.authEntity, isSubmitting: true);
     final result = await _useCases.selectRole(role);
     if (!ref.mounted) return;
