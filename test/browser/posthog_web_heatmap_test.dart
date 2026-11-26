@@ -4,6 +4,7 @@ library;
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_mirror_canvas.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_url_sanitizer.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/posthog_web_heatmap.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/scroll_position_source.dart';
@@ -339,6 +340,33 @@ void main() {
 
         expect(opened, isEmpty);
       });
+    });
+  });
+
+  group('the copy of the Flutter canvas for "Save to PostHog"', () {
+    web.HTMLCanvasElement? mirror() =>
+        web.document.getElementById('ph-heatmap-mirror')
+            as web.HTMLCanvasElement?;
+
+    tearDown(() {
+      web.window.localStorage.removeItem(HeatmapMirrorCanvas.optInKey);
+    });
+
+    test('is not made on an ordinary visit', () {
+      heatmap = _heatmap(_Scroll())..install(_fakePosthog());
+
+      expect(mirror(), isNull);
+    });
+
+    test('is made for someone who opted in, and removed with the heatmap', () {
+      web.window.localStorage.setItem(HeatmapMirrorCanvas.optInKey, '1');
+      heatmap = _heatmap(_Scroll())..install(_fakePosthog());
+
+      expect(mirror(), isNotNull);
+
+      heatmap.dispose();
+
+      expect(mirror(), isNull);
     });
   });
 }

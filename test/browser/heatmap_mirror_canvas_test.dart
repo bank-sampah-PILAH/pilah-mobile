@@ -2,7 +2,6 @@
 library;
 
 import 'dart:js_interop';
-import 'dart:js_interop_unsafe';
 
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_mirror_canvas.dart';
 import 'package:test/test.dart';
@@ -16,10 +15,9 @@ web.HTMLElement _fakeFlutterPane() {
   final canvas = web.document.createElement('canvas') as web.HTMLCanvasElement
     ..width = 40
     ..height = 30;
-  final context = canvas.getContext('2d')! as web.CanvasRenderingContext2D
+  (canvas.getContext('2d')! as web.CanvasRenderingContext2D)
     ..fillStyle = 'rgb(255, 0, 0)'.toJS
     ..fillRect(0, 0, 40, 30);
-  expect(context, isNotNull);
   shadow.append(canvas);
   web.document.body!.append(pane);
   return pane;
@@ -88,6 +86,5 @@ void main() {
       ..start();
 
     expect(web.document.querySelectorAll('#ph-heatmap-mirror').length, 1);
-    expect(globalContext.has('__never'), isFalse);
   });
 }
