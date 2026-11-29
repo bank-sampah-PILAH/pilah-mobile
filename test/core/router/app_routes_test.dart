@@ -87,6 +87,16 @@ void main() {
   group('a pengelola', () {
     setUp(() => shell.signedInAsRole('pengelola', bankStatus: 'active'));
 
+    testWidgets('an activated session cannot reopen the role-selection gate',
+        (tester) async {
+      final router = await boot(tester);
+      await visit(tester, router, '/select-role');
+
+      expect(router.routeInformationProvider.value.uri.path, '/dashboard');
+      expect(find.byType(DashboardPage), findsOneWidget);
+      expect(find.text('Pilih Peran'), findsNothing);
+    });
+
     testWidgets('reaches every staff and onboarding page', (tester) async {
       final router = await boot(tester);
       final pages = <String, Type>{
