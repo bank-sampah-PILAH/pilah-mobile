@@ -7,6 +7,39 @@ import 'package:pilah_mobile/features/authentication/data/remote/auth_remote_dat
 class _MockNetworkService extends Mock implements NetworkService {}
 
 void main() {
+  test('role selection uses the PIL-540 switch-role API and maps its session',
+      () async {
+    final network = _MockNetworkService();
+    when(() => network.post(any(), data: any(named: 'data')))
+        .thenAnswer((_) async => Response<Map<String, dynamic>>(
+              requestOptions: RequestOptions(path: '/api/v1/auth/switch-role'),
+              data: {
+                'access_token': 'selected-access',
+                'refresh_token': 'selected-refresh',
+                'next_step': 'nasabah_dashboard',
+                'user': {
+                  'id': 'user-1',
+                  'nama': 'Ayu',
+                  'email': 'ayu@example.test',
+                  'role': 'nasabah',
+                  'roles': ['pengelola', 'nasabah'],
+                },
+              },
+            ));
+
+    final selected =
+        await AuthRemoteDataSourceImpl(network).selectRole('nasabah');
+
+    expect(selected.accessToken, 'selected-access');
+    expect(selected.refreshToken, 'selected-refresh');
+    expect(selected.nextStep, 'nasabah_dashboard');
+    expect(selected.user.role, 'nasabah');
+    expect(selected.user.roles, ['pengelola', 'nasabah']);
+    verify(() =>
+            network.post('/api/v1/auth/switch-role', data: {'role': 'nasabah'}))
+        .called(1);
+  });
+
   test('a role change PATCHes onboarding/role and returns the session body',
       () async {
     final network = _MockNetworkService();
