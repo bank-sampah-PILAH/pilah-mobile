@@ -42,7 +42,7 @@ void main() {
     addTearDown(container.dispose);
     final response = Completer<Response>();
     when(() =>
-            network.post('/api/v1/auth/select-role', data: {'role': 'nasabah'}))
+            network.post('/api/v1/auth/switch-role', data: {'role': 'nasabah'}))
         .thenAnswer((_) => response.future);
     when(() => local.readRefreshToken()).thenAnswer((_) async => null);
     when(() => local.clearToken()).thenAnswer((_) async {});
@@ -77,7 +77,7 @@ void main() {
     ]);
     addTearDown(container.dispose);
     when(() =>
-            network.post('/api/v1/auth/select-role', data: {'role': 'nasabah'}))
+            network.post('/api/v1/auth/switch-role', data: {'role': 'nasabah'}))
         .thenAnswer(
             (_) async => Response(requestOptions: RequestOptions(), data: {
                   'access_token': 'nasabah-access',
