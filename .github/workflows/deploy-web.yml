@@ -158,14 +158,4 @@ jobs:
 
       - name: Verify Firebase preview and publish production routing
         if: inputs.flavor == 'production' && vars.FIREBASE_WEB_ENABLED == 'true'
-        run: |
-          firebase=(npx --yes firebase-tools@13.35.1)
-          preview="$("${firebase[@]}" hosting:channel:deploy production-check \
-            --project "$PROJECT_ID" --expires 7d --non-interactive --json)"
-          preview_url="$(jq -er '[.result[] | .url] | if length == 1 then .[0] else error("Expected one preview URL") end' <<< "$preview")"
-          echo "Firebase preview: $preview_url" >> "$GITHUB_STEP_SUMMARY"
-          python3 scripts/check_firebase_web.py "$preview_url" "$GITHUB_SHA"
-          "${firebase[@]}" deploy --only hosting --project "$PROJECT_ID" --non-interactive
-          live_url="https://$PROJECT_ID.web.app"
-          python3 scripts/check_firebase_web.py "$live_url" "$GITHUB_SHA"
-          echo "Firebase production: $live_url ($GITHUB_SHA)" >> "$GITHUB_STEP_SUMMARY"
+        run: bash scripts/publish_firebase_web.sh "$GITHUB_SHA"
