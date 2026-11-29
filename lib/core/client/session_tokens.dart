@@ -11,11 +11,25 @@ class SessionTokens {
   static Future<SessionTokens> read(SecureDatabase database) async {
     final record = await database.getString(key);
     if (record != null) {
-      final data = jsonDecode(record) as Map<String, dynamic>;
-      return SessionTokens(
-          data['access_token'] as String?, data['refresh_token'] as String?);
+      final tokens = _parse(record);
+      if (tokens != null) return tokens;
+      await database.delete(key);
     }
     return SessionTokens(await database.getString(AppKey.token),
         await database.getString(AppKey.refreshToken));
+  }
+
+  static SessionTokens? _parse(String record) {
+    try {
+      final data = jsonDecode(record);
+      if (data is! Map<String, dynamic>) return null;
+      final access = data['access_token'];
+      final refresh = data['refresh_token'];
+      return access is String && refresh is String
+          ? SessionTokens(access, refresh)
+          : null;
+    } on FormatException {
+      return null;
+    }
   }
 }
