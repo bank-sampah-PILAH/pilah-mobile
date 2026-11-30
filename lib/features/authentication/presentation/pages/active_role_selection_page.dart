@@ -62,7 +62,7 @@ class _ActiveRoleSelectionPageState
     final state = ref.watch(authenticationProvider);
     final busy = state is RoleSelectionRequired && state.isSubmitting;
     final roles = state is RoleSelectionRequired
-        ? state.authEntity.roles?.toSet() ?? <String>{}
+        ? state.authEntity.ownedRoles.toSet()
         : <String>{};
     return Scaffold(
       backgroundColor: AppColors.surface,

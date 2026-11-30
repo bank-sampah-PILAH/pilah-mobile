@@ -113,6 +113,7 @@ void main() {
     email: 'test@example.com',
     photoUrl: '',
     token: 'access_token',
+    role: 'pengelola',
   );
   const registration = GoogleRegistrationRequired(
     registrationToken: 'signed-token',
@@ -198,6 +199,7 @@ void main() {
         email: 'previous@example.com',
         photoUrl: '',
         token: 'old-token',
+        role: 'pengelola',
       ),
     ));
     when(() => useCases.postLogin('test@example.com', 'password'))
@@ -220,6 +222,7 @@ void main() {
         email: 'TEST@example.com',
         photoUrl: '',
         token: 'old-token',
+        role: 'pengelola',
       ),
     ));
     when(() => useCases.postLogin('test@example.com', 'password'))
@@ -241,6 +244,7 @@ void main() {
         email: 'previous@example.com',
         photoUrl: '',
         token: 'old-token',
+        role: 'pengelola',
       ),
     ));
     when(() => useCases.postLogin('new@example.com', 'bad')).thenAnswer(
@@ -517,6 +521,7 @@ void main() {
       email: 'test@example.com',
       photoUrl: '',
       token: 'access_token',
+      role: 'pengelola',
     );
     when(() => useCases.getMe()).thenAnswer((_) async => const Right(updated));
 

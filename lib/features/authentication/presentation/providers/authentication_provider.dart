@@ -70,7 +70,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
     final current = state;
     if (current is! RoleSelectionRequired || current.isSubmitting) return;
     if (!current.authEntity.hasValidAssignedRoles ||
-        !(current.authEntity.roles?.contains(role) ?? false)) {
+        !current.authEntity.ownedRoles.contains(role)) {
       return;
     }
     final revision = ++_sessionRevision;
@@ -276,7 +276,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
           message: 'Peran akun tidak valid. Silakan masuk kembali.');
       return;
     }
-    if ((entity.roles?.toSet().length ?? 1) > 1) {
+    if (entity.ownedRoles.length > 1) {
       state = RoleSelectionRequired(authEntity: entity);
       return;
     }

@@ -4,14 +4,22 @@ import 'package:pilah_mobile/features/authentication/data/remote/model/responses
 import '../../../support/auth_data_support.dart';
 
 void main() {
-  test('missing roles remain legacy while explicit invalid roles fail closed',
+  test('missing and empty roles use the same legacy single-role contract', () {
+    for (final payload in <Map<String, dynamic>>[
+      {'role': 'pengelola'},
+      {'role': 'pengelola', 'roles': <String>[]},
+    ]) {
+      final legacy = AuthMapper.mapMeResponseToDomain(payload);
+      expect(legacy.roles, isEmpty);
+      expect(legacy.ownedRoles, ['pengelola']);
+      expect(legacy.hasValidAssignedRoles, isTrue);
+    }
+  });
+
+  test(
+      'invalid assigned roles and missing or unsupported active roles fail closed',
       () {
-    final legacy = AuthMapper.mapMeResponseToDomain({'role': 'pengelola'});
-    expect(legacy.roles, isNull);
-    expect(legacy.ownedRoles, ['pengelola']);
-    expect(legacy.hasValidAssignedRoles, isTrue);
     for (final roles in <List<String>>[
-      [],
       ['nasabah'],
       ['pengelola', 'pengelola'],
       ['pengelola', 'unknown'],
@@ -23,6 +31,13 @@ void main() {
       expect(auth.roles, roles);
       expect(auth.ownedRoles, roles);
       expect(auth.hasValidAssignedRoles, isFalse);
+    }
+    for (final payload in <Map<String, dynamic>>[
+      {},
+      {'role': 'unknown'}
+    ]) {
+      expect(AuthMapper.mapMeResponseToDomain(payload).hasValidAssignedRoles,
+          isFalse);
     }
   });
 

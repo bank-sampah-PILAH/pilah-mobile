@@ -8,13 +8,11 @@ class AuthEntity {
   final String? bankSampahNama;
   final String? bankSampahStatus; // pending | active | rejected | null
   final String? role;
-  final List<String>? roles;
+  final List<String> roles;
 
-  /// A missing list is the legacy single-role contract; an explicit list must
-  /// describe a valid account, including the role carried by its token.
+  /// Validate the shared owned-role contract, including the token's active role.
   bool get hasValidAssignedRoles {
-    final assigned = roles;
-    if (assigned == null) return true;
+    final assigned = ownedRoles;
     return assigned.isNotEmpty &&
         assigned.toSet().length == assigned.length &&
         assigned.contains(role) &&
@@ -40,7 +38,7 @@ class AuthEntity {
       );
 
   List<String> get ownedRoles =>
-      roles == null ? [if (role != null) role!] : List.unmodifiable(roles!);
+      roles.isEmpty ? [if (role != null) role!] : List.unmodifiable(roles);
 
   /// Whether this pengurus is the Pengurus Utama of their bank sampah. Read
   /// again after a hand-over so the session never disagrees with the roster.
@@ -65,7 +63,7 @@ class AuthEntity {
     this.bankSampahNama,
     this.bankSampahStatus,
     this.role,
-    this.roles,
+    this.roles = const [],
     this.isPrimaryPengelola = false,
     this.noHp = '',
     this.jenisKelamin = '',

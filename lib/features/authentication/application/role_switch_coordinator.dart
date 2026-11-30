@@ -87,7 +87,7 @@ class RoleSwitchCoordinator extends ChangeNotifier {
         return;
       }
       resetRoleState();
-      final auth = next.auth.roles == null
+      final auth = next.auth.roles.isEmpty
           ? next.auth.withRoles(current.ownedRoles)
           : next.auth;
       publishSession(auth);

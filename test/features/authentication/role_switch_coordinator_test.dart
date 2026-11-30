@@ -15,7 +15,7 @@ AuthEntity session(String role) => AuthEntity(
     );
 
 void main() {
-  test('invalid owned-role data cannot issue an in-app switch request',
+  test('unowned or invalid role data cannot issue an in-app switch request',
       () async {
     for (final roles in <List<String>>[
       [],
@@ -125,7 +125,6 @@ void main() {
 
   test('invalid switch responses cannot replace the current session', () async {
     final invalid = [
-      RoleSwitchSession(session('nasabah').withRoles([]), 'refresh'),
       RoleSwitchSession(session('nasabah').withRoles(['pengelola']), 'refresh'),
       RoleSwitchSession(
           session('nasabah').withRoles(['nasabah', 'nasabah']), 'refresh'),

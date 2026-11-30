@@ -22,7 +22,7 @@ AuthEntity account({String role = 'pengelola', List<String>? roles}) =>
       photoUrl: '',
       token: 'access',
       role: role,
-      roles: roles,
+      roles: roles ?? const [],
       nextStep: 'dashboard',
     );
 
@@ -57,7 +57,6 @@ void main() {
 
   test('invalid assigned-role data cannot enter the app', () async {
     for (final roles in <List<String>>[
-      [],
       ['unknown'],
       ['pengelola', 'unknown']
     ]) {
@@ -105,6 +104,7 @@ void main() {
   test('single-role and legacy accounts still enter directly', () async {
     for (final auth in [
       account(roles: ['pengelola']),
+      account(roles: []),
       account()
     ]) {
       when(() => useCases.postLogin('ayu@example.test', 'secret'))
