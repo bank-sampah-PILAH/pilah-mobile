@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:pilah_mobile/features/transaksi/presentation/providers/aktivitas_selection_provider.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,6 +48,12 @@ import 'support/transaksi_support.dart';
 class _MockOnboardingDataSource extends Mock
     implements OnboardingRemoteDataSource {}
 
+class _SeedableJadwalNotifier extends JadwalNotifier {
+  _SeedableJadwalNotifier() : super(UnusedJadwalRepository());
+
+  void seed() => state = const JadwalLoaded([]);
+}
+
 void main() {
   late InviteTokenStore invites;
 
@@ -77,12 +85,7 @@ void main() {
       riwayatAktivitasProvider.overrideWith(
         () => buildRiwayatAktivitasNotifier(api),
       ),
-      jadwalProvider.overrideWith(
-        () => TestJadwalNotifier(
-          repository: UnusedJadwalRepository(),
-          initialState: const JadwalLoaded([]),
-        ),
-      ),
+      jadwalProvider.overrideWith(_SeedableJadwalNotifier.new),
       nasabahPengumumanProvider.overrideWith(
         () => NasabahPengumumanNotifier(
           NasabahPengumumanRepository(api.network),
@@ -101,7 +104,12 @@ void main() {
     container.read(hargaProvider);
     container.read(transaksiProvider);
     container.read(riwayatAktivitasProvider);
-    container.read(jadwalProvider);
+    (container.read(jadwalProvider.notifier) as _SeedableJadwalNotifier).seed();
+    expect(container.read(jadwalProvider), isA<JadwalLoaded>());
+    container
+        .read(aktivitasSelectionProvider.notifier)
+        .select('old-transaction');
+    expect(container.read(aktivitasSelectionProvider), {'old-transaction'});
     container.read(onboardingProvider.notifier).saveProfileDraft(
           const CompleteProfileRequest(
             nama: 'Sari Dewi',
@@ -141,6 +149,7 @@ void main() {
     await tester.pump();
 
     expect(invites.hasToken, isTrue);
+    expect(container.read(aktivitasSelectionProvider), isNull);
     expect(container.read(nasabahProvider), isA<NasabahInitial>());
     expect(container.read(hargaProvider), isA<HargaInitial>());
     expect(container.read(jadwalProvider), isA<JadwalInitial>());
