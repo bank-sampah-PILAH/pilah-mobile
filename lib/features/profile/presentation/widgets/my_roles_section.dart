@@ -34,13 +34,16 @@ class MyRolesSection extends ConsumerWidget {
   static const _pengurus = 'pengelola';
   static const _nasabah = 'nasabah';
 
+  /// Whether [auth] gets the section at all, so a page can leave out the gap
+  /// around it as well.
+  static bool appliesTo(AuthEntity? auth) =>
+      auth != null && const [_pengurus, _nasabah].contains(auth.role);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(authenticationProvider);
     final auth = state is Authenticated ? state.authEntity : null;
-    if (auth == null || ![_pengurus, _nasabah].contains(auth.role)) {
-      return const SizedBox.shrink();
-    }
+    if (auth == null || !appliesTo(auth)) return const SizedBox.shrink();
     final owned = auth.ownedRoles;
     return Container(
       width: double.infinity,
