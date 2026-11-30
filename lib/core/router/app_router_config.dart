@@ -305,7 +305,17 @@ class AppRouterConfig {
               .read(authenticationProvider);
           final isRejected = authState is Authenticated &&
               authState.authEntity.bankSampahStatus == 'rejected';
-          return RegisterBankSampahScreen(isRejectedReapplication: isRejected);
+          // A Nasabah session never onboards a bank sampah: it is here from
+          // Role saya to become a Pengurus as well (PIL-543), so the form is
+          // a page of the app rather than a step that ends in a logout.
+          final addsRole = authState is Authenticated &&
+              authState.authEntity.role == 'nasabah';
+          return RegisterBankSampahScreen(
+            isRejectedReapplication: isRejected,
+            mode: addsRole
+                ? RegisterBankSampahMode.additional
+                : RegisterBankSampahMode.onboarding,
+          );
         },
       ),
       GoRoute(

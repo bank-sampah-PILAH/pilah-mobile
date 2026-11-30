@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pilah_mobile/core/router/app_router_config.dart';
 import 'package:pilah_mobile/core/router/invite_token_store.dart';
+import 'package:pilah_mobile/features/authentication/application/role_switch_coordinator.dart';
 import 'package:pilah_mobile/features/authentication/domain/model/auth.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
+import 'package:pilah_mobile/features/authentication/presentation/providers/role_switch_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/presentation/providers/nasabah_approval_provider.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/presentation/states/nasabah_approval_state.dart';
@@ -93,6 +95,14 @@ void main() {
               TestNasabahApprovalNotifier(
                   initialState: const NasabahApprovalLoaded([]))),
           profileProvider.overrideWith(SilentProfileNotifier.new),
+          // The profile of a dual-role account hosts the switch action.
+          roleSwitchProvider.overrideWith((_) => RoleSwitchCoordinator(
+                readSession: () => null,
+                requestRole: (_) => throw StateError('not used'),
+                persistSession: (_, __) async {},
+                resetRoleState: () {},
+                publishSession: (_) {},
+              )),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),
