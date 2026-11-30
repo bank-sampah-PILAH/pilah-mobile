@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surfaces.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/scroll_offset_tracker.dart';
 
 /// A screen as the app draws it: a fixed bar on top, a scrolling body under it.
@@ -239,5 +241,105 @@ void main() {
 
     expect(tracker.tapOffset, 300);
     expect(tracker.liveOffset, 300);
+  });
+
+  group('with a panel open over a scrolled page', () {
+    late HeatmapSurfaces surfaces;
+    late ScrollOffsetTracker tracker;
+    late ScrollController page;
+    setUp(() {
+      surfaces = HeatmapSurfaces();
+      tracker = ScrollOffsetTracker(surfaces: surfaces);
+      page = ScrollController();
+      addTearDown(page.dispose);
+    });
+
+    /// The page, with a panel drawn over its left part when [panel] is given.
+    Widget screen(Widget? panel) => HeatmapSurfaceScope(
+          surfaces: surfaces,
+          child: _screen(
+            tracker,
+            Stack(children: [
+              Positioned.fill(child: _list(page)),
+              if (panel != null) panel,
+            ]),
+          ),
+        );
+
+    /// Like the side menu: it covers the page and has nothing to scroll.
+    Widget drawer() => Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 200,
+          child: HeatmapSurface(
+            name: 'drawer',
+            child: const ColoredBox(color: Colors.white),
+          ),
+        );
+
+    testWidgets('a tap on the panel is not placed by the page behind it',
+        (tester) async {
+      await tester.pumpWidget(screen(null));
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await tester.pumpAndSettle();
+      expect(page.offset, greaterThan(400));
+
+      await tester.pumpWidget(screen(drawer()));
+      await tester.tapAt(const Offset(100, 300));
+
+      expect(tracker.tapOffset, 0);
+      expect(tracker.liveOffset, 0);
+    });
+
+    testWidgets('the page is the page again once the panel is gone',
+        (tester) async {
+      await tester.pumpWidget(screen(null));
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(screen(drawer()));
+
+      await tester.pumpWidget(screen(null));
+      await tester.tapAt(const Offset(100, 300));
+
+      expect(tracker.tapOffset, page.offset);
+      expect(tracker.liveOffset, page.offset);
+    });
+
+    testWidgets('a list inside the panel still places the taps on it',
+        (tester) async {
+      final sheet = ScrollController();
+      addTearDown(sheet.dispose);
+      Widget sheetPanel() => Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 300,
+            child: HeatmapSurface(
+              name: 'sheet',
+              child: ColoredBox(
+                color: Colors.white,
+                child: ListView.builder(
+                  controller: sheet,
+                  itemCount: 40,
+                  itemExtent: 50,
+                  itemBuilder: (_, i) => Text('item $i'),
+                ),
+              ),
+            ),
+          );
+      await tester.pumpWidget(screen(null));
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(screen(sheetPanel()));
+      await tester.drag(find.text('item 3'), const Offset(0, -150));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(200, 450));
+
+      expect(sheet.offset, greaterThan(100));
+      expect(tracker.tapOffset, sheet.offset);
+      expect(tracker.liveOffset, sheet.offset);
+    });
   });
 }
