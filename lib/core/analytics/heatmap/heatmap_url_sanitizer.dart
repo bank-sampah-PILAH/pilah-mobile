@@ -1,3 +1,5 @@
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface_url.dart';
+
 /// Turns the address a click happened on into the route pattern of its screen,
 /// so a heatmap can say where people click without an id, or anything else in
 /// the address, leaving the app.
@@ -7,7 +9,8 @@ class HeatmapUrlSanitizer {
 
   final List<String> patterns;
 
-  /// The address without its values: `https://app/#/nasabah/:id`.
+  /// The address without its values: `https://app/#/nasabah/:id`. The panel
+  /// that was open, if any, stays: `https://app/#/nasabah/:id?surface=drawer`.
   String? sanitize(String url) {
     final uri = Uri.parse(url);
     final path = uri.fragment.split('?').first;
@@ -28,7 +31,10 @@ class HeatmapUrlSanitizer {
     // Origin and path, not origin alone: an app served under a sub-path has the
     // address the toolbar looks for with that path in it.
     final base = uri.path.isEmpty ? '/' : uri.path;
-    return '${uri.origin}$base#$best';
+    return withHeatmapSurface(
+      '${uri.origin}$base#$best',
+      heatmapSurfaceOf(url),
+    );
   }
 
   static List<String> _segments(String path) =>
