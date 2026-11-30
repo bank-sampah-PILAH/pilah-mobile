@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:pilah_mobile/core/constants/app_key.dart';
 import 'package:pilah_mobile/core/client/network_utils.dart';
 import 'package:pilah_mobile/core/client/session_tokens.dart';
 import 'package:pilah_mobile/core/database/secure_database.dart';
@@ -17,6 +18,10 @@ class RoleSessionStore {
       'access_token': access,
       'refresh_token': refresh,
     });
+    // Retire legacy credentials before committing the new canonical pair.
+    // A cleanup failure must not leave a newly persisted role behind.
+    await database.delete(AppKey.token);
+    await database.delete(AppKey.refreshToken);
     await database.write(key: key, value: record);
     if (network.sessionRevision != revision) {
       if (await database.getString(key) == record) await database.delete(key);

@@ -13,7 +13,12 @@ class SessionTokens {
     if (record != null) {
       final tokens = _parse(record);
       if (tokens != null) return tokens;
+      // A canonical session existed: legacy tokens may belong to an old role.
+      // Retire them first so a later restart cannot fall back to that role.
+      await database.delete(AppKey.token);
+      await database.delete(AppKey.refreshToken);
       await database.delete(key);
+      return const SessionTokens(null, null);
     }
     return SessionTokens(await database.getString(AppKey.token),
         await database.getString(AppKey.refreshToken));

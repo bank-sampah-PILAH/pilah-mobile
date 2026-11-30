@@ -8,7 +8,7 @@ import 'package:pilah_mobile/core/database/secure_database.dart';
 class _Database extends Mock implements SecureDatabase {}
 
 void main() {
-  test('truncated session record is cleared and legacy tokens restore',
+  test('corrupt canonical session clears stale legacy tokens across restarts',
       () async {
     FlutterSecureStorage.setMockInitialValues({
       SessionTokens.key: '{"access_token":',
@@ -20,13 +20,15 @@ void main() {
 
     await network.init();
 
-    expect(network.accessToken, 'legacy-access');
-    expect(network.refreshToken, 'legacy-refresh');
+    expect(network.accessToken, isEmpty);
+    expect(network.refreshToken, isEmpty);
     expect(await database.getString(SessionTokens.key), isNull);
+    expect(await database.getString('token'), isNull);
+    expect(await database.getString('refresh_token'), isNull);
     final restarted = NetworkUtils(database);
     await restarted.init();
-    expect(restarted.accessToken, 'legacy-access');
-    expect(restarted.refreshToken, 'legacy-refresh');
+    expect(restarted.accessToken, isEmpty);
+    expect(restarted.refreshToken, isEmpty);
   });
 
   final malformed = {
@@ -55,12 +57,23 @@ void main() {
 
         await network.init();
 
-        expect(network.accessToken, hasLegacy ? 'legacy-access' : isEmpty);
-        expect(network.refreshToken, hasLegacy ? 'legacy-refresh' : isEmpty);
+        expect(network.accessToken, isEmpty);
+        expect(network.refreshToken, isEmpty);
         expect(await database.getString(SessionTokens.key), isNull);
       });
     }
   }
+
+  test('unmigrated legacy-only sessions still restore', () async {
+    FlutterSecureStorage.setMockInitialValues({
+      'token': 'legacy-access',
+      'refresh_token': 'legacy-refresh',
+    });
+    final network = NetworkUtils(const SecureDatabaseImpl());
+    await network.init();
+    expect(network.accessToken, 'legacy-access');
+    expect(network.refreshToken, 'legacy-refresh');
+  });
 
   test('valid canonical pair takes precedence over legacy tokens', () async {
     const record = '{"access_token":"current","refresh_token":"refresh"}';
@@ -97,10 +110,25 @@ void main() {
     final failure = StateError('delete unavailable');
     when(() => database.getString(SessionTokens.key))
         .thenAnswer((_) async => '{');
+    when(() => database.delete(any())).thenAnswer((_) async {});
     when(() => database.delete(SessionTokens.key)).thenThrow(failure);
 
     await expectLater(NetworkUtils(database).init(), throwsA(same(failure)));
 
+    verifyNever(() => database.getString('token'));
+  });
+
+  test('failed legacy cleanup keeps the corrupt canonical record as a barrier',
+      () async {
+    final database = _Database();
+    final failure = StateError('legacy cleanup unavailable');
+    when(() => database.getString(SessionTokens.key))
+        .thenAnswer((_) async => '{');
+    when(() => database.delete('token')).thenThrow(failure);
+
+    await expectLater(NetworkUtils(database).init(), throwsA(same(failure)));
+
+    verifyNever(() => database.delete(SessionTokens.key));
     verifyNever(() => database.getString('token'));
   });
 }

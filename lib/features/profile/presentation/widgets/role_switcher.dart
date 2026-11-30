@@ -30,16 +30,29 @@ class RoleSwitcher extends StatelessWidget {
   final RoleSwitchCoordinator coordinator;
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-      animation: coordinator, builder: (context, _) => _content(context));
+  Widget build(BuildContext context) {
+    final target = targetRoleFor(auth);
+    if (target == null) return const SizedBox.shrink();
+    return AnimatedBuilder(
+        animation: coordinator,
+        builder: (context, _) => _content(context, target));
+  }
 
-  static bool isAvailableFor(AuthEntity? auth) =>
-      auth != null &&
-      const ['pengelola', 'nasabah'].contains(auth.role) &&
-      auth.ownedRoles.length > 1;
+  static const _switchableRoles = {'pengelola', 'nasabah'};
 
-  Widget _content(BuildContext context) {
-    final target = auth.role == 'pengelola' ? 'nasabah' : 'pengelola';
+  static bool isAvailableFor(AuthEntity? auth) => targetRoleFor(auth) != null;
+
+  static String? targetRoleFor(AuthEntity? auth) {
+    if (auth == null ||
+        !_switchableRoles.contains(auth.role) ||
+        !auth.ownedRoles.toSet().containsAll(_switchableRoles)) {
+      return null;
+    }
+    return auth.ownedRoles.firstWhere(
+        (role) => _switchableRoles.contains(role) && role != auth.role);
+  }
+
+  Widget _content(BuildContext context, String target) {
     final label = target == 'nasabah' ? 'Nasabah' : 'Pengurus';
     final controller = coordinator;
     final error = controller.error;
