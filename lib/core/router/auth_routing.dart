@@ -134,10 +134,10 @@ String locationForAuthStep(
   bool hasPendingInvite = false,
   String? role,
 }) {
-  // A pending invite outranks the user's own onboarding step only for the
-  // backend-supported role. Known excluded roles keep their route and discard
-  // the token through [resolvePendingInvite].
-  if (hasPendingInvite && role == 'pengelola') {
+  // A pending invite outranks the user's own onboarding step only for a
+  // session that can spend it (see [canRedeemInvite]). Every other session keeps
+  // its route and discards the token through [resolvePendingInvite].
+  if (hasPendingInvite && canRedeemInvite(step, role)) {
     // A brand-new joiner whose profile isn't complete yet finishes it and
     // redeems the token together on the completion screen (invite mode).
     if (step == 'complete_profile') return completeProfileLocation;
@@ -178,17 +178,26 @@ String locationForAuthStep(
   }
 }
 
+/// Whether a session at onboarding [step] with [role] can spend an invite token.
+///
+/// A Pengurus can at any step. A Nasabah can once it is onboarded
+/// (`nasabah_dashboard`): `POST /invites/accept` adds the Pengurus role to a
+/// Nasabah account (PIL-542), but one still registering as a Nasabah finishes
+/// that first. Superadmin and an unknown role cannot.
+bool canRedeemInvite(String? step, String? role) =>
+    role == 'pengelola' || (role == 'nasabah' && step == 'nasabah_dashboard');
+
 /// The screen that can redeem a pending invite for a user at onboarding
-/// [step], or `null` when [role] cannot redeem one.
+/// [step], or `null` when [role] cannot redeem one (see [canRedeemInvite]).
 ///
 /// Only two screens spend a token: the completion form (invite mode) and the
-/// invite gate. Only `pengelola` can use either screen for bank invites.
+/// invite gate. A Pengurus can use either; an onboarded Nasabah only the gate.
 ///
 /// Callers that want to *interrupt* the user for a pending invite (the router's
 /// top-level redirect, the resume watcher) should use this rather than
 /// [locationForAuthStep], which always has to answer with somewhere to go.
 String? pendingInviteLocation(String? step, {required String? role}) {
-  if (role != 'pengelola') return null;
+  if (!canRedeemInvite(step, role)) return null;
 
   final location = locationForAuthStep(
     step,
