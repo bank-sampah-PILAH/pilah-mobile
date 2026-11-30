@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pilah_mobile/core/router/pushed_page_surface.dart';
 import 'package:pilah_mobile/design/constants/nasabah_style.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_page_app_bar.dart';
 import 'package:pilah_mobile/features/beranda/presentation/widgets/nasabah_resource.dart'
@@ -81,6 +82,6 @@ class PengumumanDetailPage extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ).heatmapPushed('detail-pengumuman', route: PengumumanDetailPage.route);
   }
 }

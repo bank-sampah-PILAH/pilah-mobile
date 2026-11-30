@@ -1,5 +1,6 @@
 import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
 import 'package:pilah_mobile/features/profile/presentation/widgets/my_roles_section.dart';
+import 'package:pilah_mobile/core/router/pushed_page_surface.dart';
 import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'dart:async';
 
@@ -71,7 +72,7 @@ class ProfilePage extends ConsumerWidget {
       body: SafeArea(
         child: Center(child: Text('Silakan masuk untuk melihat profil Anda.')),
       ),
-    );
+    ).heatmapPushed('profil', route: ProfilePage.route);
   }
 }
 

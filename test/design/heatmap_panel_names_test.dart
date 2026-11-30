@@ -11,9 +11,14 @@ import '../support/design_ratchet.dart';
 ///
 /// A panel is *opened* by `HeatmapSurface` or `heatmapPanel(...)`, which are the
 /// generic names (`sheet`, `dialog`) and may repeat. It is *labelled* by
-/// `HeatmapSurfaceLabel` or `.heatmapLabel(...)`, which are the exact names.
+/// `HeatmapSurfaceLabel` or `.heatmapLabel(...)`, which are the exact names. A
+/// page opened with push is marked by `PushedPageSurface` or
+/// `.heatmapPushed(...)`, and each such page has a name of its own.
 final _openers = RegExp(
   r"(?:HeatmapSurface\((?:[^()]*?)name:\s*|heatmapPanel\(\s*)'([^']*)'",
+);
+final _pushedPages = RegExp(
+  r"(?:PushedPageSurface\((?:[^()]*?)name:\s*|\.heatmapPushed\(\s*)'([^']*)'",
 );
 final _labels = RegExp(
   r"(?:HeatmapSurfaceLabel\((?:[^()]*?)name:\s*|\.heatmapLabel\(\s*)'([^']*)'",
@@ -55,11 +60,27 @@ void main() {
     );
     expect(_labels.allMatches("Foo().heatmapLabel('edit-nasabah')").length, 1);
     expect(_labels.allMatches('Foo().heatmapLabel(name)').length, 0);
+    expect(
+      _pushedPages
+          .allMatches("PushedPageSurface(route: r, name: 'profil', child: x)")
+          .length,
+      1,
+    );
+    expect(
+      _pushedPages
+          .allMatches("Foo().heatmapPushed('profil', route: Foo.route)")
+          .length,
+      1,
+    );
   });
 
   test('every name is a plain lowercase label', () {
     final bad = [
-      for (final found in [..._namesIn(_openers), ..._namesIn(_labels)])
+      for (final found in [
+        ..._namesIn(_openers),
+        ..._namesIn(_labels),
+        ..._namesIn(_pushedPages),
+      ])
         if (!isHeatmapSurfaceName(_nameOf(found))) found,
     ];
 
@@ -83,6 +104,25 @@ void main() {
     final openers = _namesIn(_openers).map(_nameOf).toSet();
     final clash = _namesIn(_labels).where((f) => openers.contains(_nameOf(f)));
 
+    expect(clash, isEmpty);
+  });
+
+  test('each page opened with push has a name of its own', () {
+    final seen = <String, List<String>>{};
+    for (final found in _namesIn(_pushedPages)) {
+      seen.putIfAbsent(_nameOf(found), () => []).add(found);
+    }
+    final repeated = [
+      for (final entry in seen.entries)
+        if (entry.value.length > 1) '${entry.key}: ${entry.value.join(', ')}',
+    ];
+    final taken = {
+      ..._namesIn(_openers).map(_nameOf),
+      ..._namesIn(_labels).map(_nameOf),
+    };
+    final clash = seen.keys.where(taken.contains);
+
+    expect(repeated, isEmpty);
     expect(clash, isEmpty);
   });
 }
