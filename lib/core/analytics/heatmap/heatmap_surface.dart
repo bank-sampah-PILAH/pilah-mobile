@@ -136,3 +136,11 @@ Widget Function(BuildContext) heatmapPanel(
   Widget Function(BuildContext) builder,
 ) =>
     (context) => HeatmapSurface(name: name, child: builder(context));
+
+extension HeatmapLabelling on Widget {
+  /// This widget, labelled [name] for the panel it is shown in: the short way
+  /// to write a [HeatmapSurfaceLabel] at the end of a `build`, without moving
+  /// the widget a level deeper.
+  Widget heatmapLabel(String name) =>
+      HeatmapSurfaceLabel(name: name, child: this);
+}
