@@ -96,28 +96,14 @@ class MyRolesSection extends ConsumerWidget {
     );
   }
 
-  /// What to say beside [role]. A Pengurus whose bank sampah is still under
-  /// review, or was refused, cannot work yet, so that outranks "in use".
-  static CustomStatusBadge? _badgeFor(AuthEntity auth, String role) {
-    final bankStatus = role == _pengurus ? auth.bankSampahStatus : null;
-    if (bankStatus == 'pending') {
-      return const CustomStatusBadge(
-        statusText: 'Menunggu persetujuan',
-        backgroundColor: AppColors.warningLight,
-        textColor: AppColors.warning,
-      );
-    }
-    if (bankStatus == 'rejected') {
-      return const CustomStatusBadge(
-        statusText: 'Ditolak',
-        backgroundColor: AppColors.dangerLight,
-        textColor: AppColors.danger,
-      );
-    }
-    return auth.role == role
-        ? const CustomStatusBadge(statusText: 'Aktif')
-        : null;
-  }
+  /// "Aktif" beside the role this session runs as.
+  ///
+  /// Nothing says more than that: `bank_sampah_status` in the session describes
+  /// the bank of the *active* role (a Nasabah session reports its membership
+  /// bank, not a Pengurus bank still under review), so it cannot label the
+  /// other role's row.
+  static CustomStatusBadge? _badgeFor(AuthEntity auth, String role) =>
+      auth.role == role ? const CustomStatusBadge(statusText: 'Aktif') : null;
 }
 
 class _RoleRow extends StatelessWidget {
