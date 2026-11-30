@@ -41,7 +41,8 @@ class _UnusedOnboardingSource implements OnboardingRemoteDataSource {
 void main() {
   tearDown(() => di.reset());
 
-  test('login role selection and subsequent in-app switching share one session',
+  test(
+      'picker resets cached role state before publishing and supports later switching',
       () async {
     final api = StubApi();
     final stack = AuthStack(api);
@@ -62,7 +63,9 @@ void main() {
       'roles': ['pengelola', 'nasabah'],
     };
     api.on('POST', '/api/v1/auth/switch-role', json: selected);
+    final profile = TestProfileNotifier.noDataSource();
     final container = ProviderContainer(overrides: [
+      profileProvider.overrideWith(() => profile),
       authenticationProvider.overrideWith(() => AuthenticationNotifier(
           stack.interactor, LoginWithGoogleUseCase(stack.repository))),
     ]);
@@ -71,7 +74,30 @@ void main() {
     await notifier.postLogin('siti@x.test', 'test-password');
     expect(
         container.read(authenticationProvider), isA<RoleSelectionRequired>());
+    container.read(profileProvider);
+    profile.setStateForTest(const ProfileState(
+        waTemplate: WaTemplate(template: 'previous-role-template')));
+    var observedAuthenticated = false;
+    container.listen(authenticationProvider, (_, next) {
+      if (next is Authenticated) {
+        expect(container.read(profileProvider).waTemplate, isNull,
+            reason:
+                'Role caches must be cleared before publishing the session');
+        observedAuthenticated = true;
+      }
+    });
+    api.on('POST', '/api/v1/auth/switch-role',
+        status: 500, json: {'error': 'unavailable'});
     await notifier.selectRole('nasabah');
+    expect(
+        container.read(authenticationProvider), isA<RoleSelectionRequired>());
+    expect(container.read(profileProvider).waTemplate!.template,
+        'previous-role-template');
+    expect(observedAuthenticated, isFalse);
+
+    api.on('POST', '/api/v1/auth/switch-role', json: selected);
+    await notifier.selectRole('nasabah');
+    expect(observedAuthenticated, isTrue);
     expect(
         (container.read(authenticationProvider) as Authenticated)
             .authEntity
@@ -94,7 +120,7 @@ void main() {
     expect(api.utils.accessToken, 'manager-access');
     expect(await stack.local.readRefreshToken(), 'manager-refresh');
     expect(api.requests.where((r) => r.path == '/api/v1/auth/switch-role'),
-        hasLength(2));
+        hasLength(3));
   });
   // Supplemental regression coverage added after the coordinator was GREEN;
   // these cases are not claimed as additional demonstrated RED cycles.

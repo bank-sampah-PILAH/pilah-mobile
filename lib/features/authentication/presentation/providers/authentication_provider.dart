@@ -2,6 +2,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:pilah_mobile/core/notifications/push_presentation.dart';
 import 'dart:async';
 import 'package:pilah_mobile/core/client/network_service.dart';
+import 'package:pilah_mobile/core/providers/session_scoped_state.dart';
 import 'package:pilah_mobile/core/notifications/firebase_push.dart';
 import 'package:pilah_mobile/core/notifications/push_session.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -83,7 +84,10 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
         authEntity: current.authEntity,
         message: failure.displayMessage,
       ),
-      _emitAuthenticated,
+      (entity) {
+        resetSessionState(ref.container);
+        _emitAuthenticated(entity);
+      },
     );
   }
 
