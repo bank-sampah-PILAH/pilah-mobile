@@ -73,9 +73,9 @@ expect(analytics.events.single.properties, {'jumlah_item': 1});
 `ENABLE_POSTHOG`, `POSTHOG_API_KEY`, `POSTHOG_HOST` and `POSTHOG_ENVIRONMENT`
 in the web `.env` (see `.env.example` and `docs/DASHBOARD_DEPLOYMENT.md`).
 Staging and production share one PostHog project, so every event can be filtered
-by `environment`. On the web, automatic capture and heatmaps are switched off in the client and
-only load time is measured automatically; the screen recording is described
-below.
+by `environment`. On the web, automatic capture is switched off in the client and
+only load time is measured automatically; the screen recording and the heatmaps
+are described below.
 
 ## Screen recording (Android, iOS and web)
 
@@ -122,6 +122,46 @@ for anything new that draws figures itself.
 - The recorder (`PostHogWidget`) is put around the app by
   `AnalyticsRecordingRoot` once analytics has started. The app is kept under a
   global key, so adding the recorder does not rebuild it.
+
+## Heatmaps (web)
+
+The web client also records where pengurus click and move the pointer, so the
+team can see which buttons are used and which are missed (the click, rageclick
+and mouse-movement heatmaps of PostHog). Like the screen recording it starts
+after the pengurus agrees and stops when they withdraw, and it is on in every
+environment: `enable_heatmaps` is true whenever the recording client is used.
+
+What is sent is one `$$heatmap` event every few seconds with a list of points
+per screen: `x`, `y`, the type (`click`, `rageclick` or `mousemove`) and the
+viewport size that posthog-js adds. Nothing of the screen is in it: the app is
+one canvas, so there are no elements, texts or ids to send.
+
+What this depends on (`lib/core/analytics/heatmap/`):
+
+- **A screen is named by its route pattern, never by its address.** `before_send`
+  files each point under `/#/nasabah/:id` instead of `/#/nasabah/<id>`, drops the
+  query, and drops points on a screen that matches no route
+  (`HeatmapUrlSanitizer`, fed by `AppRouterConfig.routePatterns()`). No id can
+  leave in the key, and `$current_url` stays denied. A new route is picked up
+  from the router; do not put data in a path pattern.
+- **Dead clicks are not sent.** A canvas has no page changes to react to, so
+  posthog-js flags every click as dead and the data says nothing.
+- **The position is on the page, not on the screen.** Flutter scrolls inside its
+  canvas, so the document never scrolls and posthog-js would put every click on
+  the first screenful. `ScrollOffsetTracker` learns how far each vertical
+  scrollable is scrolled, and `PosthogWebHeatmap` replaces the library's
+  `scrollManager.scrollY` and `scrollX`: a click gets the offset of the list that
+  was tapped (0 for fixed chrome such as a bar), and between clicks the main
+  list's offset, so the toolbar overlay follows the page. This reads posthog-js
+  internals; the browser test fails if the library stops using them.
+
+To look at the heatmaps, open the app from PostHog's toolbar launch link
+(`/#__posthog=...`). `web/index.html` moves that state out of the address before
+the router can read it as a route, and the web client hands it to
+`posthog.loadToolbar`. The toolbar needs a PostHog plan with toolbar heatmaps.
+
+Not available: scroll depth (it needs `$current_url`, which is denied) and any
+heatmap on Android or iOS (PostHog has none there).
 
 ## Who an event belongs to
 
