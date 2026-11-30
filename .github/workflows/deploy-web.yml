@@ -105,6 +105,7 @@ jobs:
           fi
           flutter build web --release --source-maps -t "$target" \
             --dart-define=APP_VERSION="$APP_VERSION"
+          printf '%s\n' "$GITHUB_SHA" > build/web/revision.txt
 
       # A failed upload only costs readable stack traces, so it must not stop
       # the deploy. It runs before the maps are removed, and the removal below
@@ -193,4 +194,7 @@ jobs:
           curl --fail --retry 8 --retry-all-errors --retry-delay 5 "$url/health"
           curl --fail --retry 3 --retry-all-errors "$url/" > /dev/null
           echo "Dashboard production: $url" >> "$GITHUB_STEP_SUMMARY"
-          echo "Configure backend PILAH_WEB_ORIGIN and Google Authorized JavaScript origins with this exact origin." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify Firebase preview and publish production routing
+        if: inputs.flavor == 'production' && vars.FIREBASE_WEB_ENABLED == 'true'
+        run: bash scripts/publish_firebase_web.sh "$GITHUB_SHA"

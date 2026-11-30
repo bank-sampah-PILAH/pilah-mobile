@@ -5,6 +5,7 @@ class Endpoints {
   static const String registerGoogleUser = "/api/v1/auth/google/register";
   static const String authMe = "/api/v1/auth/me";
   static const String logout = "/api/v1/auth/logout";
+  static const String switchRole = "/api/v1/auth/switch-role";
 
   // onboarding
   static const String onboardingProfile = "/api/v1/onboarding/profile";

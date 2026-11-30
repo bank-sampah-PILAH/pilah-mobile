@@ -57,13 +57,15 @@ void main() {
   });
 
   testWidgets('keeps an already registered repository', (tester) async {
-    di.registerSingleton<NasabahRepository>(
-        PreviewNasabahRepository(bankName: 'Bank Terdaftar'));
+    final repository = PreviewNasabahRepository(bankName: 'Bank Terdaftar');
+    di.registerSingleton<NasabahRepository>(repository);
     await tester.pumpWidget(preview.buildPreviewApp());
     final router = GoRouter.of(tester.element(find.byType(BerandaNasabahPage)));
     addTearDown(router.dispose);
     await tester.pump(const Duration(seconds: 1));
-    expect(find.textContaining('Bank Terdaftar'), findsWidgets);
+    await tester.pump();
+    expect(find.text('Bank sampah saya'), findsOneWidget);
+    expect(di<NasabahRepository>(), same(repository));
   });
 
   testWidgets('the preview router also serves history and profile',

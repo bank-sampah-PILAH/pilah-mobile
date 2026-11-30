@@ -40,7 +40,13 @@ class WebPipelineTest(unittest.TestCase):
         ci = workflow("ci.yml")
         self.assertNotIn("deploy_web_production", ci["jobs"])
         release = workflow("cd-production.yml")
-        self.assertEqual(release["on"]["push"]["tags"], ["v*"])
+        self.assertEqual(release["on"]["push"]["tags"], ["v*", "!v*-firebase-routing"])
+        routing = workflow("deploy-firebase-routing.yml")
+        self.assertEqual(routing["on"]["push"]["tags"], ["v*-firebase-routing"])
+        self.assertEqual(routing["jobs"]["publish"]["environment"], "production")
+        self.assertEqual(routing["concurrency"], workflow("deploy-web.yml")["concurrency"] | {
+            "group": "dashboard-web-production",
+        })
         job = release["jobs"]["deploy_web_production"]
         self.assertNotIn("needs", job)  # Independent of native signing/Firebase.
         self.assertEqual(job["with"]["flavor"], "production")
