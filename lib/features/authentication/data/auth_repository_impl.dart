@@ -11,6 +11,13 @@ import 'package:pilah_mobile/features/authentication/domain/repository/auth_repo
 import 'package:dartz/dartz.dart';
 import 'package:injectable/injectable.dart';
 
+class _SessionChangedException implements Exception {
+  const _SessionChangedException();
+
+  @override
+  String toString() => 'Sesi telah berubah.';
+}
+
 @LazySingleton(as: AuthRepository)
 class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteDataSources _remoteDataSources;
@@ -30,6 +37,10 @@ class AuthRepositoryImpl implements AuthRepository {
     return next;
   }
 
+  void _ensureCurrentSession(int version) {
+    if (version != _sessionVersion) throw const _SessionChangedException();
+  }
+
   Future<AuthEntity> _persistSession(AuthResponse response,
       {required int version}) async {
     final entity = AuthMapper.mapResponseToDomain(response);
@@ -38,7 +49,7 @@ class AuthRepositoryImpl implements AuthRepository {
           'Peran akun tidak valid. Silakan masuk kembali.');
     }
     await _queueTokenWrite(() async {
-      if (version != _sessionVersion) throw StateError('Sesi telah berubah.');
+      _ensureCurrentSession(version);
       await _localDataSources.saveToken(
         SaveTokenRequest(
           accessToken: response.accessToken,
@@ -46,7 +57,7 @@ class AuthRepositoryImpl implements AuthRepository {
         ),
       );
     });
-    if (version != _sessionVersion) throw StateError('Sesi telah berubah.');
+    _ensureCurrentSession(version);
     return entity;
   }
 
@@ -161,7 +172,7 @@ class AuthRepositoryImpl implements AuthRepository {
         refreshToken: refreshToken,
       );
       await _queueTokenWrite(() async {
-        if (version != _sessionVersion) throw StateError('Sesi telah berubah.');
+        _ensureCurrentSession(version);
         await _localDataSources.saveToken(request);
       });
       return const Right(null);

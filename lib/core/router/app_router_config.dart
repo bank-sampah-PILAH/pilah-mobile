@@ -70,6 +70,19 @@ class AppRouterConfig {
   static void notifyAuthStateChanged() =>
       _authStateChanges.notifyAuthStateChanged();
 
+  static void _captureInviteToken(GoRouterState state) {
+    final path = state.uri.path;
+    String? inviteToken;
+    if (path == '/invite') {
+      inviteToken = state.uri.queryParameters['token'];
+    } else if (path.startsWith('/invite/')) {
+      inviteToken = state.pathParameters['token'];
+    }
+    if (inviteToken != null) {
+      di<InviteTokenStore>().save(inviteToken);
+    }
+  }
+
   static final GoRouter _router = GoRouter(
     refreshListenable: _authStateChanges,
     initialLocation: SplashPage.route,
@@ -116,15 +129,7 @@ class AppRouterConfig {
       );
       if (signedOut != null) return signedOut;
 
-      String? inviteToken;
-      if (path == '/invite') {
-        inviteToken = state.uri.queryParameters['token'];
-      } else if (path.startsWith('/invite/')) {
-        inviteToken = state.pathParameters['token'];
-      }
-      if (inviteToken != null) {
-        di<InviteTokenStore>().save(inviteToken);
-      }
+      _captureInviteToken(state);
 
       final accountState = ProviderScope.containerOf(context, listen: false)
           .read(authenticationProvider);

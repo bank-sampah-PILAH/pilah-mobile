@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -45,6 +46,48 @@ void main() {
     verifyNever(() => local.saveToken(any()));
   });
 
+  test('a superseded role activation returns a displayable session error',
+      () async {
+    final response = Completer<AuthResponse>();
+    when(() => remote.selectRole('nasabah')).thenAnswer((_) => response.future);
+    when(() => local.readRefreshToken()).thenAnswer((_) async => null);
+    when(() => local.clearToken()).thenAnswer((_) async {});
+    final activation = repo.selectRole('nasabah');
+    await repo.logout();
+    response.complete(const AuthResponse(
+      accessToken: 'stale-access',
+      refreshToken: 'stale-refresh',
+      user: UserResponse(id: 'u1', role: 'nasabah'),
+    ));
+
+    final result = await activation;
+
+    result.fold(
+      (failure) => expect(failure.displayMessage, 'Sesi telah berubah.'),
+      (_) => fail('a superseded session must not be activated'),
+    );
+    verifyNever(() => local.saveToken(any()));
+  });
+
+  test('malformed activation data returns failure without saving tokens',
+      () async {
+    when(() => remote.selectRole('nasabah'))
+        .thenAnswer((_) async => AuthResponse.fromJson({
+              'access_token': 'invalid-access',
+              'refresh_token': 'invalid-refresh',
+              'user': {
+                'id': 'u1',
+                'role': 'nasabah',
+                'roles': ['nasabah', 42],
+              },
+            }));
+
+    final result = await repo.selectRole('nasabah');
+
+    expect(result.isLeft(), isTrue);
+    verifyNever(() => local.saveToken(any()));
+  });
+
   test(
       'an overtaken compatibility token write returns failure without throwing',
       () async {
@@ -55,6 +98,10 @@ void main() {
     final result = await pending;
     await logout;
     expect(result.isLeft(), isTrue);
+    result.fold(
+      (failure) => expect(failure.toString(), 'Sesi telah berubah.'),
+      (_) => fail('the superseded token write must fail'),
+    );
     verifyNever(() => local.saveToken(any()));
   });
 

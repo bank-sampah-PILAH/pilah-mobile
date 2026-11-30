@@ -43,19 +43,22 @@ class _ActiveRoleSelectionPageState
     }
   }
 
+  void _onAuthenticationChanged(
+      AuthenticationStates? previous, AuthenticationStates state) {
+    if (state is Authenticated) {
+      context.go(locationForAuthStep(
+        state.authEntity.nextStep,
+        role: state.authEntity.role,
+        hasPendingInvite: di<InviteTokenStore>().hasToken,
+      ));
+    } else if (state is Unauthenticated) {
+      context.go(LoginPage.route);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    ref.listen(authenticationProvider, (_, state) {
-      if (state is Authenticated) {
-        context.go(locationForAuthStep(
-          state.authEntity.nextStep,
-          role: state.authEntity.role,
-          hasPendingInvite: di<InviteTokenStore>().hasToken,
-        ));
-      } else if (state is Unauthenticated) {
-        context.go(LoginPage.route);
-      }
-    });
+    ref.listen(authenticationProvider, _onAuthenticationChanged);
     final state = ref.watch(authenticationProvider);
     final busy = state is RoleSelectionRequired && state.isSubmitting;
     final roles = state is RoleSelectionRequired
