@@ -144,11 +144,41 @@ void main() {
   }
 
   group('PIL-226 profil nasabah — proposed RED slice', () {
-    testWidgets('single-role customer has no role switch action',
-        (tester) async {
+    testWidgets(
+        'single-role customer sees Role saya with the way to become a '
+        'Pengurus, and no switch action', (tester) async {
       await openProfile(tester);
-      expect(find.text('Role saya'), findsNothing);
+      expect(find.text('Role saya'), findsOneWidget);
+      expect(find.text('Jadi Pengurus'), findsOneWidget);
+      expect(find.text('Daftar sebagai Nasabah'), findsNothing);
       expect(find.text('Pindah Role ke Pengurus'), findsNothing);
+    });
+
+    testWidgets('customer with both roles sees Role saya but no role to add',
+        (tester) async {
+      const account = AuthEntity(
+          id: 'dual-customer',
+          name: 'Siti Aminah',
+          email: 'siti@example.test',
+          photoUrl: '',
+          token: 'test-token',
+          role: 'nasabah',
+          roles: ['nasabah', 'pengelola'],
+          nextStep: 'dashboard',
+          bankSampahStatus: 'active');
+      final coordinator = RoleSwitchCoordinator(
+          readSession: () => account,
+          requestRole: (_) => throw StateError('not used'),
+          persistSession: (_, __) async {},
+          resetRoleState: () {},
+          publishSession: (_) {});
+      await openProfile(tester,
+          authNotifier: authNotifierIn(Authenticated(authEntity: account)),
+          coordinator: coordinator);
+      expect(find.text('Role saya'), findsOneWidget);
+      expect(find.text('Jadi Pengurus'), findsNothing);
+      expect(find.text('Daftar sebagai Nasabah'), findsNothing);
+      expect(find.text('Pindah Role ke Pengurus'), findsOneWidget);
     });
 
     testWidgets(

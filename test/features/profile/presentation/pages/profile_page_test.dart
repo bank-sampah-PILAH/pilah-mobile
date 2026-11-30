@@ -84,10 +84,52 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('single-role staff has no role switch action', (tester) async {
+  testWidgets(
+      'single-role staff sees Role saya with the way to register as a Nasabah, '
+      'and no switch action', (tester) async {
     await openPage(tester);
-    expect(find.text('Role saya'), findsNothing);
+    expect(find.text('Role saya'), findsOneWidget);
+    expect(find.text('Daftar sebagai Nasabah'), findsOneWidget);
+    expect(find.text('Jadi Pengurus'), findsNothing);
     expect(find.text('Pindah Role ke Nasabah'), findsNothing);
+  });
+
+  testWidgets('single-role staff sees it on a wide web window as well',
+      (tester) async {
+    await openPage(tester, size: const Size(1440, 900), isWeb: true);
+    expect(find.text('Role saya'), findsOneWidget);
+    expect(find.text('Daftar sebagai Nasabah'), findsOneWidget);
+  });
+
+  testWidgets('staff with both roles sees Role saya but no role to add',
+      (tester) async {
+    const account = AuthEntity(
+        name: 'Siti',
+        email: 'siti@example.test',
+        photoUrl: '',
+        token: 'old',
+        role: 'pengelola',
+        roles: ['pengelola', 'nasabah']);
+    final coordinator = RoleSwitchCoordinator(
+        readSession: () => account,
+        requestRole: (_) => throw StateError('not used'),
+        persistSession: (_, __) async {},
+        resetRoleState: () {},
+        publishSession: (_) {});
+    await openPage(tester,
+        authNotifier: authNotifierIn(Authenticated(authEntity: account)),
+        extraOverrides: [roleSwitchProvider.overrideWith((_) => coordinator)]);
+    expect(find.text('Role saya'), findsOneWidget);
+    expect(find.text('Daftar sebagai Nasabah'), findsNothing);
+    expect(find.text('Jadi Pengurus'), findsNothing);
+    expect(find.text('Pindah Role ke Nasabah'), findsOneWidget);
+  });
+
+  testWidgets('a superadmin has no Role saya section', (tester) async {
+    await openPage(tester,
+        authNotifier: authNotifierIn(Authenticated(
+            authEntity: testAuth(role: 'superadmin', bank: null))));
+    expect(find.text('Role saya'), findsNothing);
   });
 
   testWidgets(
