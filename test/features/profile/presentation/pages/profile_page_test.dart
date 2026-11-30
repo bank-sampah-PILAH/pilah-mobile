@@ -1132,7 +1132,8 @@ void main() {
       (tester) async {
     await openPage(tester);
 
-    expect(find.text('Pengurus'), findsOneWidget);
+    // The badge under the name and the row in Role saya.
+    expect(find.text('Pengurus'), findsNWidgets(2));
     expect(find.text('Pengelola'), findsNothing);
   });
 
