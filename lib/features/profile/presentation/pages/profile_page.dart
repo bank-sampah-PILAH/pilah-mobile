@@ -1,4 +1,5 @@
 import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
+import 'package:pilah_mobile/features/profile/presentation/widgets/my_roles_section.dart';
 import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'dart:async';
 
@@ -975,6 +976,10 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     accountCard,
+                    if (MyRolesSection.appliesTo(auth)) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      const MyRolesSection(),
+                    ],
                     const SizedBox(height: AppSpacing.md),
                     const LegalInformationButton(),
                     const SizedBox(height: 32),

@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/features/profile/presentation/widgets/my_roles_section.dart';
 import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_confirm_dialog.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_refresh_indicator.dart';
@@ -408,6 +409,8 @@ class _ProfileBodyState extends State<_ProfileBody> {
                   onSave: _saving ? null : _save,
                 )
               : _ProfileDetailsCard(identity: _identity),
+          const SizedBox(height: 24),
+          const MyRolesSection(),
           const SizedBox(height: 24),
           _LogoutCard(onLogout: widget.onLogout),
         ],
