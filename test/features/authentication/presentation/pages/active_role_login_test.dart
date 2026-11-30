@@ -6,7 +6,6 @@ import 'package:pilah_mobile/features/authentication/presentation/providers/auth
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import '../../../../support/auth_support.dart';
 import '../../../../support/pump_app.dart';
-import '../providers/multi_role_provider_test.dart' show account;
 
 void main() {
   testWidgets('login sends a multi-role account to active-role selection',

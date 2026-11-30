@@ -228,7 +228,13 @@ void main() {
   group('sessionRestoreRedirect', () {
     test('sends a protected path to the splash until the session is checked',
         () {
-      for (final path in ['/dashboard', '/nasabah', '/profile', '/laporan']) {
+      for (final path in [
+        '/dashboard',
+        '/nasabah',
+        '/profile',
+        '/laporan',
+        '/select-role'
+      ]) {
         expect(
           sessionRestoreRedirect(sessionChecked: false, path: path),
           '/splash?from=${Uri.encodeComponent(path)}',

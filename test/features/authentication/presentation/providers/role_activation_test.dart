@@ -12,7 +12,7 @@ import 'package:pilah_mobile/features/authentication/domain/authentication_inter
 import 'package:pilah_mobile/features/authentication/domain/use_cases/login_with_google_usecase.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
-import 'multi_role_provider_test.dart' show account;
+import '../../../../support/auth_support.dart' show account;
 
 class MockNetwork extends Mock implements NetworkService {}
 

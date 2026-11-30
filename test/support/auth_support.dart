@@ -228,3 +228,16 @@ Widget withAuthenticationProvider(
       ],
       child: child,
     );
+
+/// An authenticated test account with assigned roles for the login picker.
+AuthEntity account({String role = 'pengelola', List<String>? roles}) =>
+    AuthEntity(
+      id: 'u1',
+      name: 'Ayu',
+      email: 'ayu@example.test',
+      photoUrl: '',
+      token: 'access',
+      role: role,
+      roles: roles ?? const [],
+      nextStep: 'dashboard',
+    );

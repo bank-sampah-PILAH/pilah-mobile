@@ -9,7 +9,7 @@ abstract final class ErrorFlows {
     return switch (first) {
       'transaksi-baru' => 'setoran',
       'riwayat' => 'riwayat',
-      'login' || 'forgot_password' || 'choose-role' => 'login',
+      'login' || 'forgot_password' || 'choose-role' || 'select-role' => 'login',
       _ => null,
     };
   }

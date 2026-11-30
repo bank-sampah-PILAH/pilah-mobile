@@ -1,3 +1,4 @@
+import '../../../../support/auth_support.dart' show account;
 import 'package:dartz/dartz.dart';
 import 'dart:async';
 import 'package:pilah_mobile/core/client/network_exception.dart';
@@ -13,18 +14,6 @@ import 'package:pilah_mobile/features/authentication/presentation/states/authent
 class MockUseCases extends Mock implements AuthenticationUseCases {}
 
 class MockGoogle extends Mock implements LoginWithGoogleUseCase {}
-
-AuthEntity account({String role = 'pengelola', List<String>? roles}) =>
-    AuthEntity(
-      id: 'u1',
-      name: 'Ayu',
-      email: 'ayu@example.test',
-      photoUrl: '',
-      token: 'access',
-      role: role,
-      roles: roles ?? const [],
-      nextStep: 'dashboard',
-    );
 
 void main() {
   late MockUseCases useCases;

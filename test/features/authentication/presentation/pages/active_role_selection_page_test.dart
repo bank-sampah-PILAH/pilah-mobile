@@ -13,7 +13,7 @@ import 'package:pilah_mobile/features/authentication/presentation/states/authent
 import '../../../../support/auth_support.dart';
 import '../../../../support/pump_app.dart';
 import '../providers/multi_role_provider_test.dart'
-    show account, MockUseCases, MockGoogle;
+    show MockUseCases, MockGoogle;
 import '../providers/role_activation_test.dart' show PendingNotifier;
 
 void main() {

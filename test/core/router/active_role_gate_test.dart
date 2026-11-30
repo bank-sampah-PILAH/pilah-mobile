@@ -7,8 +7,6 @@ import 'package:pilah_mobile/features/authentication/presentation/providers/auth
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/services/di.dart';
 import '../../support/auth_support.dart';
-import '../../features/authentication/presentation/providers/multi_role_provider_test.dart'
-    show account;
 
 void main() {
   testWidgets('pending role selection stays gated when another URL is opened',
