@@ -72,6 +72,9 @@ void main() {
       '/complete-profile',
       '/register-bank-sampah',
       '/register-nasabah',
+      // PIL-541: a Pengurus applies to a bank sampah as a Nasabah from the
+      // same in-app form a Nasabah uses for a further bank sampah.
+      '/ajukan-bank-sampah',
       '/pending-approval',
       '/invite-processing',
     ],
@@ -93,6 +96,11 @@ void main() {
       '/register-nasabah',
       '/complete-profile',
       '/nasabah-dashboard',
+      // The second-role flows (PIL-542): a Nasabah session registers a bank
+      // sampah or redeems an invite, so neither path may bounce it.
+      '/register-bank-sampah',
+      '/invite-processing',
+      '/pending-approval',
     ],
   };
 
