@@ -98,6 +98,18 @@ void main() {
       expect(surfaces.surface, 'sheet');
     });
 
+    testWidgets('can be put on a widget with a short call', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          surfaces,
+          _panel('sheet',
+              child: const SizedBox().heatmapLabel('detail-nasabah')),
+        ),
+      );
+
+      expect(surfaces.surface, 'detail-nasabah');
+    });
+
     testWidgets('shown inside a page, not a panel, it does nothing',
         (tester) async {
       await tester.pumpWidget(
