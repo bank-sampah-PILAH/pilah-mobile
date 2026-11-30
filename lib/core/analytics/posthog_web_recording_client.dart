@@ -1,4 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surfaces.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_url_sanitizer.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/posthog_web_heatmap.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/scroll_offset_tracker.dart';
@@ -37,10 +39,34 @@ class PosthogWebRecordingClient extends PosthogWebClient
           loadTimeout: loadTimeout,
           routePatterns: routePatterns,
           posthog: posthog ?? Posthog(),
-          scrollTracker: ScrollOffsetTracker(),
+          surfaces: HeatmapSurfaces(),
         );
 
+  /// The tracker and the heatmap both have to be given the same
+  /// [HeatmapSurfaces], and the client keeps the tracker, so each is made here
+  /// once before the client is.
   PosthogWebRecordingClient._({
+    required String apiKey,
+    required String host,
+    required String? environment,
+    required String? libraryUrl,
+    required Duration loadTimeout,
+    required List<String> routePatterns,
+    required Posthog posthog,
+    required HeatmapSurfaces surfaces,
+  }) : this._tracked(
+          apiKey: apiKey,
+          host: host,
+          environment: environment,
+          libraryUrl: libraryUrl,
+          loadTimeout: loadTimeout,
+          routePatterns: routePatterns,
+          posthog: posthog,
+          surfaces: surfaces,
+          scrollTracker: ScrollOffsetTracker(surfaces: surfaces),
+        );
+
+  PosthogWebRecordingClient._tracked({
     required super.apiKey,
     required super.host,
     required super.environment,
@@ -48,18 +74,22 @@ class PosthogWebRecordingClient extends PosthogWebClient
     required super.loadTimeout,
     required List<String> routePatterns,
     required Posthog posthog,
+    required HeatmapSurfaces surfaces,
     required ScrollOffsetTracker scrollTracker,
   })  : _posthog = posthog,
+        _surfaces = surfaces,
         _scrollTracker = scrollTracker,
         super(
           recordScreen: true,
           heatmap: PosthogWebHeatmap(
             scroll: scrollTracker,
             urls: HeatmapUrlSanitizer(routePatterns),
+            surfaces: surfaces,
           ),
         );
 
   final Posthog _posthog;
+  final HeatmapSurfaces _surfaces;
   final ScrollOffsetTracker _scrollTracker;
   Future<void>? _setup;
 
@@ -68,10 +98,16 @@ class PosthogWebRecordingClient extends PosthogWebClient
   /// [start] has set the plugin up.
   ///
   /// The tracker around it learns how far each list is scrolled, which the
-  /// heatmap needs to place a click on the page.
+  /// heatmap needs to place a click on the page. The scope around the whole app
+  /// lets the panels that the navigator draws beside the page, dialogs and
+  /// sheets, say that they are open.
   @override
-  Widget wrapApp(Widget app) =>
-      _setup == null ? app : _scrollTracker.track(PostHogWidget(child: app));
+  Widget wrapApp(Widget app) => _setup == null
+      ? app
+      : HeatmapSurfaceScope(
+          surfaces: _surfaces,
+          child: _scrollTracker.track(PostHogWidget(child: app)),
+        );
 
   @override
   Future<void> start() async {

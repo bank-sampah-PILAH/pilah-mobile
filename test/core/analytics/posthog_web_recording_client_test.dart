@@ -167,7 +167,8 @@ void main() {
                 useRootNavigator: true,
                 builder: (_) => const HeatmapSurface(
                   name: 'probe',
-                  child: Text('the dialog'),
+                  // Centred, so that the barrier around it can be tapped.
+                  child: Center(child: Text('the dialog')),
                 ),
               ),
               child: const Text('open it'),
