@@ -179,42 +179,57 @@ class _CariBankBody extends StatelessWidget {
       );
     }
     if (view._mode == 'Peta') {
-      final adaLokasi = loaded.items.any((bank) => bank.lokasi != null);
-      return Column(
-        children: [
-          if (loaded.hasMore || loaded.loadMoreError != null)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                    '${loaded.items.length} dari ${loaded.totalCount} bank dimuat'),
-                TextButton(
-                  key: const Key('cari_bank_peta_muat_lagi'),
-                  onPressed: loaded.isLoadingMore
-                      ? null
-                      : context.read<CariBankCubit>().muatBerikutnya,
-                  child: Text(loaded.isLoadingMore ? 'Memuat...' : 'Muat lagi'),
-                ),
-              ],
-            ),
-          if (loaded.loadMoreError != null) Text(loaded.loadMoreError!),
-          Expanded(
-            child: adaLokasi
-                ? PetaBankView(
-                    banks: loaded.items,
-                    tileLayerBuilder: view.widget.tileLayerBuilder,
-                  )
-                : const EmptyView(
-                    title: 'Tidak Ada Bank Dengan Lokasi',
-                    subtitle:
-                        'Bank yang dimuat tidak memasang koordinat di peta.',
-                    icon: Icons.map_outlined,
-                  ),
-          ),
-        ],
+      return _PetaBank(
+        loaded: loaded,
+        tileLayerBuilder: view.widget.tileLayerBuilder,
       );
     }
     return _DaftarBank(loaded: loaded);
+  }
+}
+
+class _PetaBank extends StatelessWidget {
+  final CariBankLoaded loaded;
+  final Widget Function()? tileLayerBuilder;
+
+  const _PetaBank({required this.loaded, required this.tileLayerBuilder});
+
+  @override
+  Widget build(BuildContext context) {
+    final adaLokasi = loaded.items.any((bank) => bank.lokasi != null);
+    return Column(
+      children: [
+        if (loaded.hasMore || loaded.loadMoreError != null)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                  '${loaded.items.length} dari ${loaded.totalCount} bank dimuat'),
+              TextButton(
+                key: const Key('cari_bank_peta_muat_lagi'),
+                onPressed: loaded.isLoadingMore
+                    ? null
+                    : context.read<CariBankCubit>().muatBerikutnya,
+                child: Text(loaded.isLoadingMore ? 'Memuat...' : 'Muat lagi'),
+              ),
+            ],
+          ),
+        if (loaded.loadMoreError != null) Text(loaded.loadMoreError!),
+        Expanded(
+          child: adaLokasi
+              ? PetaBankView(
+                  banks: loaded.items,
+                  tileLayerBuilder: tileLayerBuilder,
+                )
+              : const EmptyView(
+                  title: 'Tidak Ada Bank Dengan Lokasi',
+                  subtitle:
+                      'Bank yang dimuat tidak memasang koordinat di peta.',
+                  icon: Icons.map_outlined,
+                ),
+        ),
+      ],
+    );
   }
 }
 
