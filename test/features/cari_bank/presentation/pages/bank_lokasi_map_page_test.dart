@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/pages/bank_lokasi_map_page.dart';
+import 'package:pilah_mobile/features/map/presentation/widgets/osm_tiles.dart';
 import 'package:pilah_mobile/features/map/presentation/widgets/tile_health.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -12,6 +13,8 @@ class _MockUrlLauncher extends Mock
     implements UrlLauncherPlatform {}
 
 class _FakeLaunchOptions extends Fake implements LaunchOptions {}
+
+class _FakeTile extends Mock implements TileImage {}
 
 // Same seam contract as the picker: no tile is ever fetched inside a test.
 const _noTilesMap = SizedBox.shrink();
@@ -88,8 +91,10 @@ void main() {
 
   group('tiles down (PIL-326)', () {
     void petaMati() {
+      final layer = osmTileLayer() as TileLayer;
+      final tile = _FakeTile();
       for (var i = 0; i < TileHealth.instance.ambang; i++) {
-        TileHealth.instance.catatGalat();
+        layer.errorTileCallback!(tile, Exception('tile down'), null);
       }
     }
 

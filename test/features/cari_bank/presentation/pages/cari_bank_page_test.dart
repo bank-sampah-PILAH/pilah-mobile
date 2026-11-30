@@ -111,6 +111,29 @@ void main() {
     expect(find.text('route:/cari-bank-sampah/detail'), findsOneWidget);
   });
 
+  testWidgets('map shows loaded count and can request the next page',
+      (tester) async {
+    api.on('GET', _directory,
+        json: bankSampahPage([
+          bankRow('b1', 'Bank Satu', latitude: -6.36, longitude: 106.82),
+        ], count: 2, hasNext: true));
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await keModePeta(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('1 dari 2 bank dimuat'), findsOneWidget);
+
+    api.on('GET', _directory,
+        json: bankSampahPage([
+          bankRow('b2', 'Bank Dua', latitude: -6.37, longitude: 106.83),
+        ], count: 2));
+    await tester.tap(find.byKey(const Key('cari_bank_peta_muat_lagi')));
+    await tester.pumpAndSettle();
+    expect(api.last.query['page'], '2');
+    expect(find.byKey(const Key('cari_bank_marker_b2')), findsOneWidget);
+    expect(find.byKey(const Key('cari_bank_peta_muat_lagi')), findsNothing);
+  });
+
   testWidgets('peta mode renders markers only for banks with coordinates',
       (tester) async {
     api.on('GET', _directory,

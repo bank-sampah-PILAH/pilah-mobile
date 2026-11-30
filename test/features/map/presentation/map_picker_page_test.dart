@@ -376,11 +376,11 @@ void main() {
       (tester) async {
     final network = _FakeNetworkService();
     when(() => network.get(
-          '/bank-sampah/cari-tempat',
+          '/api/v1/bank-sampah/cari-tempat',
           queryParams: any(named: 'queryParams'),
         )).thenAnswer(
       (_) async => Response<dynamic>(
-        requestOptions: RequestOptions(path: '/bank-sampah/cari-tempat'),
+        requestOptions: RequestOptions(path: '/api/v1/bank-sampah/cari-tempat'),
         statusCode: 200,
         data: {
           'hasil': [
@@ -404,7 +404,7 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => network.get(
-          '/bank-sampah/cari-tempat',
+          '/api/v1/bank-sampah/cari-tempat',
           queryParams: {'q': 'Universitas'},
         )).called(1);
     expect(find.text('Universitas Indonesia'), findsOneWidget);
@@ -438,10 +438,13 @@ void main() {
     // Spinner while the single in-flight search is pending.
     expect(find.byKey(const Key('peta_cari_tempat')), findsOneWidget);
 
-    // Resolve after the field was cleared: the stale answer is discarded.
-    selesai.complete(const []);
+    // Clear while the request is in flight, then return a real stale result.
+    await tester.enterText(find.byKey(const Key('peta_cari_tempat')), '');
+    await tester.pump();
+    selesai.complete(const [(nama: 'Stale place', titik: LatLng(-6.3, 106.8))]);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('peta_hasil_cari')), findsNothing);
+    expect(find.text('Stale place'), findsNothing);
   });
 
   group('parseHasilCariTempat (the backend search body)', () {

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pilah_mobile/features/cari_bank/data/datasources/cari_bank_remote_data_source.dart';
 import 'package:pilah_mobile/features/cari_bank/domain/entities/cari_bank_entities.dart';
+import 'package:pilah_mobile/features/onboarding/domain/entities/onboarding_entities.dart';
 import 'package:pilah_mobile/features/perbandingan_harga/presentation/cubit/perbandingan_harga_cubit.dart';
 import 'package:pilah_mobile/features/perbandingan_harga/presentation/pages/perbandingan_harga_page.dart';
 import 'package:pilah_mobile/services/di.dart';
@@ -13,6 +16,42 @@ import '../../../../support/stub_api.dart';
 
 const _endpoint = '/api/v1/bank-sampah/harga-perbandingan';
 const _directory = '/api/v1/bank-sampah';
+
+class _PendingDirectory implements CariBankRemoteDataSource {
+  final requests = <String>[];
+  final pending = <String, Completer<CariBankPage>>{};
+
+  @override
+  Future<CariBankPage> search({
+    String q = '',
+    String kota = '',
+    int page = 1,
+    double? latitude,
+    double? longitude,
+    double? radiusKm,
+    String? sort,
+  }) {
+    requests.add(q);
+    if (q.isEmpty) {
+      return Future.value((
+        items: <BankSampahDirectoryEntity>[],
+        hasMore: false,
+        totalCount: 0,
+      ));
+    }
+    return (pending[q] = Completer<CariBankPage>()).future;
+  }
+
+  @override
+  Future<BankSampahDetailEntity> detail(String id) =>
+      throw UnimplementedError();
+}
+
+CariBankPage _page(String id, String name) => (
+      items: [BankSampahDirectoryEntity.fromJson(bankRow(id, name))],
+      hasMore: false,
+      totalCount: 1,
+    );
 
 void main() {
   late StubApi api;
@@ -235,6 +274,53 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Gagal Memuat Daftar Bank'), findsOneWidget);
+    expect(
+        find.text('Periksa koneksi internet dan coba lagi.'), findsOneWidget);
+    expect(find.textContaining('DioException'), findsNothing);
+  });
+
+  testWidgets('picker debounces and ignores responses for previous queries',
+      (tester) async {
+    api.on('GET', _endpoint,
+        json: perbandinganJson(
+            rows: [hargaRow('b1', 'Bank A', harga: '3000.00')]));
+    final directory = _PendingDirectory();
+    di.registerSingleton<CariBankRemoteDataSource>(directory);
+
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('perbandingan_tambah_bank')));
+    await tester.pumpAndSettle();
+    final search = find.byKey(const Key('perbandingan_picker_cari'));
+
+    await tester.enterText(search, 'ba');
+    await tester.pump(const Duration(milliseconds: 299));
+    expect(directory.requests, ['']);
+    await tester.pump(const Duration(milliseconds: 2));
+    expect(directory.requests, ['', 'ba']);
+
+    await tester.enterText(search, 'bank');
+    // The old result must be ignored immediately, even during the debounce.
+    directory.pending['ba']!.complete(_page('old', 'Bank Lama'));
+    await tester.pump();
+    expect(find.text('Bank Lama'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 301));
+    expect(directory.requests, ['', 'ba', 'bank']);
+    directory.pending['bank']!.complete(_page('new', 'Bank Baru'));
+    await tester.pump();
+    expect(find.text('Bank Baru'), findsOneWidget);
+    expect(find.text('Bank Lama'), findsNothing);
+
+    await tester.enterText(search, 'bank a');
+    await tester.pump(const Duration(milliseconds: 301));
+    await tester.enterText(search, 'bank b');
+    await tester.pump(const Duration(milliseconds: 301));
+    directory.pending['bank b']!.complete(_page('b', 'Bank B'));
+    await tester.pump();
+    directory.pending['bank a']!.complete(_page('a', 'Bank A Lama'));
+    await tester.pump();
+    expect(find.text('Bank B'), findsOneWidget);
+    expect(find.text('Bank A Lama'), findsNothing);
   });
 
   testWidgets('a price row without a parseable number shows the note',

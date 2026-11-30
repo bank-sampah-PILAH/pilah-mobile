@@ -9,7 +9,6 @@ void main() {
       isLoadingMore: false,
       totalCount: 3,
       searchQuery: 'mawar',
-      kotaFilter: 'Depok',
       dalamRadiusKm: 5,
     );
     final b = CariBankLoaded(
@@ -18,7 +17,6 @@ void main() {
       isLoadingMore: false,
       totalCount: 3,
       searchQuery: 'mawar',
-      kotaFilter: 'Depok',
       dalamRadiusKm: 5,
     );
     expect(a, b);
@@ -31,7 +29,6 @@ void main() {
         isLoadingMore: false,
         totalCount: 3,
         searchQuery: 'mawar',
-        kotaFilter: 'Depok',
         loadMoreError: 'gagal',
       ),
       isNot(a),

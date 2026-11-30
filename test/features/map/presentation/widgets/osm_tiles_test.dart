@@ -12,15 +12,14 @@ void main() {
 
   tearDown(TileHealth.instance.pulihkan);
 
-  test('carries a second free host for when the first one fails', () {
+  test('uses OSM without a fallback that can hide failed tiles', () {
     final layer = osmTileLayer() as TileLayer;
 
     expect(layer.urlTemplate, contains('tile.openstreetmap.org'));
-    expect(layer.fallbackUrl, contains('basemaps.cartocdn.com'));
+    expect(layer.fallbackUrl, isNull);
   });
 
-  test('a tile that failed on every source degrades the shared health signal',
-      () {
+  test('failed OSM tiles degrade the shared health signal', () {
     final layer = osmTileLayer() as TileLayer;
 
     for (var i = 0; i < TileHealth.instance.ambang; i++) {
@@ -30,14 +29,13 @@ void main() {
     expect(TileHealth.instance.buruk, isTrue);
   });
 
-  test('attribution credits both hosts that may have drawn the map', () {
+  test('attribution credits the tile source', () {
     final attribution = osmAttribution();
 
     final sources = attribution.attributions
         .whereType<TextSourceAttribution>()
         .map((source) => source.text);
 
-    expect(sources, contains('© OpenStreetMap contributors'));
-    expect(sources, contains('© CARTO'));
+    expect(sources, ['© OpenStreetMap contributors']);
   });
 }

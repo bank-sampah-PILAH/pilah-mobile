@@ -16,6 +16,7 @@ import 'package:pilah_mobile/features/map/presentation/widgets/location_service.
 import 'package:pilah_mobile/features/map/presentation/widgets/osm_tiles.dart';
 import 'package:pilah_mobile/features/map/presentation/widgets/tile_health.dart';
 import 'package:pilah_mobile/core/client/network_service.dart';
+import 'package:pilah_mobile/core/constants/endpoints.dart';
 import 'package:pilah_mobile/design/widgets/app_back_header.dart';
 import 'package:pilah_mobile/services/di.dart';
 
@@ -120,17 +121,22 @@ class _MapPickerPageState extends State<MapPickerPage> {
   Future<void> _cariTempat(String kata) async {
     _jedaCari?.cancel();
     final kueri = kata.trim();
+    final percobaan = ++_percobaanCari;
+    if (mounted) {
+      setState(() {
+        _hasilCari = [];
+        _mencari = false;
+      });
+    }
     if (kueri.length < 3) {
-      if (mounted) setState(() => _hasilCari = []);
       return;
     }
     _jedaCari = Timer(const Duration(milliseconds: 500), () {
-      _panggilCariTempat(kueri);
+      _panggilCariTempat(kueri, percobaan);
     });
   }
 
-  Future<void> _panggilCariTempat(String kueri) async {
-    final percobaan = ++_percobaanCari;
+  Future<void> _panggilCariTempat(String kueri, int percobaan) async {
     setState(() => _mencari = true);
     try {
       final hasil = await (widget.placeSearch ?? _cariTempatServer)(kueri);
@@ -140,7 +146,9 @@ class _MapPickerPageState extends State<MapPickerPage> {
       if (!mounted || percobaan != _percobaanCari) return;
       setState(() => _hasilCari = []);
     } finally {
-      if (mounted) setState(() => _mencari = false);
+      if (mounted && percobaan == _percobaanCari) {
+        setState(() => _mencari = false);
+      }
     }
   }
 
@@ -154,7 +162,7 @@ class _MapPickerPageState extends State<MapPickerPage> {
   Future<List<({String nama, LatLng titik})>> _cariTempatServer(
       String kueri) async {
     final response = await di<NetworkService>().get(
-      '/bank-sampah/cari-tempat',
+      Endpoints.bankSampahCariTempat,
       queryParams: {'q': kueri},
     );
     return parseHasilCariTempat(response.data);

@@ -40,7 +40,6 @@ class CariBankLoaded extends CariBankState {
 
   /// Kata kunci yang sedang aktif (PIL-308), untuk label hasil kosong.
   final String searchQuery;
-  final String kotaFilter;
 
   /// Radius aktif mode lokasi (PIL-314); null = mode kata kunci biasa.
   final double? dalamRadiusKm;
@@ -55,7 +54,6 @@ class CariBankLoaded extends CariBankState {
     required this.isLoadingMore,
     required this.totalCount,
     required this.searchQuery,
-    required this.kotaFilter,
     this.dalamRadiusKm,
     this.loadMoreError,
   });
@@ -67,7 +65,6 @@ class CariBankLoaded extends CariBankState {
         isLoadingMore,
         totalCount,
         searchQuery,
-        kotaFilter,
         dalamRadiusKm,
         loadMoreError,
       ];

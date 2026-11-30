@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Whether the shared tile sources are answering (PIL-326 fallback).
+/// Whether the shared tile source is answering (PIL-326 fallback).
 ///
 /// One session-sticky signal for every map in the app. Screens that can work
 /// without tiles read this instead of detecting failures themselves, so the
@@ -20,7 +20,7 @@ class TileHealth extends ChangeNotifier {
 
   bool get buruk => _buruk;
 
-  /// Reports one tile that failed on every configured source.
+  /// Reports one tile that failed to load.
   void catatGalat() {
     if (_buruk) return;
     _galat++;
