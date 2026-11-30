@@ -17,7 +17,7 @@ def workflow():
 class PlayReleasePipelineTest(unittest.TestCase):
     def test_tag_release_gates_aab_upload_on_quality_checks(self):
         release = workflow()
-        self.assertEqual(release["on"]["push"]["tags"], ["v*"])
+        self.assertEqual(release["on"]["push"]["tags"], ["v*", "!v*-firebase-routing"])
         self.assertIn("workflow_dispatch", release["on"])
 
         verify = release["jobs"]["verify"]
