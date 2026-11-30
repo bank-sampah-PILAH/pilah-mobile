@@ -5,6 +5,7 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_mirror_canvas.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface_source.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_url_sanitizer.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/posthog_web_heatmap.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/scroll_position_source.dart';
@@ -34,9 +35,31 @@ double _scrollY(JSObject posthog) => posthog
     .callMethod<JSNumber>('scrollY'.toJS)
     .toDartDouble;
 
-PosthogWebHeatmap _heatmap(_Scroll scroll) => PosthogWebHeatmap(
+/// The panels that are open, as the test says they are.
+class _Panels implements HeatmapSurfaceSource {
+  @override
+  String? surface;
+  final listeners = <void Function()>[];
+
+  void show(String? name) {
+    surface = name;
+    for (final listener in [...listeners]) {
+      listener();
+    }
+  }
+
+  @override
+  void addListener(void Function() listener) => listeners.add(listener);
+
+  @override
+  void removeListener(void Function() listener) => listeners.remove(listener);
+}
+
+PosthogWebHeatmap _heatmap(_Scroll scroll, {HeatmapSurfaceSource? surfaces}) =>
+    PosthogWebHeatmap(
       scroll: scroll,
       urls: HeatmapUrlSanitizer(const ['/nasabah/:id']),
+      surfaces: surfaces,
     );
 
 void main() {
@@ -96,6 +119,110 @@ void main() {
     expect(seen, 480);
   });
 
+  group('the panel that is open, in the address of the page', () {
+    late String originalAddress;
+    late _Panels panels;
+
+    void goTo(String hash, [JSAny? state]) =>
+        web.window.history.replaceState(state, '', hash);
+    String hash() => web.window.location.hash;
+
+    setUp(() {
+      originalAddress = web.window.location.href;
+      panels = _Panels();
+      goTo('#/dashboard');
+    });
+
+    tearDown(() => web.window.history.replaceState(null, '', originalAddress));
+
+    test('a panel that opens is named in the address, and not after it closes',
+        () {
+      heatmap = _heatmap(_Scroll(), surfaces: panels)..install(_fakePosthog());
+
+      panels.show('drawer');
+      expect(hash(), '#/dashboard?surface=drawer');
+
+      panels.show('detail-nasabah');
+      expect(hash(), '#/dashboard?surface=detail-nasabah');
+
+      panels.show(null);
+      expect(hash(), '#/dashboard');
+    });
+
+    test('a name left in the address by an earlier visit is taken out', () {
+      goTo('#/dashboard?surface=drawer');
+
+      heatmap = _heatmap(_Scroll(), surfaces: panels)..install(_fakePosthog());
+
+      expect(hash(), '#/dashboard');
+    });
+
+    test('the history entry keeps the state the router gave it', () {
+      goTo('#/dashboard', {'serialCount': 3, 'state': 'x'}.jsify());
+      heatmap = _heatmap(_Scroll(), surfaces: panels)..install(_fakePosthog());
+
+      panels.show('drawer');
+
+      expect(hash(), '#/dashboard?surface=drawer');
+      expect(
+        web.window.history.state.dartify(),
+        {'serialCount': 3, 'state': 'x'},
+      );
+    });
+
+    group('when a click is handled', () {
+      Future<String> addressTheLibrarySees() async {
+        late String seen;
+        final listener = ((web.Event _) => seen = hash()).toJS;
+        web.document.addEventListener('click', listener);
+        addTearDown(() => web.document.removeEventListener('click', listener));
+        web.document.body!.dispatchEvent(
+            web.MouseEvent('click', web.MouseEventInit(bubbles: true)));
+        await Future<void>.delayed(Duration.zero);
+        return seen;
+      }
+
+      test('a name no panel is behind is not in the address', () async {
+        heatmap = _heatmap(_Scroll(), surfaces: panels)
+          ..install(_fakePosthog());
+        // Back into an entry that still carries the name.
+        goTo('#/dashboard?surface=drawer');
+
+        expect(await addressTheLibrarySees(), '#/dashboard');
+      });
+
+      test('the panel in front is, even if the router reported the page again',
+          () async {
+        heatmap = _heatmap(_Scroll(), surfaces: panels)
+          ..install(_fakePosthog());
+        panels.show('drawer');
+        goTo('#/dashboard');
+
+        expect(await addressTheLibrarySees(), '#/dashboard?surface=drawer');
+      });
+    });
+
+    test('after dispose the address is plain and no longer follows the panels',
+        () {
+      heatmap = _heatmap(_Scroll(), surfaces: panels)..install(_fakePosthog());
+      panels.show('drawer');
+
+      heatmap.dispose();
+      expect(hash(), '#/dashboard');
+
+      panels.show('sheet');
+      expect(hash(), '#/dashboard');
+    });
+
+    test('without a source of panels the address is left alone', () {
+      goTo('#/dashboard?surface=drawer');
+
+      heatmap = _heatmap(_Scroll())..install(_fakePosthog());
+
+      expect(hash(), '#/dashboard?surface=drawer');
+    });
+  });
+
   group('scrub, the last step before a heatmap event is sent', () {
     const origin = 'https://app.example.com';
 
@@ -128,6 +255,27 @@ void main() {
         (sentData(result)['$origin/#/nasabah/:id'] as List).single,
         {'x': 10, 'y': 20, 'type': 'click'},
       );
+    });
+
+    test('a click on a panel is filed under the panel, not the screen', () {
+      final result = scrub({
+        'event': r'$$heatmap',
+        'properties': {
+          r'$heatmap_data': {
+            '$origin/#/nasabah/8f14e45f?surface=detail-nasabah': [
+              {'x': 10, 'y': 20, 'type': 'click'},
+            ],
+            '$origin/#/nasabah/8f14e45f': [
+              {'x': 30, 'y': 40, 'type': 'click'},
+            ],
+          },
+        },
+      });
+
+      expect(sentData(result).keys, [
+        '$origin/#/nasabah/:id?surface=detail-nasabah',
+        '$origin/#/nasabah/:id',
+      ]);
     });
 
     test('two addresses of one pattern are filed together', () {
