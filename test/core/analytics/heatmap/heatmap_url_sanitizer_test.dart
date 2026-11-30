@@ -64,6 +64,40 @@ void main() {
     expect(sanitizer.sanitize('$origin#/dashboard'), '$origin/#/dashboard');
   });
 
+  group('an open panel (surface) in the address', () {
+    test('is kept, so its taps are filed apart from the screen behind it', () {
+      expect(
+        sanitizer.sanitize('$origin/#/dashboard?surface=drawer'),
+        '$origin/#/dashboard?surface=drawer',
+      );
+    });
+
+    test('is kept while the rest of the query is dropped', () {
+      expect(
+        sanitizer.sanitize('$origin/#/dashboard?periode=7&surface=sheet'),
+        '$origin/#/dashboard?surface=sheet',
+      );
+    });
+
+    test('goes after the pattern of a screen with an id', () {
+      expect(
+        sanitizer.sanitize('$origin/#/nasabah/12?surface=detail-nasabah'),
+        '$origin/#/nasabah/:id?surface=detail-nasabah',
+      );
+    });
+
+    test('is dropped when it is not a plain label, the screen is kept', () {
+      expect(
+        sanitizer.sanitize('$origin/#/dashboard?surface=Budi%20Santoso'),
+        '$origin/#/dashboard',
+      );
+    });
+
+    test('does not make an unknown route known', () {
+      expect(sanitizer.sanitize('$origin/#/rahasia/x?surface=drawer'), isNull);
+    });
+  });
+
   test('every value of a longer route is replaced', () {
     expect(
       sanitizer.sanitize('$origin/#/nasabah/12/transaksi/99'),
