@@ -323,9 +323,30 @@ void main() {
       expect(shell.invites.hasToken, isTrue);
     });
 
+    testWidgets(
+        'sends an onboarded nasabah holding an unredeemed invite to redeem it',
+        (tester) async {
+      // POST /invites/accept takes a Nasabah session since PIL-542, so the
+      // token is spent, not discarded as it was when only a Pengurus could.
+      api.latency = const Duration(hours: 1);
+      shell.signedInAsRole('nasabah', step: 'nasabah_dashboard');
+      await boot(tester);
+      expect(location(), '/dashboard');
+
+      shell.invites.save('invite-token');
+      await resumeAndPump(tester);
+
+      expect(location(), '/invite-processing');
+      expect(
+        api.requests.where((r) => r.path.endsWith('/invites/accept')),
+        hasLength(1),
+      );
+      await drainSlowInvite(tester);
+    });
+
     testWidgets('discards a token the account can never redeem',
         (tester) async {
-      shell.signedInAsRole('nasabah', step: 'nasabah_dashboard');
+      shell.signedInAsRole('superadmin', step: 'superadmin_dashboard');
       await boot(tester);
       shell.invites.save('invite-token');
 
