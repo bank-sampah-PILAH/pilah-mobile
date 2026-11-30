@@ -37,7 +37,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSources {
   @override
   Future<AuthResponse> selectRole(String role) async {
     final response = await networkService.post(
-      Endpoints.selectRole,
+      Endpoints.switchRole,
       data: {'role': role},
     );
     return AuthResponse.fromJson(response.data);

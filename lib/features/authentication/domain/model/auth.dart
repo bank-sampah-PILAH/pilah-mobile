@@ -21,6 +21,27 @@ class AuthEntity {
         assigned.every(const {'nasabah', 'pengelola', 'superadmin'}.contains);
   }
 
+  AuthEntity withRoles(List<String> owned) => AuthEntity(
+        id: id,
+        name: name,
+        email: email,
+        photoUrl: photoUrl,
+        token: token,
+        nextStep: nextStep,
+        bankSampahNama: bankSampahNama,
+        bankSampahStatus: bankSampahStatus,
+        role: role,
+        isPrimaryPengelola: isPrimaryPengelola,
+        roles: List.unmodifiable(owned),
+        noHp: noHp,
+        jenisKelamin: jenisKelamin,
+        tanggalLahir: tanggalLahir,
+        alamat: alamat,
+      );
+
+  List<String> get ownedRoles =>
+      roles == null ? [if (role != null) role!] : List.unmodifiable(roles!);
+
   /// Whether this pengurus is the Pengurus Utama of their bank sampah. Read
   /// again after a hand-over so the session never disagrees with the roster.
   final bool isPrimaryPengelola;

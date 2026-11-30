@@ -148,6 +148,26 @@ void main() {
         container.read(authenticationProvider), isA<RoleSelectionRequired>());
   });
 
+  test('an earlier refresh cannot undo a published in-app role switch',
+      () async {
+    when(() => useCases.postLogin('ayu@example.test', 'secret'))
+        .thenAnswer((_) async => Right(account()));
+    await notifier.postLogin('ayu@example.test', 'secret');
+    final response = Completer<Either<NetworkException, AuthEntity>>();
+    when(() => useCases.getMe()).thenAnswer((_) => response.future);
+    final refresh = notifier.refreshUser();
+
+    notifier.applyRoleSession(
+        account(role: 'nasabah', roles: ['pengelola', 'nasabah']));
+    response.complete(Right(account()));
+    await refresh;
+
+    expect(
+        container.read(authenticationProvider),
+        isA<Authenticated>()
+            .having((s) => s.authEntity.role, 'role', 'nasabah'));
+  });
+
   test('changing active role on the same account resets session-scoped data',
       () async {
     when(() => useCases.postLogin('ayu@example.test', 'secret'))
