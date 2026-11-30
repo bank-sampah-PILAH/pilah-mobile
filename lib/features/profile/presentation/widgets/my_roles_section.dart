@@ -60,13 +60,15 @@ class MyRolesSection extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
           if (owned.contains(_pengurus))
             _RoleRow(
-              icon: Icons.storefront_outlined,
+              leading: const Icon(Icons.storefront_outlined,
+                  color: AppColors.greenDark, size: 22),
               role: _pengurus,
               badge: _badgeFor(auth, _pengurus),
             ),
           if (owned.contains(_nasabah))
             _RoleRow(
-              icon: Icons.person_outline,
+              leading: const Icon(Icons.person_outline,
+                  color: AppColors.greenDark, size: 22),
               role: _nasabah,
               badge: _badgeFor(auth, _nasabah),
             ),
@@ -119,9 +121,9 @@ class MyRolesSection extends ConsumerWidget {
 }
 
 class _RoleRow extends StatelessWidget {
-  const _RoleRow({required this.icon, required this.role, this.badge});
+  const _RoleRow({required this.leading, required this.role, this.badge});
 
-  final IconData icon;
+  final Widget leading;
   final String role;
   final Widget? badge;
 
@@ -131,7 +133,7 @@ class _RoleRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Row(
         children: [
-          Icon(icon, color: AppColors.greenDark, size: 22),
+          leading,
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(
