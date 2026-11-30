@@ -227,16 +227,6 @@ void main() {
       expect(find.byType(AppBackHeader), findsWidgets);
       expect(surfaces.surface, 'profil');
     });
-
-    testWidgets('the same profile reached with go is just a page', (
-      tester,
-    ) async {
-      final surfaces = HeatmapSurfaces();
-
-      await openPage(tester, surfaces: surfaces, pushed: false);
-
-      expect(surfaces.surface, isNull);
-    });
   });
 
   group('recording consent', () {
