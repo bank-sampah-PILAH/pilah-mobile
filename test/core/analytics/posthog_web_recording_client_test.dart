@@ -5,8 +5,9 @@ import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/analytics/replay_masks.dart';
 import 'package:pilah_mobile/core/analytics/posthog_web_recording_client.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -146,6 +147,47 @@ void main() {
         .getProperty<JSObject>('posthog'.toJS)
         .getProperty<JSObject>('scrollManager'.toJS);
     expect(manager.callMethod<JSNumber>('scrollY'.toJS).toDartDouble, 300);
+  });
+
+  testWidgets(
+      'a dialog on the root navigator is named in the address while it is open',
+      (tester) async {
+    final before = web.window.location.href;
+    web.window.history.replaceState(null, '', '#/dashboard');
+    addTearDown(() => web.window.history.replaceState(null, '', before));
+    await tester.runAsync(client.start);
+
+    await tester.pumpWidget(
+      client.wrapApp(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                useRootNavigator: true,
+                builder: (_) => const HeatmapSurface(
+                  name: 'probe',
+                  child: Text('the dialog'),
+                ),
+              ),
+              child: const Text('open it'),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(web.window.location.hash, '#/dashboard');
+
+    await tester.tap(find.text('open it'));
+    await tester.pumpAndSettle();
+    expect(find.text('the dialog'), findsOneWidget);
+    expect(web.window.location.hash, '#/dashboard?surface=probe');
+
+    // Tap on the barrier, outside the dialog.
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    expect(find.text('the dialog'), findsNothing);
+    expect(web.window.location.hash, '#/dashboard');
   });
 
   test('files a heatmap under the route patterns it was given', () async {
