@@ -82,7 +82,7 @@ void main() {
         reason: 'the account is not mid-onboarding');
     expect(find.textContaining('Langkah'), findsNothing);
 
-    await tester.tap(find.byTooltip('Kembali'));
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     expect(find.text('route:/'), findsOneWidget);
