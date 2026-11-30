@@ -106,8 +106,20 @@ void main() {
       expect(find.byType(AppButton), findsNothing);
     });
 
-    testWidgets('marks a Pengurus role whose bank is still under review',
+    testWidgets('marks only the role this session runs as', (tester) async {
+      await openAs(
+        tester,
+        _account(role: 'pengelola', roles: const ['nasabah', 'pengelola']),
+      );
+
+      expect(find.text('Aktif'), findsOneWidget);
+    });
+
+    testWidgets(
+        'does not read the session bank status as the Pengurus role status',
         (tester) async {
+      // In a Nasabah session `bank_sampah_status` is the membership bank's, so
+      // it says nothing about a Pengurus bank still under review.
       await openAs(
         tester,
         _account(
@@ -117,34 +129,9 @@ void main() {
         ),
       );
 
-      expect(find.text('Menunggu persetujuan'), findsOneWidget);
-      expect(find.text('Aktif'), findsOneWidget,
-          reason: 'the Nasabah role is the one in use');
-    });
-
-    testWidgets('marks a Pengurus role whose bank was rejected',
-        (tester) async {
-      await openAs(
-        tester,
-        _account(
-          role: 'nasabah',
-          roles: const ['nasabah', 'pengelola'],
-          bankStatus: 'rejected',
-        ),
-      );
-
-      expect(find.text('Ditolak'), findsOneWidget);
-    });
-
-    testWidgets('leaves the role in use unmarked when it has no status',
-        (tester) async {
-      await openAs(
-        tester,
-        _account(role: 'pengelola', roles: const ['nasabah', 'pengelola']),
-      );
-
-      expect(find.text('Aktif'), findsOneWidget);
       expect(find.text('Menunggu persetujuan'), findsNothing);
+      expect(find.text('Ditolak'), findsNothing);
+      expect(find.text('Aktif'), findsOneWidget);
     });
   });
 
