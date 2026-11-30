@@ -165,6 +165,18 @@ ph_authorize`) with this project's token, as posthog-js itself asks of a link it
 reads; anything else in the address is ignored. The toolbar needs a PostHog plan
 with toolbar heatmaps.
 
+**Save to PostHog.** The toolbar saves a picture of the page by copying the page
+at several widths, and it only copies canvases it finds in the normal page.
+Flutter's canvas sits inside a shadow root, so the picture would be white. For
+people who are viewing heatmaps, `HeatmapMirrorCanvas` puts a hidden copy of
+Flutter's canvas first in `<body>`, redrawn twice a second, never visible and
+never taking input. It exists only when `localStorage.ph_heatmap_view` is `1`:
+opening the app from the toolbar launch link sets it, and it stays for that
+browser and address (clear it with `localStorage.removeItem('ph_heatmap_view')`).
+Ordinary visitors never get the copy. The Chrome extension does not use the
+launch link, so there the flag is set by hand. Save captures the screen that is
+visible at each width; use a tall browser window to capture a whole page.
+
 Not available: scroll depth (it needs `$current_url`, which is denied) and any
 heatmap on Android or iOS (PostHog has none there).
 
