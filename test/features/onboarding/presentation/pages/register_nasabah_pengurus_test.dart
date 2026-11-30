@@ -72,10 +72,12 @@ void main() {
 
   tearDown(() => container.dispose());
 
-  Future<void> pumpFromProfile(WidgetTester tester) async {
+  Future<void> pumpFromProfile(WidgetTester tester,
+      {bool pushed = true}) async {
     final router = GoRouter(
       navigatorKey: rootNavigatorKey,
-      initialLocation: '/profile',
+      initialLocation:
+          pushed ? '/profile' : RegisterNasabahScreen.additionalRoute,
       routes: [
         GoRoute(
           path: '/profile',
@@ -99,7 +101,7 @@ void main() {
       ),
     );
     await tester.pump();
-    router.push<bool>(RegisterNasabahScreen.additionalRoute);
+    if (pushed) router.push<bool>(RegisterNasabahScreen.additionalRoute);
     await tester.pumpAndSettle();
   }
 
@@ -120,6 +122,26 @@ void main() {
     expect(find.text('Daftar sebagai Nasabah'), findsOneWidget);
     expect(find.text('Ajukan bank sampah baru'), findsNothing);
     verifyNever(() => dataSource.listMyMemberships());
+  });
+
+  testWidgets('back goes to the profile when nothing is left to pop to',
+      (tester) async {
+    // A refreshed browser tab opens this page with no history behind it.
+    await pumpFromProfile(tester, pushed: false);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('PROFIL SAYA'), findsOneWidget);
+  });
+
+  testWidgets('back returns to the profile it was opened from', (tester) async {
+    await pumpFromProfile(tester);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('PROFIL SAYA'), findsOneWidget);
   });
 
   testWidgets('lands on the profile and says the account gained a role',
