@@ -7,6 +7,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surfaces.dart';
 import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/core/analytics/analytics_consent_store.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_consent_provider.dart';
@@ -63,6 +65,7 @@ void main() {
     bool pushed = true,
     List<String> extraRoutes = const [],
     List<Override> extraOverrides = const [],
+    HeatmapSurfaces? surfaces,
   }) async {
     await pumpRouted(
       tester,
@@ -76,7 +79,9 @@ void main() {
           authenticationProvider.overrideWith(() => authNotifier ?? auth),
           ...extraOverrides,
         ],
-        child: app,
+        child: surfaces == null
+            ? app
+            : HeatmapSurfaceScope(surfaces: surfaces, child: app),
       ),
       size: size,
       pushed: pushed,
@@ -210,6 +215,29 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('in a heatmap', () {
+    testWidgets('a pengurus profile opened with push is a panel', (
+      tester,
+    ) async {
+      final surfaces = HeatmapSurfaces();
+
+      await openPage(tester, surfaces: surfaces);
+
+      expect(find.byType(AppBackHeader), findsWidgets);
+      expect(surfaces.surface, 'profil');
+    });
+
+    testWidgets('the same profile reached with go is just a page', (
+      tester,
+    ) async {
+      final surfaces = HeatmapSurfaces();
+
+      await openPage(tester, surfaces: surfaces, pushed: false);
+
+      expect(surfaces.surface, isNull);
+    });
+  });
 
   group('recording consent', () {
     late FakeAppStorage storage;
