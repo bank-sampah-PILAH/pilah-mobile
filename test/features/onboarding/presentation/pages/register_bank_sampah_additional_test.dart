@@ -38,7 +38,7 @@ void main() {
 
   tearDown(() => onboarding.dispose());
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {bool pushed = true}) async {
     await pumpRouted(
       tester,
       UncontrolledProviderScope(
@@ -52,7 +52,7 @@ void main() {
       ),
       extraRoutes: ['/login', '/profile', '/pending-approval'],
       size: const Size(800, 2600),
-      pushed: true,
+      pushed: pushed,
     );
     await tester.pumpAndSettle();
   }
@@ -87,6 +87,17 @@ void main() {
 
     expect(find.text('route:/'), findsOneWidget);
     expect(auth.calls, isNot(contains('logout')));
+  });
+
+  testWidgets('back goes to the profile when nothing is left to pop to',
+      (tester) async {
+    // A refreshed browser tab opens this page with no history behind it.
+    await open(tester, pushed: false);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('route:/profile'), findsOneWidget);
   });
 
   testWidgets('lands on the profile and says the account gained a role',
