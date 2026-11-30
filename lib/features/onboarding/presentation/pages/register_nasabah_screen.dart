@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
 import 'package:pilah_mobile/core/router/app_locations.dart';
+import 'package:pilah_mobile/core/router/go.dart';
 import 'package:pilah_mobile/core/router/auth_routing.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
@@ -251,6 +252,7 @@ class _RegisterNasabahScreenState extends ConsumerState<RegisterNasabahScreen> {
         title:
             _asPengurus ? 'Daftar sebagai Nasabah' : 'Ajukan bank sampah baru',
         showBack: true,
+        onBack: _asPengurus ? () => Go.backToProfile(context) : null,
       ),
       body: SafeArea(
         child: SingleChildScrollView(

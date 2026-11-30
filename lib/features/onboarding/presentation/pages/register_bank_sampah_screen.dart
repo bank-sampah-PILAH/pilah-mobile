@@ -10,6 +10,7 @@ import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/widgets/onboarding_flow_layout.dart';
 import 'package:pilah_mobile/core/router/app_locations.dart';
+import 'package:pilah_mobile/core/router/go.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/layout/content_frame.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_page_app_bar.dart';
@@ -252,9 +253,10 @@ class _RegisterBankSampahScreenState
   /// "Keluar", because the account is not mid-onboarding.
   Widget _additionalPage(BuildContext context) {
     return Scaffold(
-      appBar: const NasabahPageAppBar(
+      appBar: NasabahPageAppBar(
         title: 'Daftarkan Bank Sampah',
         showBack: true,
+        onBack: () => Go.backToProfile(context),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
