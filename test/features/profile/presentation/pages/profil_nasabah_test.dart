@@ -247,7 +247,8 @@ void main() {
 
     testWidgets('role nasabah tidak dilabeli Pengelola', (tester) async {
       await openProfile(tester);
-      expect(find.text('Nasabah'), findsOneWidget);
+      // The badge under the name and the row in Role saya.
+      expect(find.text('Nasabah'), findsNWidgets(2));
       expect(find.text('Pengelola'), findsNothing);
     });
 
