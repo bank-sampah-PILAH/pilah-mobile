@@ -11,7 +11,8 @@ import 'package:web/web.dart' as web;
 /// white. This canvas is found and copied instead. It sits first in `<body>`,
 /// under Flutter's own layer, so nobody sees it in the app.
 class HeatmapMirrorCanvas {
-  /// Set to `1` in `localStorage` to turn the copy on in this browser.
+  /// Set to `1` in `localStorage` to turn the copy on in this browser. The
+  /// toolbar's launch link sets it ([optIn]); it can also be set by hand.
   static const optInKey = 'ph_heatmap_view';
 
   static const _id = 'ph-heatmap-mirror';
@@ -25,6 +26,16 @@ class HeatmapMirrorCanvas {
     } catch (_) {
       // Storage can be blocked; then nobody has opted in.
       return false;
+    }
+  }
+
+  /// Remembers in this browser that heatmaps are being viewed, so every later
+  /// visit makes the copy too.
+  static void optIn() {
+    try {
+      web.window.localStorage.setItem(optInKey, '1');
+    } catch (_) {
+      // Storage can be blocked; the copy then lasts for this visit only.
     }
   }
 

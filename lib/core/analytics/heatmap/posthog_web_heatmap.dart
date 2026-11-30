@@ -63,9 +63,16 @@ class PosthogWebHeatmap {
   /// The library asks the same of a link it reads itself; handing the state
   /// over directly skips that, so it is checked here: any link, from anyone, can
   /// reach this page with whatever it carries after the `#`.
+  ///
+  /// Whoever opens the toolbar is going to view heatmaps, so the canvas copy
+  /// that "Save to PostHog" needs is made too, and made again on every later
+  /// visit: the library opens the toolbar by itself on each reload, when the
+  /// link is long gone.
   void openToolbarIfLaunched(JSObject posthog) {
     final state = globalContext.getProperty<JSAny?>(toolbarLaunchStateKey.toJS);
     if (!_isLoginForThisProject(state, posthog)) return;
+    HeatmapMirrorCanvas.optIn();
+    _mirror.start();
     posthog.callMethod('loadToolbar'.toJS, state);
   }
 
