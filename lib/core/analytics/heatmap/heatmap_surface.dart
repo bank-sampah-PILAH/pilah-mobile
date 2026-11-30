@@ -127,3 +127,12 @@ class _HeatmapSurfaceLabelState extends State<HeatmapSurfaceLabel> {
   @override
   Widget build(BuildContext context) => widget.child;
 }
+
+/// For the `builder:` of a route that opens a panel: [builder] with a
+/// [HeatmapSurface] called [name] around what it makes. It keeps the line that
+/// opens the panel as short as it was.
+Widget Function(BuildContext) heatmapPanel(
+  String name,
+  Widget Function(BuildContext) builder,
+) =>
+    (context) => HeatmapSurface(name: name, child: builder(context));
