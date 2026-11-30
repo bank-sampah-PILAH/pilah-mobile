@@ -1,6 +1,7 @@
 import 'package:clock/clock.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
@@ -10,6 +11,13 @@ import 'package:pilah_mobile/core/router/app_locations.dart';
 import 'package:pilah_mobile/features/authentication/domain/model/auth.dart';
 
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/domain/active_membership_selection.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/domain/entities/nasabah_membership_entity.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/providers/active_membership_provider.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/pages/approval_bank_sampah_list_page.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/widgets/bank_membership_panel.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/providers/nasabah_approval_provider.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/states/nasabah_approval_state.dart';
 import 'package:pilah_mobile/features/beranda/data/nasabah_repository.dart';
 import 'package:pilah_mobile/features/beranda/presentation/pages/beranda_nasabah_page.dart';
 import 'package:pilah_mobile/features/beranda/presentation/widgets/nasabah_resource.dart';
@@ -18,25 +26,24 @@ import 'package:pilah_mobile/features/jadwal/domain/repositories/jadwal_reposito
 import 'package:pilah_mobile/preview/preview_nasabah_repository.dart';
 import 'package:pilah_mobile/services/di.dart';
 
+import '../../../support/active_membership_support.dart';
+import '../../../support/nasabah_approval_support.dart';
 import '../../../support/auth_support.dart';
-import '../../../support/fake_image_download.dart';
 import '../../../support/stub_api.dart';
 
 class _JadwalRepository extends Mock implements JadwalRepository {}
 
 /// A preview repository whose home carries the given balance and activities.
 class _HomeRepository extends PreviewNasabahRepository {
-  _HomeRepository(this.balanceUpdatedAt, this.activities, {this.logoUrl});
+  _HomeRepository(this.balanceUpdatedAt, this.activities);
 
   final DateTime? balanceUpdatedAt;
   final List<NasabahActivity> activities;
-  final String? logoUrl;
   final asked = <String?>[];
 
   @override
   Future<NasabahBank> bank(String membershipId) async =>
-      NasabahBank('Bank Sampah Melati', 'Jl. Melati', 'Depok', '08123456789',
-          logoUrl: logoUrl);
+      NasabahBank('Bank Sampah Melati', 'Jl. Melati', 'Depok', '08123456789');
 
   @override
   Future<NasabahHome> home({String? membershipId}) async {
@@ -68,7 +75,10 @@ void main() {
       ),
     ));
     jadwal = _JadwalRepository();
-    when(() => jadwal.getJadwal(page: 1, date: null)).thenAnswer(
+    when(() => jadwal.getJadwal(
+        page: 1,
+        date: null,
+        membershipId: any(named: 'membershipId'))).thenAnswer(
       (_) async => const Right(
           JadwalPageResult(items: [], totalCount: 0, hasMore: false)),
     );
@@ -87,10 +97,14 @@ void main() {
     NasabahRepository repository, {
     Map<String, Widget Function(BuildContext, GoRouterState)> extraRoutes =
         const {},
+    MemoryAppStorage? storage,
+    List<NasabahMembershipEntity>? memberships,
   }) async {
     di.registerSingleton<NasabahRepository>(repository);
     final router = GoRouter(initialLocation: '/beranda', routes: [
       GoRoute(path: '/beranda', builder: (_, __) => const BerandaNasabahPage()),
+      GoRoute(
+          path: '/dashboard', builder: (_, __) => const BerandaNasabahPage()),
       GoRoute(
         path: '/jadwal',
         builder: (_, state) => const Scaffold(body: Text('halaman jadwal')),
@@ -108,9 +122,156 @@ void main() {
     await tester.pumpWidget(withAuthenticationProvider(
       auth,
       MaterialApp.router(routerConfig: router),
+      overrides: [
+        // Without storage nothing is remembered, which is what every other
+        // test here assumes.
+        activeMembershipSelectionProvider.overrideWithValue(
+          storage == null
+              ? ActiveMembershipSelection.none()
+              : ActiveMembershipSelection(storage),
+        ),
+        if (memberships != null)
+          nasabahApprovalProvider.overrideWith(
+            () => TestNasabahApprovalNotifier(
+              initialState: NasabahApprovalLoaded(memberships),
+            ),
+          ),
+      ],
     ));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('opens on the bank the nasabah last chose', (tester) async {
+    final storage = MemoryAppStorage();
+    await ActiveMembershipSelection(storage)
+        .select('nasabah-1', 'membership-dipilih');
+    final repository = _HomeRepository(null, const []);
+
+    await pumpHome(
+      tester,
+      repository,
+      storage: storage,
+      // The saved bank is still openable, so it survives reconciliation.
+      memberships: [membershipRow('membership-dipilih')],
+    );
+
+    // Without the saved choice the first load asks for null, and the beranda
+    // would call whichever bank the backend defaulted to "Aktif".
+    expect(repository.asked.first, 'membership-dipilih');
+  });
+
+  testWidgets('reloads when the active bank is switched elsewhere',
+      (tester) async {
+    final storage = MemoryAppStorage();
+    await ActiveMembershipSelection(storage)
+        .select('nasabah-1', 'membership-dipilih');
+    final repository = _HomeRepository(null, const []);
+
+    await pumpHome(
+      tester,
+      repository,
+      storage: storage,
+      memberships: [
+        membershipRow('membership-dipilih'),
+        membershipRow('membership-lain'),
+      ],
+    );
+    expect(repository.asked, ['membership-dipilih']);
+
+    // Standing in for the switch made on the "Bank sampah saya" detail page.
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(BerandaNasabahPage)),
+    );
+    await container
+        .read(activeMembershipProvider.notifier)
+        .select('membership-lain');
+    await tester.pumpAndSettle();
+
+    expect(repository.asked, ['membership-dipilih', 'membership-lain']);
+  });
+
+  testWidgets('switching from Bank sampah saya persists and reloads the home',
+      (tester) async {
+    final storage = MemoryAppStorage();
+    await ActiveMembershipSelection(storage)
+        .select('nasabah-1', 'membership-a');
+    final repository = _HomeRepository(null, const []);
+
+    await pumpHome(
+      tester,
+      repository,
+      storage: storage,
+      memberships: [
+        membershipRow('membership-a', nama: 'Bank Anggrek'),
+        membershipRow('membership-b', nama: 'Bank Mawar'),
+      ],
+      extraRoutes: {
+        ApprovalBankSampahListPage.route: (_, state) => BankMembershipPanel(
+              owner: const AuthEntity(
+                id: 'nasabah-1',
+                name: 'Siti',
+                email: 'siti@example.test',
+                photoUrl: '',
+                token: 'token',
+                role: 'nasabah',
+                nextStep: 'nasabah_dashboard',
+              ),
+              scrollToHistory: state.uri.queryParameters['tab'] == 'history',
+            ),
+      },
+    );
+    expect(repository.asked, ['membership-a']);
+
+    await tester.tap(find.text('Bank sampah saya'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bank Mawar').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jadikan bank aktif'));
+    await tester.pumpAndSettle();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(BerandaNasabahPage)),
+    );
+    expect(container.read(activeMembershipProvider).value, 'membership-b');
+    expect(storage.values['active_membership_id:nasabah-1'], 'membership-b');
+    expect(repository.asked, ['membership-a', 'membership-b', 'membership-b']);
+  });
+
+  testWidgets('follows the bank a membership refresh resolves to',
+      (tester) async {
+    final storage = MemoryAppStorage();
+    await ActiveMembershipSelection(storage)
+        .select('nasabah-1', 'membership-a');
+    final repository = _HomeRepository(null, const []);
+
+    await pumpHome(
+      tester,
+      repository,
+      storage: storage,
+      memberships: [
+        membershipRow('membership-a'),
+        membershipRow('membership-b'),
+      ],
+    );
+    expect(repository.asked, ['membership-a']);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(BerandaNasabahPage)),
+    );
+    final approval = container.read(nasabahApprovalProvider.notifier)
+        as TestNasabahApprovalNotifier;
+    // The refresh finds the saved bank no longer openable, so the selection
+    // resolves to the other one. The reload is not the first resolution, and
+    // it arrives as a loading-to-data transition like every other refresh.
+    approval.setStateForTest(NasabahApprovalLoaded([
+      membershipRow('membership-a', dibuka: false),
+      membershipRow('membership-b'),
+    ]));
+    await tester.pumpAndSettle();
+
+    expect(repository.asked, ['membership-a', 'membership-b']);
+    expect(container.read(activeMembershipProvider).value, 'membership-b');
+  });
 
   // The greeting follows the clock, so each time of day is checked against a
   // fixed one and the result does not depend on when the suite runs.
@@ -179,46 +340,25 @@ void main() {
     expect(find.text('riwayat membership-1'), findsOneWidget);
   });
 
-  testWidgets('choosing the bank again reloads the home without a membership',
+  testWidgets('Bank sampah saya replaces the standalone bank action',
       (tester) async {
-    final repository = _HomeRepository(null, const []);
-    await pumpHome(tester, repository);
-    expect(repository.asked, [null]);
-
-    await tester.tap(find.byTooltip('Pilih ulang bank sampah'));
-    await tester.pumpAndSettle();
-
-    expect(repository.asked, [null, null]);
-  });
-
-  testWidgets('a stored bank logo is drawn from its URL', (tester) async {
-    final debugImage = FakeImageDownload.install();
     await pumpHome(
-        tester, _HomeRepository(null, const [], logoUrl: '/media/logo.png'));
+      tester,
+      _HomeRepository(null, const []),
+      memberships: [membershipRow('membership-a')],
+    );
 
-    // Let the avatar start its download without racing it.
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)));
-    debugImage.finish();
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)));
-    await tester.pump();
-
-    final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar).first);
-    expect(avatar.foregroundImage, isA<NetworkImage>());
-    expect((avatar.foregroundImage! as NetworkImage).url, isNotEmpty);
-    FakeImageDownload.uninstall();
-  });
-
-  testWidgets('without a logo the membership card keeps its BS initial',
-      (tester) async {
-    await pumpHome(tester, _HomeRepository(null, const []));
-    expect(find.text('BS'), findsOneWidget);
+    expect(find.text('Bank sampah saya'), findsOneWidget);
+    expect(find.byTooltip('Pilih ulang bank sampah'), findsNothing);
+    expect(find.text('KEANGGOTAAN AKTIF'), findsNothing);
   });
 
   testWidgets('a failing schedule request is reported in its own card',
       (tester) async {
-    when(() => jadwal.getJadwal(page: 1, date: null)).thenAnswer(
+    when(() => jadwal.getJadwal(
+        page: 1,
+        date: null,
+        membershipId: any(named: 'membershipId'))).thenAnswer(
       (_) async => Left(GeneralException(message: 'offline')),
     );
     await pumpHome(tester, _HomeRepository(null, const []));

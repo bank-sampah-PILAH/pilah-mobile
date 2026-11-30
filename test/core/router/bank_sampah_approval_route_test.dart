@@ -93,7 +93,7 @@ void main() {
   });
 
   testWidgets(
-      'nasabah dashboard entry point reaches the approval list and detail routes',
+      'nasabah dashboard opens the membership panel and its history detail',
       (tester) async {
     final auth = TestAuthenticationNotifier(
       initialState: Authenticated(
@@ -123,23 +123,26 @@ void main() {
         child: MaterialApp.router(routerConfig: router),
       ),
     );
-    await tester.pump();
-
-    expect(find.text('Lihat Status Approval Bank Sampah'), findsOneWidget);
-
-    await tester.tap(find.text('Lihat Status Approval Bank Sampah'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Daftar Approval Bank Sampah'), findsOneWidget);
-    expect(find.text('Bank Sampah Lestari'), findsOneWidget);
+    expect(find.text('Bank sampah saya'), findsOneWidget);
 
+    await tester.tap(find.text('Bank sampah saya'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bank sampah saya'), findsWidgets);
+    expect(find.text('Bank Diikuti'), findsOneWidget);
+    expect(find.text('Riwayat pengajuan'), findsOneWidget);
+    expect(find.text('Bank Sampah Sejahtera'), findsOneWidget);
+    await tester.tap(find.text('Riwayat pengajuan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bank Sampah Lestari'), findsOneWidget);
     await tester.tap(find.text('Bank Sampah Lestari'));
     await tester.pumpAndSettle();
 
     expect(find.text('Riwayat Persetujuan'), findsOneWidget);
-    final detailPage = tester.widget<ApprovalBankSampahDetailPage>(
-      find.byType(ApprovalBankSampahDetailPage),
-    );
-    expect(detailPage.membership.id, 'membership-2');
+    expect(find.byType(ApprovalBankSampahDetailView), findsOneWidget);
+    expect(find.text('Jadikan bank aktif'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

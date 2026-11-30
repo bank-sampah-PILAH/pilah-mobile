@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:pilah_mobile/core/client/network_exception.dart';
 import 'package:pilah_mobile/features/authentication/domain/model/auth.dart';
 import 'package:pilah_mobile/features/authentication/domain/repository/auth_repository.dart';
@@ -57,6 +58,21 @@ class TestAuthenticationNotifier extends AuthenticationNotifier {
     lastRole = role;
   }
 
+  /// What [changeRole] answers: the server's refusal, or else the session it
+  /// switches to (none when left null).
+  String? changeRoleError;
+  AuthEntity? changedAuth;
+
+  @override
+  Future<String?> changeRole(GoogleRegistrationRole role) async {
+    calls.add('changeRole');
+    lastRole = role;
+    if (changeRoleError != null) return changeRoleError;
+    final next = changedAuth;
+    if (next != null) setStateForTest(Authenticated(authEntity: next));
+    return null;
+  }
+
   @override
   Future<void> changeGoogleAccount() async {
     calls.add('changeGoogleAccount');
@@ -90,8 +106,15 @@ class TestAuthenticationNotifier extends AuthenticationNotifier {
   /// backend refusal to delete the account (UAT 2026-11).
   String? discardFailure;
 
+  /// What [refreshUser] does besides being recorded: a server that now reports
+  /// something else about the signed-in user.
+  void Function()? onRefreshUser;
+
   @override
-  Future<void> refreshUser() async => calls.add('refreshUser');
+  Future<void> refreshUser() async {
+    calls.add('refreshUser');
+    onRefreshUser?.call();
+  }
 }
 
 class _NoopAuthenticationUseCases implements AuthenticationUseCases {
@@ -143,6 +166,11 @@ class _NoopAuthRepository implements AuthRepository {
       Left(GeneralException(message: 'Not configured'));
 
   @override
+  Future<Either<NetworkException, AuthEntity>> changeRole(
+          GoogleRegistrationRole role) async =>
+      Left(GeneralException(message: 'Not configured'));
+
+  @override
   Future<Either<NetworkException, void>> logout() async => const Right(null);
 
   @override
@@ -182,9 +210,13 @@ TestAuthenticationNotifier authNotifierIn(AuthenticationStates state) =>
 
 Widget withAuthenticationProvider(
   TestAuthenticationNotifier notifier,
-  Widget child,
-) =>
+  Widget child, {
+  List<Override> overrides = const [],
+}) =>
     ProviderScope(
-      overrides: [authenticationProvider.overrideWith(() => notifier)],
+      overrides: [
+        authenticationProvider.overrideWith(() => notifier),
+        ...overrides,
+      ],
       child: child,
     );

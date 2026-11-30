@@ -1,9 +1,11 @@
+import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/jadwal/analytics/jadwal_analytics.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/design/layout/dialog_surface.dart';
 import 'package:pilah_mobile/design/layout/adaptive_surface.dart';
 import 'package:clock/clock.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/layout/app_page_header.dart';
@@ -21,6 +23,7 @@ import 'package:pilah_mobile/design/layout/master_detail_layout.dart';
 import 'package:pilah_mobile/design/constants/form_style.dart';
 import 'package:pilah_mobile/design/widgets/app_field_label.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_page_app_bar.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/pages/approval_bank_sampah_list_page.dart';
 import 'package:pilah_mobile/features/jadwal/domain/entities/jadwal_entity.dart';
 import 'package:pilah_mobile/features/jadwal/domain/entities/jadwal_status.dart';
 import 'package:pilah_mobile/features/jadwal/presentation/providers/jadwal_provider.dart';
@@ -38,7 +41,17 @@ class JadwalPage extends ConsumerStatefulWidget {
   final bool customerMode;
   final DateTime? initialDate;
 
-  const JadwalPage({super.key, this.customerMode = false, this.initialDate});
+  /// The bank whose schedules this page reads, for a nasabah who may belong to
+  /// several (PIL-235). The route resolves it from the active-bank scope; the
+  /// pengurus side has one bank and passes none.
+  final String? membershipId;
+
+  const JadwalPage({
+    super.key,
+    this.customerMode = false,
+    this.initialDate,
+    this.membershipId,
+  });
 
   @override
   ConsumerState<JadwalPage> createState() => _JadwalPageState();
@@ -77,10 +90,20 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
         : cubit.loadJadwal(date: date, dateTo: end);
   }
 
+  /// Whether this page has asked for its own schedules yet.
+  ///
+  /// The provider is global and outlives the screen, so a page built for
+  /// another bank, or for another account, would otherwise paint whatever the
+  /// previous one left in it for the frame before its first load.
+  var _askedForOwn = false;
+
   @override
   void initState() {
     super.initState();
     _selectedDate = DateUtils.dateOnly(widget.initialDate ?? DateTime.now());
+    // Before the first load below, and unconditionally: a page opened without
+    // a bank must clear whichever one the previous session left behind.
+    ref.read(jadwalProvider.notifier).useMembership(widget.membershipId);
     _scrollController = ScrollController()..addListener(_loadNextPageNearEnd);
     // Belum boleh berlangganan MediaQuery di sini; lebar dibaca tanpa
     // dependensi dan didChangeDependencies menjaga perubahannya.
@@ -89,6 +112,7 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
     _rangeMode = _wantsRange(LayoutBreakpoint.fromWidth(width ?? 0));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      setState(() => _askedForOwn = true);
       _loadAgenda(_selectedDate);
       ref.read(jadwalProvider.notifier).loadUpcomingDates();
       _loadCalendarDatesFor(_selectedDate);
@@ -295,11 +319,9 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
     await _changeStatus(item, JadwalAction.selesaikan);
   }
 
-  /// Pengurus di layar lebar memakai kepala halaman yang sama dengan tab web
+  /// Layar lebar memakai kepala halaman yang sama dengan tab web
   /// lain, di dalam daftar, bukan `AppBar`.
-  bool get _webHeader =>
-      !widget.customerMode &&
-      context.layoutBreakpoint != LayoutBreakpoint.compact;
+  bool get _webHeader => context.layoutBreakpoint != LayoutBreakpoint.compact;
 
   /// Di jendela expanded "Buat Jadwal" ada di kepala halaman seperti tab web
   /// lain, bukan tombol mengambang; di bawahnya tombol mengambang tetap.
@@ -312,11 +334,12 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
     return Scaffold(
       backgroundColor:
           WebContentSurface.pageColor(context, phone: Colors.white),
-      appBar: widget.customerMode
-          ? const NasabahPageAppBar(title: 'Jadwal Bank Sampah')
-          : _webHeader
-              ? null
-              : const NasabahPageAppBar(title: 'Jadwal Kegiatan'),
+      appBar: _webHeader
+          ? null
+          : NasabahPageAppBar(
+              title: widget.customerMode
+                  ? 'Jadwal Bank Sampah'
+                  : 'Jadwal Kegiatan'),
       floatingActionButton: widget.customerMode || _createInHeader
           ? null
           : Builder(
@@ -340,8 +363,14 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
 
   Widget _buildAgendaBody() {
     final state = ref.watch(jadwalProvider);
-    if (state is JadwalInitial || state is JadwalLoading) {
+    if (!_askedForOwn || state is JadwalInitial || state is JadwalLoading) {
       return const Center(child: CircularProgressIndicator());
+    }
+    if (state is JadwalLocked) {
+      return _LockedMessage(
+        message: state.message,
+        showBanks: widget.customerMode,
+      );
     }
     if (state is JadwalError) {
       return _RetryableMessage(
@@ -368,7 +397,7 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
     return RefreshIndicator(
       onRefresh: _refreshAgenda,
       child: widget.customerMode
-          ? _buildCustomerAgenda(items, loadedState)
+          ? ContentFrame(child: _buildCustomerAgenda(items, loadedState))
           : MasterDetailLayout(
               masterScrolls: true,
               master: _buildPengurusAgenda(items, loadedState),
@@ -380,22 +409,36 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
   Widget _buildCustomerAgenda(
     List<JadwalEntity> items,
     JadwalLoaded loadedState,
-  ) {
-    return ListView(
-      controller: _scrollController,
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      children: [
-        JadwalCalendar(
-          selectedDate: _selectedDate,
-          scheduledDates: loadedState.scheduledDates,
-          isMonthExpanded: _isMonthExpanded,
-          onSelectDate: _selectDate,
-          onNavigate: _navigateCalendar,
-          onToggleMonth: () =>
-              setState(() => _isMonthExpanded = !_isMonthExpanded),
-        ),
-        const SizedBox(height: 24),
+  ) =>
+      LayoutBuilder(builder: (context, constraints) {
+        final sideBySide =
+            _webHeader && constraints.maxWidth >= _sideBySideMinWidth;
+        final sideInset = ContentFrame.insetOf(context) +
+            EdgeInsets.symmetric(
+              horizontal: _webHeader ? AppSpacing.webGutter : AppSpacing.lg,
+            );
+        final calendar = _agendaCalendar(loadedState, sideBySide: sideBySide);
+        final agenda = _customerAgendaChildren(items, loadedState);
+        final header = _agendaHeader(loadedState);
+        return sideBySide
+            ? _sideBySideAgenda(
+                sideInset: sideInset,
+                header: header,
+                calendar: calendar,
+                agenda: agenda,
+                loadedState: loadedState)
+            : _stackedAgenda(
+                sideInset: sideInset,
+                header: header,
+                calendar: calendar,
+                agenda: agenda);
+      });
+
+  List<Widget> _customerAgendaChildren(
+    List<JadwalEntity> items,
+    JadwalLoaded loadedState,
+  ) =>
+      [
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -437,7 +480,18 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
               padding: const EdgeInsets.only(bottom: 12),
               child: _ScheduleCard(
                 item: item,
-                onTap: null,
+                onTap: () => context.go(Uri(
+                  path: '${JadwalPage.route}/${Uri.encodeComponent(item.id)}',
+                  queryParameters: {
+                    'date': '${_selectedDate.year}-'
+                        '${_selectedDate.month.toString().padLeft(2, '0')}-'
+                        '${_selectedDate.day.toString().padLeft(2, '0')}',
+                    // The detail answers for one bank, so the link says which
+                    // one rather than making it resolve the question again.
+                    if (widget.membershipId != null)
+                      'keanggotaan_id': widget.membershipId!,
+                  },
+                ).toString()),
                 onCancel: null,
                 onPublish: null,
                 onComplete: null,
@@ -447,9 +501,7 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
           ),
         if (!loadedState.isLoading && loadedState.hasMore)
           _buildLoadMoreFooter(loadedState),
-      ],
-    );
-  }
+      ];
 
   Widget _buildPengurusAgenda(
     List<JadwalEntity> items,
@@ -514,7 +566,7 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
 
   List<Widget> _agendaHeader(JadwalLoaded loadedState) => [
         AppPageHeader(
-          title: 'Jadwal Kegiatan',
+          title: widget.customerMode ? 'Jadwal Bank Sampah' : 'Jadwal Kegiatan',
           actions: [
             if (_createInHeader)
               AppButton(
@@ -745,6 +797,39 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
   }
 }
 
+/// The bank is not the caller's to read, so there is nothing to reload.
+///
+/// A nasabah is pointed at "Bank sampah saya", which is where they can switch
+/// to a bank that is theirs. A pengurus has one bank and nowhere else to go,
+/// so they get the reason alone.
+class _LockedMessage extends StatelessWidget {
+  const _LockedMessage({required this.message, required this.showBanks});
+
+  final String message;
+  final bool showBanks;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(message, textAlign: TextAlign.center),
+              if (showBanks)
+                AppButton(
+                  label: 'Bank sampah saya',
+                  variant: AppButtonVariant.text,
+                  icon: Icons.fact_check_outlined,
+                  onPressed: () =>
+                      context.push(ApprovalBankSampahListPage.route),
+                ),
+            ],
+          ),
+        ),
+      );
+}
+
 class _RetryableMessage extends StatelessWidget {
   final String message;
   final String buttonLabel;
@@ -804,22 +889,19 @@ class _EmptyScheduleDay extends StatelessWidget {
             color: AppColors.greenDark.withValues(alpha: 0.8),
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Belum ada jadwal kegiatan',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: AppFontSize.lg, fontWeight: AppFontWeight.bold),
-          ),
+          const FixedText('Belum ada jadwal kegiatan',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: AppFontSize.lg, fontWeight: AppFontWeight.bold)),
           const SizedBox(height: 6),
-          Text(
-            'Tidak ada jadwal pada ${formatJadwalDayHeading(date)}. $dateHint',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.grey100,
-              fontSize: AppFontSize.sm,
-              height: 1.4,
-            ),
-          ),
+          FixedText(
+              'Tidak ada jadwal pada ${formatJadwalDayHeading(date)}. $dateHint',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.grey100,
+                fontSize: AppFontSize.sm,
+                height: 1.4,
+              )),
           if (onCreate == null)
             const SizedBox(height: 12)
           else ...[

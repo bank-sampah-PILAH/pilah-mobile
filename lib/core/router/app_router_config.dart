@@ -4,6 +4,7 @@ import 'package:pilah_mobile/features/beranda/presentation/pages/nasabah_bank_pa
 import 'package:pilah_mobile/features/bank_sampah_approval/domain/entities/nasabah_membership_entity.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/presentation/pages/approval_bank_sampah_detail_page.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/presentation/pages/approval_bank_sampah_list_page.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/widgets/bank_membership_panel.dart';
 import 'package:pilah_mobile/features/riwayat/presentation/pages/nasabah_history_screen.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:pilah_mobile/core/router/auth_routing.dart';
 import 'package:pilah_mobile/core/router/invite_token_store.dart';
 import 'package:pilah_mobile/core/router/locked_routes.dart';
 import 'package:pilah_mobile/core/router/pending_invite.dart';
+import 'package:pilah_mobile/core/router/route_access.dart';
 import 'package:pilah_mobile/core/router/root_navigator_key.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
@@ -24,17 +26,16 @@ import 'package:pilah_mobile/features/dashboard/presentation/pages/dashboard_pag
 import 'package:pilah_mobile/features/harga/domain/entities/harga_entity.dart';
 import 'package:pilah_mobile/features/harga/presentation/pages/harga_page.dart';
 import 'package:pilah_mobile/features/harga/presentation/pages/riwayat_harga_page.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/widgets/active_membership_scope.dart';
 import 'package:pilah_mobile/features/jadwal/presentation/pages/jadwal_page.dart';
+import 'package:pilah_mobile/features/jadwal/presentation/pages/nasabah_jadwal_detail_page.dart';
 import 'package:pilah_mobile/features/transaksi/presentation/pages/laporan/laporan_page.dart';
 import 'package:pilah_mobile/features/main/presentation/pages/main_page.dart';
 
 import 'package:pilah_mobile/features/nasabah/presentation/pages/nasabah_page.dart';
 
-import 'package:pilah_mobile/features/pengumuman/presentation/pages/pengumuman_detail_page.dart';
 import 'package:pilah_mobile/features/pengumuman/presentation/pengumuman_routes.dart';
-import 'package:pilah_mobile/features/pengumuman/presentation/pages/pengumuman_form_page.dart';
 import 'package:pilah_mobile/features/pengumuman/presentation/pages/pengumuman_kelola_page.dart';
-import 'package:pilah_mobile/features/pengumuman/presentation/pages/pengumuman_page.dart';
 
 import 'package:pilah_mobile/features/profile/presentation/pages/profile_page.dart';
 import 'package:pilah_mobile/features/legal/domain/legal_document.dart';
@@ -304,13 +305,39 @@ class AppRouterConfig {
         builder: (context, state) => const RegisterNasabahScreen(),
       ),
       GoRoute(
+        path: RegisterNasabahScreen.additionalRoute,
+        name: RegisterNasabahScreen.additionalRoute,
+        redirect: (_, __) => isRoleSupportedOnPlatform(
+          'nasabah',
+          isWeb: kIsWeb,
+        )
+            ? null
+            : LoginPage.route,
+        builder: (context, state) => const RegisterNasabahScreen(
+          mode: RegisterNasabahMode.additional,
+        ),
+      ),
+      GoRoute(
         path: RoleHandoffPage.nasabahDashboardRoute,
         redirect: (_, __) => '/dashboard',
       ),
       GoRoute(
         path: ApprovalBankSampahListPage.route,
         name: ApprovalBankSampahListPage.route,
-        builder: (context, state) => const ApprovalBankSampahListPage(),
+        builder: (context, state) => Consumer(
+          builder: (context, ref, child) {
+            final auth = ref.watch(authenticationProvider);
+            if (auth is! Authenticated || auth.authEntity.role != 'nasabah') {
+              return const Scaffold(
+                body: Center(child: Text('Silakan masuk sebagai nasabah.')),
+              );
+            }
+            return BankMembershipPanel(
+              owner: auth.authEntity,
+              scrollToHistory: state.uri.queryParameters['tab'] == 'history',
+            );
+          },
+        ),
       ),
       GoRoute(
         path: ApprovalBankSampahDetailPage.route,
@@ -379,6 +406,21 @@ class AppRouterConfig {
               GoRoute(
                 path: JadwalPage.route,
                 name: JadwalPage.route,
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    // The detail is membership-scoped like the list, so it
+                    // resolves a bank the same way rather than letting the
+                    // backend answer 422 for an account with several.
+                    builder: (_, state) => ActiveMembershipScope(
+                      membershipId: state.uri.queryParameters['keanggotaan_id'],
+                      builder: (context, membership) => NasabahJadwalDetailPage(
+                        id: state.pathParameters['id']!,
+                        membershipId: membership.id,
+                      ),
+                    ),
+                  ),
+                ],
                 builder: (context, state) => Consumer(
                   builder: (context, ref, child) {
                     final authState = ref.watch(authenticationProvider);
@@ -386,11 +428,27 @@ class AppRouterConfig {
                       return const Center(child: CircularProgressIndicator());
                     }
                     final auth = authState.authEntity;
+                    final initialDate = DateTime.tryParse(
+                        state.uri.queryParameters['date'] ?? '');
+                    if (auth.role != 'pengelola') {
+                      // A nasabah reads one bank at a time (PIL-235), and the
+                      // backend refuses the list outright when it cannot tell
+                      // which. The scope answers that before the page loads.
+                      return ActiveMembershipScope(
+                        membershipId:
+                            state.uri.queryParameters['keanggotaan_id'],
+                        builder: (context, membership) => JadwalPage(
+                          key: ValueKey(auth.id ?? auth.email),
+                          customerMode: true,
+                          initialDate: initialDate,
+                          membershipId: membership.id,
+                        ),
+                      );
+                    }
                     return JadwalPage(
                       key: ValueKey(auth.id ?? auth.email),
-                      customerMode: auth.role != 'pengelola',
-                      initialDate: DateTime.tryParse(
-                          state.uri.queryParameters['date'] ?? ''),
+                      customerMode: false,
+                      initialDate: initialDate,
                     );
                   },
                 ),
@@ -428,6 +486,13 @@ class AppRouterConfig {
 
   static GoRouter getRouter() => _router;
 
+  /// The route pattern of the screen showing now, such as `/nasabah/:id`, or
+  /// null before the router has a page.
+  static String? currentPath() {
+    final shown = _router.routerDelegate.currentConfiguration;
+    return shown.isEmpty ? null : shown.fullPath;
+  }
+
   static String? _roleRedirect(BuildContext context, String path) {
     final state = ProviderScope.containerOf(context, listen: false)
         .read(authenticationProvider);
@@ -440,38 +505,10 @@ class AppRouterConfig {
       role: role,
     );
     if (webRedirect != null) return webRedirect;
-    final staffPaths = {
-      NasabahPage.route,
-      HargaPage.route,
-      LaporanPage.route,
-      TransaksiBaruPage.route,
-      PengumumanFormPage.route,
-      PengumumanKelolaPage.route,
-    };
-    final customerPaths = {
-      AppLocations.history,
-      AppLocations.customerBank,
-      ApprovalBankSampahListPage.route,
-      ApprovalBankSampahDetailPage.route,
-      PengumumanPage.route,
-      PengumumanDetailPage.route,
-    };
-    final protected = staffPaths.contains(path) ||
-        customerPaths.contains(path) ||
-        path == AppLocations.dashboard ||
-        path == AppLocations.profile;
-    if (role == 'superadmin' && protected) {
-      return SuperAdminDashboardScreen.route;
-    }
-    if (role == 'nasabah' && staffPaths.contains(path)) {
-      return AppLocations.dashboard;
-    }
-    if (role == 'pengelola' && customerPaths.contains(path)) {
-      return AppLocations.dashboard;
-    }
-    if (!{'nasabah', 'pengelola', 'superadmin'}.contains(role) && protected) {
-      return LoginPage.route;
-    }
-    return null;
+    // Who may be where lives in [roleRouteRedirect], which answers for every
+    // path rather than for two listed sets. Returning null for the path we are
+    // already on keeps a refusal from redirecting to itself.
+    final denied = roleRouteRedirect(path: path, role: role);
+    return denied == path ? null : denied;
   }
 }

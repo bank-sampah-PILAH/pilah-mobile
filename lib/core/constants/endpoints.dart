@@ -8,6 +8,7 @@ class Endpoints {
 
   // onboarding
   static const String onboardingProfile = "/api/v1/onboarding/profile";
+  static const String onboardingRole = "/api/v1/onboarding/role";
   static const String onboardingDiscardRegistration =
       "/api/v1/onboarding/discard-registration";
   static const String onboardingBankSampah = "/api/v1/onboarding/bank-sampah";
@@ -20,6 +21,8 @@ class Endpoints {
   static const String bankSampahMe = "/api/v1/bank-sampah/me";
   static const String team = "/api/v1/team";
   static const String teamInvite = "/api/v1/team/invite";
+  static const String teamTransfer = "/api/v1/team/transfer";
+  static String teamMember(String id) => "/api/v1/team/$id";
   static const String waTemplate = "/api/v1/pengaturan/wa-template";
 
   // dashboard

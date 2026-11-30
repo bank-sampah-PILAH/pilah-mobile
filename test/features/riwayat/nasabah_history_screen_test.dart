@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pilah_mobile/core/client/network_exception.dart';
+import 'package:pilah_mobile/design/constants/nasabah_style.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/beranda/data/nasabah_repository.dart';
@@ -17,12 +18,31 @@ import 'package:pilah_mobile/features/riwayat/presentation/pages/nasabah_history
 import 'package:pilah_mobile/preview/preview_nasabah_repository.dart';
 import 'package:pilah_mobile/services/di.dart';
 
+import 'package:pilah_mobile/features/bank_sampah_approval/domain/active_membership_selection.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/domain/entities/nasabah_membership_entity.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/providers/active_membership_provider.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/providers/nasabah_approval_provider.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/states/nasabah_approval_state.dart';
+
+import '../../support/active_membership_support.dart';
 import '../../support/auth_support.dart';
+import '../../support/nasabah_approval_support.dart';
 import '../../support/pencairan_support.dart';
 import '../../support/stub_api.dart';
 
 /// Serves the balance card through [NasabahRepository] — the contract the
 /// screen's saldo column reads directly.
+/// A repository whose balance call is refused the way the backend refuses a
+/// bank that stopped being openable.
+class _LockedRepository extends PreviewNasabahRepository {
+  @override
+  Future<NasabahBalance> balance(String membershipId) async =>
+      throw const NasabahApiException(
+        'Akses belum tersedia. Pastikan akun, keanggotaan, dan bank sampah aktif.',
+        statusCode: 403,
+      );
+}
+
 class _Repository extends PreviewNasabahRepository {
   _Repository({this.updatedAt});
 
@@ -30,9 +50,14 @@ class _Repository extends PreviewNasabahRepository {
   String amount = '12500.50';
   int balanceRequests = 0;
 
+  /// Banks the screen asked for, in order, so a test can say which one it
+  /// opened on rather than only how many times it loaded.
+  final askedFor = <String>[];
+
   @override
   Future<NasabahBalance> balance(String membershipId) async {
     balanceRequests++;
+    askedFor.add(membershipId);
     return NasabahBalance(amount, updatedAt);
   }
 }
@@ -85,9 +110,12 @@ void main() {
 
   Future<void> pumpScreen(
     WidgetTester tester,
-    _Repository repo, {
+    PreviewNasabahRepository repo, {
     _RiwayatRepository? historyRepository,
     bool settle = true,
+    String? membershipId = 'm1',
+    MemoryAppStorage? storage,
+    List<NasabahMembershipEntity>? memberships,
   }) async {
     riwayatRepository = historyRepository ?? _RiwayatRepository();
     di.registerSingleton<NasabahRepository>(repo);
@@ -111,9 +139,20 @@ void main() {
             GetRiwayatSetoranDetailUseCase(riwayatRepository),
           ),
         ),
+        activeMembershipSelectionProvider.overrideWithValue(
+          storage == null
+              ? ActiveMembershipSelection.none()
+              : ActiveMembershipSelection(storage),
+        ),
+        if (memberships != null)
+          nasabahApprovalProvider.overrideWith(
+            () => TestNasabahApprovalNotifier(
+              initialState: NasabahApprovalLoaded(memberships),
+            ),
+          ),
       ],
-      child: const MaterialApp(
-        home: NasabahHistoryScreen(membershipId: 'm1'),
+      child: MaterialApp(
+        home: NasabahHistoryScreen(membershipId: membershipId),
       ),
     ));
     if (settle) {
@@ -122,6 +161,44 @@ void main() {
       await tester.pump();
     }
   }
+
+  testWidgets('opens on the active bank when the route names none',
+      (tester) async {
+    final storage = MemoryAppStorage();
+    await ActiveMembershipSelection(storage).select('u1', 'membership-a');
+    final repository = _Repository();
+
+    // Reached from the navigation bar rather than from the beranda, so there
+    // is no `keanggotaan_id` on the route. Before PIL-235 that left a nasabah
+    // with two banks facing the picker on a screen they had just opened.
+    await pumpScreen(
+      tester,
+      repository,
+      membershipId: null,
+      storage: storage,
+      memberships: [
+        membershipRow('membership-a'),
+        membershipRow('membership-b'),
+      ],
+    );
+
+    expect(repository.askedFor, ['membership-a']);
+  });
+
+  testWidgets('a bank that may not be opened is not offered a retry',
+      (tester) async {
+    await pumpScreen(tester, _LockedRepository());
+
+    // Same shape as jadwal: the refusal is the answer, so reloading cannot
+    // help and the way out is another bank.
+    expect(
+      find.text(
+          'Akses belum tersedia. Pastikan akun, keanggotaan, dan bank sampah aktif.'),
+      findsOneWidget,
+    );
+    expect(find.text('Coba lagi'), findsNothing);
+    expect(find.text('Bank sampah saya'), findsOneWidget);
+  });
 
   testWidgets('shows when the balance was last updated', (tester) async {
     await pumpScreen(tester, _Repository(updatedAt: DateTime(2026, 9, 20, 9)));
@@ -189,5 +266,27 @@ void main() {
 
     expect(riwayatRepository.detailRequests, [('m1', 't1')]);
     expect(find.text('Plastik PET'), findsOneWidget);
+  });
+
+  testWidgets('a wide window keeps balance, tabs and both lists in one column',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pumpScreen(tester, _Repository());
+
+    expect(tester.getSize(find.byType(TabBar)).width,
+        lessThanOrEqualTo(NasabahStyle.maxWidth));
+    expect(tester.getSize(find.byType(TabBarView)).width,
+        lessThanOrEqualTo(NasabahStyle.maxWidth));
+    expect(
+        tester.getCenter(find.byType(TabBarView)).dx, closeTo(1400 / 2, 0.5));
+  });
+
+  testWidgets('a phone-width window still uses the full width', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(400, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pumpScreen(tester, _Repository());
+
+    expect(tester.getSize(find.byType(TabBarView)).width, 400);
   });
 }
