@@ -5,6 +5,7 @@ import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surfaces.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_confirm_dialog.dart';
 import 'package:pilah_mobile/design/layout/adaptive_surface.dart';
 import 'package:pilah_mobile/design/layout/picker_presentation.dart';
+import 'package:pilah_mobile/design/layout/side_sheet_presentation.dart';
 import 'package:pilah_mobile/design/theme/app_theme.dart';
 import 'package:pilah_mobile/design/widgets/app_dialog.dart';
 import 'package:pilah_mobile/design/widgets/app_media_dialog.dart';
@@ -108,6 +109,46 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('isi'), findsNothing);
+    expect(surfaces.surface, isNull);
+  });
+
+  testWidgets('a side sheet is a "side-sheet" while it is a route', (
+    tester,
+  ) async {
+    tester.view.physicalSize = desktop;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    Widget app({required bool sheet}) => HeatmapSurfaceScope(
+          surfaces: surfaces,
+          child: MaterialApp(
+            home: Navigator(
+              pages: [
+                const MaterialPage<void>(
+                  key: ValueKey('page'),
+                  child: Text('halaman'),
+                ),
+                if (sheet)
+                  const SideSheetPage<void>(
+                    key: ValueKey('sheet'),
+                    child: Text('panel'),
+                  ),
+              ],
+              onDidRemovePage: (_) {},
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(app(sheet: false));
+    expect(surfaces.surface, isNull);
+
+    await tester.pumpWidget(app(sheet: true));
+    await tester.pumpAndSettle();
+    expect(find.text('panel'), findsOneWidget);
+    expect(surfaces.surface, 'side-sheet');
+
+    await tester.pumpWidget(app(sheet: false));
+    await tester.pumpAndSettle();
     expect(surfaces.surface, isNull);
   });
 
