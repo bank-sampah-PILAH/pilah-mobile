@@ -2,6 +2,8 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_mirror_canvas.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface_source.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface_url.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_url_sanitizer.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/scroll_position_source.dart';
 import 'package:web/web.dart' as web;
@@ -17,17 +19,28 @@ const toolbarLaunchStateKey = '__phToolbarState';
 /// posthog-js records a click at `clientY + the document's scroll`. Flutter
 /// never scrolls the document, so every click would land on the first
 /// screenful. This tells the library where the app's page is scrolled to.
+///
+/// It also puts the panel that is open (the drawer, a sheet, a dialog) in the
+/// address of the page, so the library files taps on the panel apart from the
+/// page behind it.
 class PosthogWebHeatmap {
-  PosthogWebHeatmap({required this.scroll, required this.urls});
+  PosthogWebHeatmap({required this.scroll, required this.urls, this.surfaces});
 
   final ScrollPositionSource scroll;
   final HeatmapUrlSanitizer urls;
+
+  /// Which panel is open. Without it the address is never touched.
+  final HeatmapSurfaceSource? surfaces;
 
   final _mirror = HeatmapMirrorCanvas();
 
   /// True while the browser is handling a click.
   bool _clicking = false;
   late final JSFunction _onClick = ((web.Event _) {
+    // The address may have lost the panel, or kept one that is gone, since the
+    // last change: going back in the browser, or the router reporting the page
+    // again. Only here is there a moment before the library reads it.
+    _showSurface(surfaces?.surface);
     _clicking = true;
     // The library reads the position while the click is handled, which is
     // before this timer fires.
@@ -54,6 +67,24 @@ class PosthogWebHeatmap {
     // So that "Save to PostHog" has a canvas it can find; only for people who
     // opted in to viewing heatmaps.
     if (HeatmapMirrorCanvas.wanted()) _mirror.start();
+    if (surfaces != null) {
+      surfaces!.addListener(_onSurfaceChanged);
+      // Also takes out a panel that a reload left in the address.
+      _showSurface(surfaces!.surface);
+    }
+  }
+
+  void _onSurfaceChanged() => _showSurface(surfaces?.surface);
+
+  /// Makes the address of the page name [panel], or no panel when it is null,
+  /// and does nothing when it already does. The history entry keeps the state
+  /// the router put in it.
+  void _showSurface(String? panel) {
+    if (surfaces == null) return;
+    final address = web.window.location.href;
+    final wanted = withHeatmapSurface(address, panel);
+    if (wanted == address) return;
+    web.window.history.replaceState(web.window.history.state, '', wanted);
   }
 
   /// Opens PostHog's toolbar when the page was opened from its launch link, and
@@ -146,5 +177,9 @@ class PosthogWebHeatmap {
   void dispose() {
     _mirror.dispose();
     web.window.removeEventListener('click', _onClick, true.toJS);
+    if (surfaces != null) {
+      surfaces!.removeListener(_onSurfaceChanged);
+      _showSurface(null);
+    }
   }
 }
