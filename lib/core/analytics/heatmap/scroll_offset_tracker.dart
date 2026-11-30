@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surfaces.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/scroll_position_source.dart';
 
 /// Watches how far the app's lists are scrolled, so a heatmap can tell where on
@@ -8,6 +9,13 @@ import 'package:pilah_mobile/core/analytics/heatmap/scroll_position_source.dart'
 /// never sees the page scroll. A tap's position on the screen alone would put
 /// every tap on the first screenful.
 class ScrollOffsetTracker implements ScrollPositionSource {
+  /// [surfaces], when given, tells which panel is open over the page: while one
+  /// is, only what is drawn inside it counts, because the page behind it is
+  /// not what a tap on it landed on.
+  ScrollOffsetTracker({HeatmapSurfaces? surfaces}) : _surfaces = surfaces;
+
+  final HeatmapSurfaces? _surfaces;
+
   /// The last vertical position each scrollable reported.
   final Map<BuildContext, ({double offset, double extent})> _positions = {};
   double _tapOffset = 0;
@@ -93,11 +101,15 @@ class ScrollOffsetTracker implements ScrollPositionSource {
   /// The scrollables that are showing now and have something to scroll, with
   /// where each one is drawn. A list laid out inside the page that never
   /// scrolls itself (a grid of cards, say) is left out: it moves with the page,
-  /// so the page is what places a tap.
+  /// so the page is what places a tap. With a panel open, so is everything
+  /// outside the panel.
   Iterable<({Rect area, double offset})> _scrollables() sync* {
     _positions.removeWhere((context, _) => !context.mounted);
+    final surfaces = _surfaces;
+    final panelOpen = surfaces != null && surfaces.surface != null;
     for (final entry in _positions.entries) {
       if (entry.value.extent <= 0) continue;
+      if (panelOpen && !surfaces.isInsideFront(entry.key)) continue;
       // A tab or screen that is not showing stays mounted, in the same place as
       // the one that is, with its animations switched off.
       if (!TickerMode.valuesOf(entry.key).enabled) continue;
