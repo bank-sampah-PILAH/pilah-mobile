@@ -205,6 +205,21 @@ before posthog-js reads it at each click.
 - While a panel is open only the scrollables inside it place a tap, not the page
   behind it.
 
+### Pages opened with push
+
+go_router leaves the address unchanged when a page is pushed
+(`GoRouter.optionURLReflectsImperativeAPIs` is false), so a pushed page's taps
+would be filed under the page behind it. Mark such a page with
+`.heatmapPushed('profil', route: ProfilePage.route)` at the end of its `build`
+(`PushedPageSurface`): it acts as a panel only when it was pushed, and is left
+alone when it is reached with `go`, so it is never filed under two names. A page
+opened with `Navigator.push` uses `heatmapPanel('name', builder)` on the builder
+of its route. Marked today: Transaksi Baru, profile, the draft list and editor,
+pengumuman detail and form, notifications and the PDF previews; the legal,
+registration and onboarding pages are not. Do not turn on
+`optionURLReflectsImperativeAPIs` instead: pages that need `extra` then fall back
+to another page on reload or from a copied link.
+
 Not available: scroll depth (it needs `$current_url`, which is denied) and any
 heatmap on Android or iOS (PostHog has none there).
 
