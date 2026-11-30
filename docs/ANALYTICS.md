@@ -177,6 +177,31 @@ Ordinary visitors never get the copy. The Chrome extension does not use the
 launch link, so there the flag is set by hand. Save captures the screen that is
 visible at each width; use a tall browser window to capture a whole page.
 
+### Panels over a page
+
+Drawers, sheets, dialogs and pickers are drawn over a page that keeps its
+address, so their taps would be filed under the page behind them (with that
+page's scroll offset added). While a panel is open, the address carries its name,
+`#/dashboard?surface=drawer`. posthog-js files taps per address and the toolbar
+follows it, so each panel has a heatmap of its own. `PosthogWebHeatmap` writes
+the name, takes it out when the panel closes, and checks the address again just
+before posthog-js reads it at each click.
+
+- The shared helpers (`showAdaptiveSurface`, `showAdaptivePicker`,
+  `showAdaptiveConfirmation`, `showAppConfirmDialog`), `AppDialog`,
+  `AppIconDialog`, `AppMediaDialog`, the side menu and the side sheet mark their
+  panels with a generic name through `HeatmapSurface`: `sheet`, `picker`,
+  `confirmation`, `confirm`, `dialog`, `media`, `drawer`, `side-sheet`.
+- Give the widget of a new panel its exact name with
+  `.heatmapLabel('detail-nasabah')` (or `HeatmapSurfaceLabel`) at the end of its
+  `build`. Without one the generic name is used. Where the same widget is shown
+  inline in a page, the label does nothing.
+- A name is a plain lowercase label and never data, and one label names one
+  widget; `test/design/heatmap_panel_names_test.dart` checks both. Names are
+  stored in PostHog: renaming one splits its history, so treat each as permanent.
+- While a panel is open only the scrollables inside it place a tap, not the page
+  behind it.
+
 Not available: scroll depth (it needs `$current_url`, which is denied) and any
 heatmap on Android or iOS (PostHog has none there).
 
