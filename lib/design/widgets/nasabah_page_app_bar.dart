@@ -14,6 +14,7 @@ class NasabahPageAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.subtitle,
     this.actions = const [],
     this.showBack = false,
+    this.onBack,
   });
 
   final String title;
@@ -22,6 +23,10 @@ class NasabahPageAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String? subtitle;
   final List<Widget> actions;
   final bool showBack;
+
+  /// What the back arrow does instead of popping, for a page that can be
+  /// opened with nothing behind it.
+  final VoidCallback? onBack;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -37,7 +42,7 @@ class NasabahPageAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) => AppBar(
         automaticallyImplyLeading: false,
-        leading: showBack ? const BackButton() : null,
+        leading: showBack ? BackButton(onPressed: onBack) : null,
         backgroundColor: NasabahStyle.background,
         foregroundColor: NasabahStyle.ink,
         surfaceTintColor: Colors.transparent,
