@@ -58,6 +58,8 @@ const _access = <String, Set<String>>{
   AppLocations.history: {'nasabah'},
   AppLocations.customerBank: {'nasabah'},
   '/approval-bank-sampah': {'nasabah'},
+  '/cari-bank-sampah': {'nasabah'},
+  '/perbandingan-harga': {'nasabah'},
   '/pengumuman': {'nasabah'},
   superadminDashboardLocation: {'superadmin'},
 };
