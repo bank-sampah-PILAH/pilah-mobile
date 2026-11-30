@@ -1,0 +1,187 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/bases/widgets/custom_status_badge.dart';
+import 'package:pilah_mobile/design/constants/colors.dart';
+import 'package:pilah_mobile/design/constants/font_size.dart';
+import 'package:pilah_mobile/design/constants/font_weight.dart';
+import 'package:pilah_mobile/design/constants/radius.dart';
+import 'package:pilah_mobile/design/constants/spacing.dart';
+import 'package:pilah_mobile/design/constants/text_style.dart';
+import 'package:pilah_mobile/design/widgets/app_button.dart';
+import 'package:pilah_mobile/features/authentication/application/role_gain.dart';
+import 'package:pilah_mobile/features/authentication/domain/model/auth.dart';
+import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
+import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
+import 'package:pilah_mobile/features/onboarding/presentation/pages/register_bank_sampah_screen.dart';
+import 'package:pilah_mobile/features/onboarding/presentation/pages/register_nasabah_screen.dart';
+
+/// "Role saya" on the profile (PIL-543): the roles this account holds, and the
+/// way to take on the one it lacks.
+///
+/// A Pengurus can register as a Nasabah; a Nasabah can become a Pengurus by
+/// registering a bank sampah, or by opening an invite link from the Pengurus
+/// Utama. There is no endpoint that adds a role by itself: the server adds it
+/// when one of those flows succeeds (PIL-541, PIL-542), and the app reloads the
+/// account to see it ([reloadOwnedRoles]). So an action is only offered for a
+/// role the account does not have, and an account with both gets the list alone;
+/// switching between them stays where it was, on the account card.
+///
+/// Superadmin and a signed-out visitor get nothing.
+class MyRolesSection extends ConsumerWidget {
+  const MyRolesSection({super.key});
+
+  static const _pengurus = 'pengelola';
+  static const _nasabah = 'nasabah';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(authenticationProvider);
+    final auth = state is Authenticated ? state.authEntity : null;
+    if (auth == null || ![_pengurus, _nasabah].contains(auth.role)) {
+      return const SizedBox.shrink();
+    }
+    final owned = auth.ownedRoles;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Role saya', style: AppTextStyle.title1),
+          const SizedBox(height: AppSpacing.md),
+          if (owned.contains(_pengurus))
+            _RoleRow(
+              icon: Icons.storefront_outlined,
+              role: _pengurus,
+              badge: _badgeFor(auth, _pengurus),
+            ),
+          if (owned.contains(_nasabah))
+            _RoleRow(
+              icon: Icons.person_outline,
+              role: _nasabah,
+              badge: _badgeFor(auth, _nasabah),
+            ),
+          if (!owned.contains(_nasabah))
+            const _RoleOffer(
+              description:
+                  'Ajukan keanggotaan ke sebuah bank sampah untuk menabung '
+                  'sebagai Nasabah. Pengajuanmu ditinjau pengurus bank sampah '
+                  'itu.',
+              action: 'Daftar sebagai Nasabah',
+              location: RegisterNasabahScreen.additionalRoute,
+            ),
+          if (!owned.contains(_pengurus))
+            const _RoleOffer(
+              description:
+                  'Daftarkan bank sampahmu untuk ditinjau Admin PILAH. Sudah '
+                  'punya tautan undangan dari Pengurus Utama? Buka tautan itu '
+                  'di perangkat ini untuk bergabung ke bank sampah yang sudah '
+                  'ada.',
+              action: 'Jadi Pengurus',
+              location: RegisterBankSampahScreen.route,
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// What to say beside [role]. A Pengurus whose bank sampah is still under
+  /// review, or was refused, cannot work yet, so that outranks "in use".
+  static CustomStatusBadge? _badgeFor(AuthEntity auth, String role) {
+    final bankStatus = role == _pengurus ? auth.bankSampahStatus : null;
+    if (bankStatus == 'pending') {
+      return const CustomStatusBadge(
+        statusText: 'Menunggu persetujuan',
+        backgroundColor: AppColors.warningLight,
+        textColor: AppColors.warning,
+      );
+    }
+    if (bankStatus == 'rejected') {
+      return const CustomStatusBadge(
+        statusText: 'Ditolak',
+        backgroundColor: AppColors.dangerLight,
+        textColor: AppColors.danger,
+      );
+    }
+    return auth.role == role
+        ? const CustomStatusBadge(statusText: 'Aktif')
+        : null;
+  }
+}
+
+class _RoleRow extends StatelessWidget {
+  const _RoleRow({required this.icon, required this.role, this.badge});
+
+  final IconData icon;
+  final String role;
+  final Widget? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        children: [
+          Icon(icon, color: AppColors.greenDark, size: 22),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Text(
+              roleLabel(role),
+              style: const TextStyle(
+                fontSize: AppFontSize.lg,
+                fontWeight: AppFontWeight.semibold,
+                color: AppColors.black,
+              ),
+            ),
+          ),
+          if (badge != null) badge!,
+        ],
+      ),
+    );
+  }
+}
+
+class _RoleOffer extends StatelessWidget {
+  const _RoleOffer({
+    required this.description,
+    required this.action,
+    required this.location,
+  });
+
+  final String description;
+  final String action;
+  final String location;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Divider(height: 1, color: AppColors.border),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            description,
+            style: AppTextStyle.small.copyWith(
+              color: AppColors.inkSoft,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppButton(
+            label: action,
+            variant: AppButtonVariant.outlined,
+            onPressed: () => context.push(location),
+          ),
+        ],
+      ),
+    );
+  }
+}
