@@ -99,7 +99,7 @@ void main() {
     pending.completeError(StateError('connection lost'));
     await tester.pumpAndSettle();
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.textContaining('Role sebelumnya tetap aktif'), findsOneWidget);
+    expect(find.textContaining('Role sebelumnya tetap aktif'), findsNothing);
     expect(
         tester.widget<AppButton>(find.byType(AppButton)).onPressed, isNotNull);
     expect(find.text('Pindah Role ke Nasabah'), findsOneWidget);

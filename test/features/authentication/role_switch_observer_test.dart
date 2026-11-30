@@ -9,10 +9,11 @@ import 'package:pilah_mobile/features/authentication/presentation/providers/auth
 import 'package:pilah_mobile/features/authentication/presentation/providers/role_switch_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/authentication/presentation/widgets/role_switch_observer.dart';
+import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
 import '../../support/auth_support.dart';
 
 void main() {
-  testWidgets('default error feedback stays visible on the current profile',
+  testWidgets('failed switch shows one error toast alongside the retry button',
       (tester) async {
     const current = AuthEntity(
         id: 'u1',
@@ -43,7 +44,12 @@ void main() {
         navigate: destinations.add,
         child: MaterialApp(
             navigatorKey: rootNavigatorKey,
-            home: const Scaffold(body: Text('current profile'))),
+            home: Scaffold(
+              body: Column(children: [
+                const Text('current profile'),
+                RoleSwitcher(auth: current, coordinator: coordinator),
+              ]),
+            )),
       ),
     ));
     await tester.pumpAndSettle();
@@ -55,6 +61,7 @@ void main() {
     expect(find.text('Gagal mengganti role'), findsOneWidget);
     expect(find.textContaining('Role sebelumnya tetap aktif'), findsOneWidget);
     expect(find.text('current profile'), findsOneWidget);
+    expect(find.text('Pindah Role ke Nasabah'), findsOneWidget);
     expect(container.read(authenticationProvider), same(before));
     expect(destinations, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());

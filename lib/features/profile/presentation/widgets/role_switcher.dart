@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pilah_mobile/features/authentication/application/role_switch_coordinator.dart';
 import 'package:pilah_mobile/features/authentication/domain/model/auth.dart';
-import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
@@ -34,8 +33,7 @@ class RoleSwitcher extends StatelessWidget {
     final target = targetRoleFor(auth);
     if (target == null) return const SizedBox.shrink();
     return AnimatedBuilder(
-        animation: coordinator,
-        builder: (context, _) => _content(context, target));
+        animation: coordinator, builder: (_, __) => _content(target));
   }
 
   static const _switchableRoles = {'pengelola', 'nasabah'};
@@ -52,26 +50,14 @@ class RoleSwitcher extends StatelessWidget {
         (role) => _switchableRoles.contains(role) && role != auth.role);
   }
 
-  Widget _content(BuildContext context, String target) {
+  Widget _content(String target) {
     final label = target == 'nasabah' ? 'Nasabah' : 'Pengurus';
     final controller = coordinator;
-    final error = controller.error;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AppButton(
-          label: 'Pindah Role ke $label',
-          icon: Icons.swap_horiz,
-          isLoading: controller.busy,
-          onPressed: controller.busy ? null : () => controller.switchTo(target),
-        ),
-        if (error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.sm),
-            child: Text(error, semanticsLabel: error),
-          ),
-      ],
+    return AppButton(
+      label: 'Pindah Role ke $label',
+      icon: Icons.swap_horiz,
+      isLoading: controller.busy,
+      onPressed: controller.busy ? null : () => controller.switchTo(target),
     );
   }
 }
