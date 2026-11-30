@@ -5,14 +5,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
+import 'package:pilah_mobile/core/router/app_locations.dart';
 import 'package:pilah_mobile/core/router/auth_routing.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
+import 'package:pilah_mobile/features/authentication/application/role_gain.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/layout/content_frame.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_page_app_bar.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
+import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/login_page.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/presentation/providers/nasabah_approval_provider.dart';
 import 'package:pilah_mobile/features/onboarding/domain/entities/onboarding_entities.dart';
@@ -73,6 +76,17 @@ class _RegisterNasabahScreenState extends ConsumerState<RegisterNasabahScreen> {
 
   bool get _isAdditional => widget.mode == RegisterNasabahMode.additional;
 
+  /// PIL-541: a Pengurus applying as a Nasabah from "Role saya". The session
+  /// stays the Pengurus one, so the endpoints that read a Nasabah's own
+  /// memberships are not for it, and the account has no membership list to
+  /// return to.
+  late final bool _asPengurus = _isAdditional && _signedInAs('pengelola');
+
+  bool _signedInAs(String role) {
+    final state = ref.read(authenticationProvider);
+    return state is Authenticated && state.authEntity.role == role;
+  }
+
   /// During onboarding (PIL-204) an existing membership — usually a
   /// pengurus-entered record auto-linked at login — locks the picker, so the
   /// step only lands the profile. Applying from inside the app (PIL-539) is
@@ -82,7 +96,7 @@ class _RegisterNasabahScreenState extends ConsumerState<RegisterNasabahScreen> {
   @override
   void initState() {
     super.initState();
-    _loadMemberships();
+    if (!_asPengurus) _loadMemberships();
   }
 
   Future<void> _loadMemberships() async {
@@ -154,6 +168,10 @@ class _RegisterNasabahScreenState extends ConsumerState<RegisterNasabahScreen> {
       return;
     }
 
+    const waiting = 'menunggu persetujuan pengurus.';
+    final detail = 'Pengajuan ke ${bank.nama} $waiting';
+    if (_asPengurus) return _finishAsPengurus(detail);
+
     // Back to Bank sampah saya, which reloads on `true` and shows the new
     // application as pending. The toast is raised once that page is back.
     context.pop(true);
@@ -161,7 +179,27 @@ class _RegisterNasabahScreenState extends ConsumerState<RegisterNasabahScreen> {
       (context) => AppNotification.showSuccess(
         context,
         title: 'Pengajuan terkirim',
-        message: 'Pengajuan ke ${bank.nama} menunggu persetujuan pengurus.',
+        message: detail,
+      ),
+    );
+  }
+
+  /// The server added the Nasabah role with the application. Reload the account
+  /// to see it and show it on the profile, where the switch to it now is.
+  Future<void> _finishAsPengurus(String detail) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final gained = await reloadOwnedRoles(container);
+    if (!mounted) return;
+    context.go(AppLocations.profile);
+    if (gained.isNotEmpty) {
+      showRoleGain(gained, detail: detail);
+      return;
+    }
+    AppNotification.afterNavigation(
+      (context) => AppNotification.showSuccess(
+        context,
+        title: 'Pengajuan terkirim',
+        message: detail,
       ),
     );
   }
@@ -209,8 +247,9 @@ class _RegisterNasabahScreenState extends ConsumerState<RegisterNasabahScreen> {
   /// and no "Keluar", because the account is not mid-onboarding.
   Widget _additionalPage(BuildContext context) {
     return Scaffold(
-      appBar: const NasabahPageAppBar(
-        title: 'Ajukan bank sampah baru',
+      appBar: NasabahPageAppBar(
+        title:
+            _asPengurus ? 'Daftar sebagai Nasabah' : 'Ajukan bank sampah baru',
         showBack: true,
       ),
       body: SafeArea(
