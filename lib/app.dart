@@ -1,3 +1,5 @@
+import 'package:pilah_mobile/core/providers/session_scoped_state.dart';
+import 'package:pilah_mobile/features/authentication/presentation/widgets/role_switch_observer.dart';
 import 'dart:async';
 import 'package:pilah_mobile/core/client/pengurus_dikeluarkan.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
@@ -11,18 +13,6 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pilah_mobile/features/analytics/presentation/widgets/analytics_recording_root.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_screen_tracker_provider.dart';
-import 'package:pilah_mobile/features/harga/presentation/providers/harga_provider.dart';
-import 'package:pilah_mobile/features/jadwal/presentation/providers/jadwal_provider.dart';
-import 'package:pilah_mobile/features/transaksi/presentation/providers/transaksi_provider.dart';
-import 'package:pilah_mobile/features/dashboard/presentation/providers/dashboard_provider.dart';
-import 'package:pilah_mobile/features/dashboard/presentation/providers/recent_activity_provider.dart';
-import 'package:pilah_mobile/features/pengumuman/presentation/providers/nasabah_pengumuman_provider.dart';
-import 'package:pilah_mobile/features/pengumuman/presentation/providers/pengumuman_provider.dart';
-import 'package:pilah_mobile/features/transaksi/presentation/providers/riwayat_aktivitas_provider.dart';
-import 'package:pilah_mobile/features/nasabah/presentation/providers/nasabah_provider.dart';
-import 'package:pilah_mobile/features/onboarding/presentation/providers/onboarding_provider.dart';
-import 'package:pilah_mobile/features/profile/presentation/providers/profile_provider.dart';
-import 'package:pilah_mobile/features/bank_sampah_approval/presentation/providers/nasabah_approval_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/core/router/auth_routing.dart';
@@ -149,30 +139,33 @@ class App extends StatelessWidget {
             ref.read(authenticationProvider.notifier).logout();
           }
         });
-        return _PendingInviteResumeWatcher(
-          child: _PengurusDikeluarkanWatcher(
-            router: router,
-            child: _BrowserTitleUpdater(
-              router: router,
-              enabled: isWeb,
-              child: AnalyticsRecordingRoot(
-                child: MaterialApp.router(
-                  // The banner is drawn over the whole screen, so it would be in
-                  // every frame of the recording of a debug build.
-                  debugShowCheckedModeBanner: false,
-                  title: isWeb ? 'PILAH | Beranda' : 'Flutter Pilah Mobile',
-                  theme: AppTheme.light,
-                  // Material widgets (date pickers, dialog buttons) in
-                  // Indonesian.
-                  locale: const Locale('id'),
-                  supportedLocales: const [Locale('id')],
-                  localizationsDelegates: GlobalMaterialLocalizations.delegates,
-                  routerConfig: router,
+        return RoleSwitchObserver(
+            navigate: router.go,
+            child: _PendingInviteResumeWatcher(
+              child: _PengurusDikeluarkanWatcher(
+                router: router,
+                child: _BrowserTitleUpdater(
+                  router: router,
+                  enabled: isWeb,
+                  child: AnalyticsRecordingRoot(
+                    child: MaterialApp.router(
+                      // The banner is drawn over the whole screen, so it would be in
+                      // every frame of the recording of a debug build.
+                      debugShowCheckedModeBanner: false,
+                      title: isWeb ? 'PILAH | Beranda' : 'Flutter Pilah Mobile',
+                      theme: AppTheme.light,
+                      // Material widgets (date pickers, dialog buttons) in
+                      // Indonesian.
+                      locale: const Locale('id'),
+                      supportedLocales: const [Locale('id')],
+                      localizationsDelegates:
+                          GlobalMaterialLocalizations.delegates,
+                      routerConfig: router,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-        );
+            ));
       },
     );
     return providerScopeBuilder?.call(app) ?? ProviderScope(child: app);
@@ -342,58 +335,5 @@ class _PengurusDikeluarkanWatcherState
 /// rejected/expired session. Top-level so it can be exercised directly in tests
 /// rather than only through the full [App] widget tree.
 void resetSessionScopedState(BuildContext context) {
-  final providers = ProviderScope.containerOf(context, listen: false);
-  if (providers.exists(nasabahProvider)) {
-    providers.read(nasabahProvider.notifier).reset();
-  }
-  if (providers.exists(hargaProvider)) {
-    providers.read(hargaProvider.notifier).reset();
-  }
-  providers.read(jadwalProvider.notifier).reset();
-  if (providers.exists(pengumumanProvider)) {
-    providers.read(pengumumanProvider.notifier).reset();
-  }
-  if (providers.exists(nasabahPengumumanProvider)) {
-    providers.read(nasabahPengumumanProvider.notifier).reset();
-  }
-  providers
-    ..invalidate(pengumumanProvider)
-    ..invalidate(nasabahPengumumanProvider);
-  if (providers.exists(transaksiProvider)) {
-    providers.read(transaksiProvider.notifier).reset();
-  }
-  providers.invalidate(dashboardProvider);
-  providers.invalidate(recentActivityProvider);
-  if (providers.exists(riwayatAktivitasProvider)) {
-    providers.read(riwayatAktivitasProvider.notifier).reset();
-  }
-  // Carries the previous bank sampah's WhatsApp template and, more sensitively,
-  // any logo picked but not yet uploaded — a path into that user's gallery.
-  if (providers.exists(profileProvider)) {
-    providers.read(profileProvider.notifier).reset();
-    providers.invalidate(profileProvider);
-  }
-  providers.invalidate(nasabahApprovalProvider);
-  // The half-filled registration profile, unlike the invite token below, is
-  // squarely session-scoped: it is one person's name, phone and date of birth.
-  // Left behind it would prefill the next account's form with a stranger's
-  // details, and worse, `submitRegistration` would send them under that
-  // account's credentials.
-  if (providers.exists(onboardingProvider)) {
-    providers.read(onboardingProvider.notifier).clearProfileDraft();
-  }
-  // A pending invite token is deliberately NOT cleared here.
-  //
-  // Logging out is a step *inside* the invite flow, not an exit from it:
-  // invites are sent to a specific person, and the account that happens to be
-  // signed in when the link is tapped is routinely the wrong one. Wiping the
-  // token on logout meant the deliberate "switch to the invited account" — and
-  // any session that merely expired mid-flow — dropped the invite silently, and
-  // the user had to find the link and tap it again.
-  //
-  // The trade-off is accepted knowingly: the token now survives until it is
-  // redeemed or explicitly refused, so an invite captured and abandoned by one
-  // account can be picked up by the next account signed in on this device. It
-  // is short-lived in practice — the invite gate spends it on the very first
-  // redemption attempt, whatever the backend answers.
+  resetSessionState(ProviderScope.containerOf(context, listen: false));
 }
