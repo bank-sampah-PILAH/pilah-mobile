@@ -21,8 +21,7 @@ import 'package:pilah_mobile/features/map/presentation/pages/map_picker_page.dar
 import 'package:pilah_mobile/features/onboarding/domain/entities/onboarding_entities.dart';
 import 'package:pilah_mobile/services/di.dart';
 
-/// Pencarian bank sampah untuk calon nasabah (PIL-308): kata kunci + kota
-/// (placeholder PIL-329 opsi A), paged by the backend.
+/// Pencarian bank sampah untuk calon nasabah (PIL-308), paged by the backend.
 class CariBankPage extends StatelessWidget {
   static const route = '/cari-bank-sampah';
 
@@ -78,6 +77,10 @@ class _CariBankViewState extends State<CariBankView> {
                   onChanged: context.read<CariBankCubit>().ketikKataKunci,
                 ),
               ),
+              if (state is CariBankLoaded &&
+                  state.searchQuery.length >= 2 &&
+                  context.read<CariBankCubit>().modeLokasi)
+                const Text('Pencarian mencakup semua wilayah'),
               // Satu kolom pencarian: q mencocokkan nama + alamat + kota
               // di backend, jadi kolom kota terpisah tidak diperlukan.
               Padding(
@@ -169,26 +172,46 @@ class _CariBankBody extends StatelessWidget {
     if (loaded.items.isEmpty) {
       return EmptyView(
         title: 'Bank Tidak Ditemukan',
-        subtitle: loaded.searchQuery.isEmpty && loaded.kotaFilter.isEmpty
+        subtitle: loaded.searchQuery.isEmpty
             ? 'Belum ada bank sampah terdaftar.'
             : 'Tidak ada bank yang cocok dengan pencarian.',
         icon: Icons.search_off,
       );
     }
-    if (view._mode == 'Peta' &&
-        // Peta mode shows only banks a marker can stand on; banks without
-        // coordinates stay list-only (PIL-330).
-        !loaded.items.any((bank) => bank.lokasi != null)) {
-      return const EmptyView(
-        title: 'Tidak Ada Bank Dengan Lokasi',
-        subtitle: 'Bank yang dipilih tidak memasang koordinat di peta.',
-        icon: Icons.map_outlined,
-      );
-    }
     if (view._mode == 'Peta') {
-      return PetaBankView(
-        banks: loaded.items,
-        tileLayerBuilder: view.widget.tileLayerBuilder,
+      final adaLokasi = loaded.items.any((bank) => bank.lokasi != null);
+      return Column(
+        children: [
+          if (loaded.hasMore || loaded.loadMoreError != null)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                    '${loaded.items.length} dari ${loaded.totalCount} bank dimuat'),
+                TextButton(
+                  key: const Key('cari_bank_peta_muat_lagi'),
+                  onPressed: loaded.isLoadingMore
+                      ? null
+                      : context.read<CariBankCubit>().muatBerikutnya,
+                  child: Text(loaded.isLoadingMore ? 'Memuat...' : 'Muat lagi'),
+                ),
+              ],
+            ),
+          if (loaded.loadMoreError != null) Text(loaded.loadMoreError!),
+          Expanded(
+            child: adaLokasi
+                ? PetaBankView(
+                    banks: loaded.items,
+                    tileLayerBuilder: view.widget.tileLayerBuilder,
+                  )
+                : const EmptyView(
+                    title: 'Tidak Ada Bank Dengan Lokasi',
+                    subtitle:
+                        'Bank yang dimuat tidak memasang koordinat di peta.',
+                    icon: Icons.map_outlined,
+                  ),
+          ),
+        ],
       );
     }
     return _DaftarBank(loaded: loaded);

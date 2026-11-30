@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
@@ -299,30 +301,48 @@ class _PilihBankSheetState extends State<_PilihBankSheet> {
   String _query = '';
   _MuatSheet _state = _MuatSheet.loading;
   String? _pesan;
+  Timer? _jeda;
+  int _generasi = 0;
 
   @override
   void initState() {
     super.initState();
-    _muat();
+    _muat(_query, ++_generasi);
   }
 
-  Future<void> _muat() async {
+  @override
+  void dispose() {
+    _jeda?.cancel();
+    super.dispose();
+  }
+
+  void _cari(String query) {
+    _jeda?.cancel();
+    _query = query.trim();
+    final generasi = ++_generasi;
+    setState(() => _state = _MuatSheet.loading);
+    _jeda = Timer(const Duration(milliseconds: 300), () {
+      _muat(_query, generasi);
+    });
+  }
+
+  Future<void> _muat(String query, int generasi) async {
     setState(() => _state = _MuatSheet.loading);
     try {
       final page =
-          await di<CariBankRemoteDataSource>().search(page: 1, q: _query);
-      if (!mounted) return;
+          await di<CariBankRemoteDataSource>().search(page: 1, q: query);
+      if (!mounted || generasi != _generasi) return;
       setState(() {
         _semua = page.items
             .where((b) => !widget.bankTerpilih.contains(b.id))
             .toList();
         _state = _semua.isEmpty ? _MuatSheet.kosong : _MuatSheet.selesai;
       });
-    } on Exception catch (e) {
-      if (!mounted) return;
+    } catch (_) {
+      if (!mounted || generasi != _generasi) return;
       setState(() {
         _state = _MuatSheet.gagal;
-        _pesan = e.toString();
+        _pesan = 'Periksa koneksi internet dan coba lagi.';
       });
     }
   }
@@ -347,10 +367,7 @@ class _PilihBankSheetState extends State<_PilihBankSheet> {
                   child: CustomSearchField(
                     key: const Key('perbandingan_picker_cari'),
                     hintText: 'Cari bank sampah',
-                    onChanged: (v) {
-                      _query = v;
-                      _muat();
-                    },
+                    onChanged: _cari,
                   ),
                 ),
                 Expanded(child: _isi()),

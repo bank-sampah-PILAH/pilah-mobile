@@ -16,6 +16,7 @@ class Endpoints {
   static const String invitesAccept = "/api/v1/invites/accept";
   static const String onboardingNasabah = "/api/v1/onboarding/nasabah";
   static const String bankSampahDirectory = "/api/v1/bank-sampah";
+  static const String bankSampahCariTempat = "/api/v1/bank-sampah/cari-tempat";
 
   /// PIL-309: compare one waste type's current price across banks.
   static const String bankSampahHargaPerbandingan =

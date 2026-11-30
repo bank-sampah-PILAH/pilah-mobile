@@ -52,6 +52,23 @@ void main() {
     });
   });
 
+  test('keyword search covers all regions and clearing restores the radius',
+      () async {
+    api.on('GET', _directory, json: bankSampahPage(const [], count: 0));
+    await cubit.pilihDariPeta((latitude: -6.36, longitude: 106.82));
+    await cubit.load();
+    expect(api.last.query['radius_km'], '5.0');
+
+    cubit.ketikKataKunci('Bank Kenanga');
+    await cubit.load();
+    expect(api.last.query, {'page': '1', 'q': 'Bank Kenanga'});
+
+    cubit.ketikKataKunci('');
+    await cubit.load();
+    expect(api.last.query['radius_km'], '5.0');
+    expect(api.last.query['latitude'], '-6.36');
+  });
+
   test('the radius chip change reloads with the new radius', () async {
     api.on('GET', _directory, json: bankSampahPage(const [], count: 0));
 

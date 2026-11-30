@@ -29,20 +29,11 @@ void main() {
     expect((cubit.state as CariBankLoaded).hasMore, isFalse);
   });
 
-  test('the keyword and kota filters travel as q and kota', () async {
+  test('the keyword filter travels as q', () async {
     api.on('GET', _directory, json: bankSampahPage(const [], count: 0));
-
     cubit.ketikKataKunci('  mawar ');
     await Future<void>.delayed(CariBankCubit.jedaPencarian * 2);
-
-    cubit.ketikKota(' Depok ');
-    await Future<void>.delayed(CariBankCubit.jedaPencarian * 2);
-
-    // Two separate debounced loads, each carrying its latest filter.
-    expect(api.requests, hasLength(2));
-    expect(api.requests.first.query, {'page': '1', 'q': 'mawar'});
-    expect(
-        api.requests.last.query, {'page': '1', 'q': 'mawar', 'kota': 'Depok'});
+    expect(api.last.query, {'page': '1', 'q': 'mawar'});
   });
 
   test('typing inside the debounce window collapses to one request', () async {
@@ -110,7 +101,6 @@ void main() {
 
     // Guards: same value after trim, and radius while none is active.
     cubit.ketikKataKunci('mawar');
-    cubit.ketikKota('');
     cubit.pilihRadiusKm(5);
     await Future<void>.delayed(CariBankCubit.jedaPencarian * 2);
 

@@ -18,8 +18,8 @@ import 'package:pilah_mobile/services/di.dart';
 ///
 /// PIL-314 adds a location mode: an optional coordinate origin (from the
 /// device or the map picker) plus a radius; while it is set every request
-/// carries the trio (and optionally sort=radius default) and rows come back
-/// with `jarak_km`.
+/// carries the trio for the default list. Keyword searches cover the whole
+/// directory, and clearing the keyword restores the selected radius.
 ///
 /// The origin is set automatically on page open ([muatLokasiAwal]): a
 /// previously-picked point wins if one was saved in local storage, otherwise
@@ -48,7 +48,6 @@ class CariBankCubit extends Cubit<CariBankState> {
 
   Timer? _jeda;
   String _q = '';
-  String _kota = '';
   Lokasi? _pusat;
   double? _radiusKm;
   List<BankSampahDirectoryEntity> _items = [];
@@ -59,8 +58,11 @@ class CariBankCubit extends Cubit<CariBankState> {
   int _totalCount = 0;
   int _generation = 0;
 
-  /// True while a coordinate origin is active; rows then carry distances.
+  /// True while a coordinate origin is selected.
   bool get modeLokasi => _pusat != null;
+
+  /// Keyword searches cover all regions even when an origin is selected.
+  bool get _gunakanLokasi => _pusat != null && _q.length < 2;
 
   /// Saves the last manually picked origin so it can win the next page open.
   Future<void> _simpanManual() async {
@@ -104,14 +106,7 @@ class CariBankCubit extends Cubit<CariBankState> {
     final q = nilai.trim();
     if (q == _q) return;
     _q = q;
-    _jadwalkanMuat();
-  }
-
-  /// Kota filter — the PIL-329 option-A placeholder, a plain text match.
-  void ketikKota(String nilai) {
-    final kota = nilai.trim();
-    if (kota == _kota) return;
-    _kota = kota;
+    _generation++;
     _jadwalkanMuat();
   }
 
@@ -138,7 +133,7 @@ class CariBankCubit extends Cubit<CariBankState> {
     _jeda = Timer(jedaPencarian, load);
   }
 
-  /// Loads/fresh-loads the first page with the current `q`/`kota` filters.
+  /// Loads/fresh-loads the first page with the current keyword filter.
   Future<void> load() async {
     _jeda?.cancel();
     final generation = ++_generation;
@@ -156,12 +151,11 @@ class CariBankCubit extends Cubit<CariBankState> {
     final either = await apiCall<CariBankPage>(
       func: _dataSource.search(
         q: _q,
-        kota: _kota,
         page: 1,
-        latitude: _pusat?.latitude,
-        longitude: _pusat?.longitude,
-        radiusKm: _radiusKm,
-        sort: _pusat != null ? 'distance' : null,
+        latitude: _gunakanLokasi ? _pusat?.latitude : null,
+        longitude: _gunakanLokasi ? _pusat?.longitude : null,
+        radiusKm: _gunakanLokasi ? _radiusKm : null,
+        sort: _gunakanLokasi ? 'distance' : null,
       ),
       mapper: (value) => value as CariBankPage,
     );
@@ -189,12 +183,11 @@ class CariBankCubit extends Cubit<CariBankState> {
     final either = await apiCall<CariBankPage>(
       func: _dataSource.search(
         q: _q,
-        kota: _kota,
         page: _halaman + 1,
-        latitude: _pusat?.latitude,
-        longitude: _pusat?.longitude,
-        radiusKm: _radiusKm,
-        sort: _pusat != null ? 'distance' : null,
+        latitude: _gunakanLokasi ? _pusat?.latitude : null,
+        longitude: _gunakanLokasi ? _pusat?.longitude : null,
+        radiusKm: _gunakanLokasi ? _radiusKm : null,
+        sort: _gunakanLokasi ? 'distance' : null,
       ),
       mapper: (value) => value as CariBankPage,
     );
@@ -224,8 +217,7 @@ class CariBankCubit extends Cubit<CariBankState> {
           isLoadingMore: _isLoadingMore,
           totalCount: _totalCount,
           searchQuery: _q,
-          kotaFilter: _kota,
-          dalamRadiusKm: _radiusKm,
+          dalamRadiusKm: _gunakanLokasi ? _radiusKm : null,
           loadMoreError: _loadMoreError,
         ),
       );
