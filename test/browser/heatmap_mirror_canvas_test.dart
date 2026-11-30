@@ -51,6 +51,13 @@ void main() {
     expect(HeatmapMirrorCanvas.wanted(), isTrue);
   });
 
+  test('opting in is remembered for the next visit', () {
+    HeatmapMirrorCanvas.optIn();
+
+    expect(HeatmapMirrorCanvas.wanted(), isTrue);
+    expect(web.window.localStorage.getItem(HeatmapMirrorCanvas.optInKey), '1');
+  });
+
   test('puts a copy of the Flutter canvas in the page, in front of the body',
       () {
     mirror.start();

@@ -278,7 +278,14 @@ void main() {
     void launchedWith(Object? state) =>
         globalContext.setProperty(toolbarLaunchStateKey.toJS, state.jsify());
 
-    tearDown(() => globalContext.delete(toolbarLaunchStateKey.toJS));
+    web.HTMLCanvasElement? mirror() =>
+        web.document.getElementById('ph-heatmap-mirror')
+            as web.HTMLCanvasElement?;
+
+    tearDown(() {
+      globalContext.delete(toolbarLaunchStateKey.toJS);
+      web.window.localStorage.removeItem(HeatmapMirrorCanvas.optInKey);
+    });
 
     test('a launch link hands its state to the library', () {
       final opened = <JSAny?>[];
@@ -298,6 +305,23 @@ void main() {
       heatmap.openToolbarIfLaunched(posthogThatRemembersToolbar(opened));
 
       expect(opened, isEmpty);
+      expect(mirror(), isNull);
+      expect(HeatmapMirrorCanvas.wanted(), isFalse);
+    });
+
+    test('a launch link also gives "Save to PostHog" its canvas, for good', () {
+      globalContext.setProperty(
+        toolbarLaunchStateKey.toJS,
+        {'token': 'abc', 'action': 'ph_authorize'}.jsify(),
+      );
+      heatmap = _heatmap(_Scroll());
+
+      heatmap.openToolbarIfLaunched(posthogThatRemembersToolbar([]));
+
+      expect(mirror(), isNotNull);
+      // The library opens the toolbar again on every reload, long after the
+      // link is gone, so the next visit has to make the copy by itself.
+      expect(HeatmapMirrorCanvas.wanted(), isTrue);
     });
 
     group('a link that is not a toolbar login for this project', () {
