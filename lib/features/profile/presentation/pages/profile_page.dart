@@ -61,7 +61,10 @@ class ProfilePage extends ConsumerWidget {
 
   // Profile state is app-scoped; loading starts in _ProfileView after login.
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) =>
+      _page(context, ref).heatmapPushed('profil', route: ProfilePage.route);
+
+  Widget _page(BuildContext context, WidgetRef ref) {
     final state = ref.watch(authenticationProvider);
     final role = state is Authenticated ? state.authEntity.role : null;
     if (role == 'nasabah') return ProfilNasabahPage(isWeb: isWeb ?? kIsWeb);
@@ -72,7 +75,7 @@ class ProfilePage extends ConsumerWidget {
       body: SafeArea(
         child: Center(child: Text('Silakan masuk untuk melihat profil Anda.')),
       ),
-    ).heatmapPushed('profil', route: ProfilePage.route);
+    );
   }
 }
 
