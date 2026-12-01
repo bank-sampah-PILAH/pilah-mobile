@@ -70,6 +70,9 @@ class HeatmapMirrorCanvas {
     final copy = _copy;
     final source = _flutterCanvas();
     if (copy == null || source == null) return;
+    // Flutter's canvas has no size until the app has laid out, and drawing a
+    // canvas with none throws.
+    if (source.width == 0 || source.height == 0) return;
     if (copy.width != source.width || copy.height != source.height) {
       copy
         ..width = source.width
