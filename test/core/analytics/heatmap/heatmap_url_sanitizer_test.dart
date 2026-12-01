@@ -59,6 +59,11 @@ void main() {
     });
   });
 
+  test('an address with nothing between the origin and the hash is the root',
+      () {
+    expect(sanitizer.sanitize('$origin#/dashboard'), '$origin/#/dashboard');
+  });
+
   test('every value of a longer route is replaced', () {
     expect(
       sanitizer.sanitize('$origin/#/nasabah/12/transaksi/99'),
