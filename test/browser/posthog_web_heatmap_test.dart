@@ -215,6 +215,32 @@ void main() {
       expect(result, isNull);
     });
 
+    group(
+        'an event in a shape nobody planned for is dropped, not sent as it is',
+        () {
+      test('data that is not an object', () {
+        expect(
+          scrub({
+            'event': r'$$heatmap',
+            'properties': {r'$heatmap_data': 'not an object'},
+          }),
+          isNull,
+        );
+      });
+
+      test('clicks that are not a list', () {
+        expect(
+          scrub({
+            'event': r'$$heatmap',
+            'properties': {
+              r'$heatmap_data': {'$origin/#/nasabah/1': 'not a list'},
+            },
+          }),
+          isNull,
+        );
+      });
+    });
+
     test('an event that is not a heatmap passes untouched', () {
       final event = {
         'event': 'setoran_disimpan',
