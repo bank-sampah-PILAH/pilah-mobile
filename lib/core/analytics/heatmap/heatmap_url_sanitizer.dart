@@ -24,7 +24,11 @@ class HeatmapUrlSanitizer {
         bestFixed = fixed;
       }
     }
-    return best == null ? null : '${uri.origin}/#$best';
+    if (best == null) return null;
+    // Origin and path, not origin alone: an app served under a sub-path has the
+    // address the toolbar looks for with that path in it.
+    final base = uri.path.isEmpty ? '/' : uri.path;
+    return '${uri.origin}$base#$best';
   }
 
   static List<String> _segments(String path) =>
