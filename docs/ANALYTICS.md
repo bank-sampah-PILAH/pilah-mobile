@@ -142,8 +142,10 @@ What this depends on (`lib/core/analytics/heatmap/`):
   files each point under `/#/nasabah/:id` instead of `/#/nasabah/<id>`, drops the
   query, and drops points on a screen that matches no route
   (`HeatmapUrlSanitizer`, fed by `AppRouterConfig.routePatterns()`). No id can
-  leave in the key, and `$current_url` stays denied. A new route is picked up
-  from the router; do not put data in a path pattern.
+  leave in the key, and `$current_url` stays denied. The key keeps the origin and
+  the path the app is served under (`https://host/sub/#/nasabah/:id`), so the
+  toolbar finds it. A new route is picked up from the router; do not put data in
+  a path pattern.
 - **Dead clicks are not sent.** A canvas has no page changes to react to, so
   posthog-js flags every click as dead and the data says nothing.
 - **The position is on the page, not on the screen.** Flutter scrolls inside its
@@ -158,7 +160,10 @@ What this depends on (`lib/core/analytics/heatmap/`):
 To look at the heatmaps, open the app from PostHog's toolbar launch link
 (`/#__posthog=...`). `web/index.html` moves that state out of the address before
 the router can read it as a route, and the web client hands it to
-`posthog.loadToolbar`. The toolbar needs a PostHog plan with toolbar heatmaps.
+`posthog.loadToolbar`, but only when it is a toolbar login (`action:
+ph_authorize`) with this project's token, as posthog-js itself asks of a link it
+reads; anything else in the address is ignored. The toolbar needs a PostHog plan
+with toolbar heatmaps.
 
 Not available: scroll depth (it needs `$current_url`, which is denied) and any
 heatmap on Android or iOS (PostHog has none there).
