@@ -2,6 +2,7 @@
 library;
 
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_mirror_canvas.dart';
 import 'package:test/test.dart';
@@ -21,6 +22,38 @@ web.HTMLElement _fakeFlutterPane() {
   shadow.append(canvas);
   web.document.body!.append(pane);
   return pane;
+}
+
+/// Makes `window.localStorage` throw, as it does where a browser blocks site
+/// data, until the test is over.
+void _blockStorage() {
+  final object = globalContext.getProperty<JSObject>('Object'.toJS);
+  final original = object.callMethod<JSObject?>(
+    'getOwnPropertyDescriptor'.toJS,
+    globalContext,
+    'localStorage'.toJS,
+  );
+  void refuse() => throw StateError('storage is blocked');
+  final blocked = {'configurable': true}.jsify()! as JSObject
+    ..setProperty('get'.toJS, refuse.toJS);
+  object.callMethod<JSAny?>(
+    'defineProperty'.toJS,
+    globalContext,
+    'localStorage'.toJS,
+    blocked,
+  );
+  addTearDown(() {
+    if (original == null) {
+      globalContext.delete('localStorage'.toJS);
+    } else {
+      object.callMethod<JSAny?>(
+        'defineProperty'.toJS,
+        globalContext,
+        'localStorage'.toJS,
+        original,
+      );
+    }
+  });
 }
 
 web.HTMLCanvasElement? _mirror() =>
@@ -49,6 +82,31 @@ void main() {
     web.window.localStorage.setItem(HeatmapMirrorCanvas.optInKey, '1');
 
     expect(HeatmapMirrorCanvas.wanted(), isTrue);
+  });
+
+  group('where the browser blocks site data', () {
+    test('nobody has opted in, and asking does not throw', () {
+      _blockStorage();
+
+      expect(HeatmapMirrorCanvas.wanted(), isFalse);
+    });
+
+    test('opting in does not throw either, it only lasts this visit', () {
+      _blockStorage();
+
+      expect(HeatmapMirrorCanvas.optIn, returnsNormally);
+    });
+  });
+
+  test('a Flutter canvas that has no size yet is not drawn, and nothing throws',
+      () {
+    final canvas =
+        pane.shadowRoot!.querySelector('canvas')! as web.HTMLCanvasElement
+          ..width = 0
+          ..height = 0;
+
+    expect(mirror.start, returnsNormally);
+    expect([canvas.width, canvas.height], [0, 0]);
   });
 
   test('opting in is remembered for the next visit', () {
