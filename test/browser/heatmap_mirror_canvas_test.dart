@@ -130,6 +130,25 @@ void main() {
     expect(pixel.take(3), [255, 0, 0]);
   });
 
+  test('keeps following the Flutter canvas as it paints something else',
+      () async {
+    mirror = HeatmapMirrorCanvas(every: const Duration(milliseconds: 20))
+      ..start();
+    final source =
+        pane.shadowRoot!.querySelector('canvas')! as web.HTMLCanvasElement;
+    (source.getContext('2d')! as web.CanvasRenderingContext2D)
+      ..fillStyle = 'rgb(0, 255, 0)'.toJS
+      ..fillRect(0, 0, 40, 30);
+
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+
+    final pixel = (_mirror()!.getContext('2d')! as web.CanvasRenderingContext2D)
+        .getImageData(5, 5, 1, 1)
+        .data
+        .toDart;
+    expect(pixel.take(3), [0, 255, 0]);
+  });
+
   test('does nothing while there is no Flutter canvas yet', () {
     pane.remove();
 
