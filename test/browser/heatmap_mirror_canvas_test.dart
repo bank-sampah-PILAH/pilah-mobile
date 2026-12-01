@@ -64,6 +64,8 @@ void main() {
   late HeatmapMirrorCanvas mirror;
 
   setUp(() {
+    // Another test file may have run before this one in the same browser.
+    web.window.localStorage.removeItem(HeatmapMirrorCanvas.optInKey);
     pane = _fakeFlutterPane();
     mirror = HeatmapMirrorCanvas();
   });

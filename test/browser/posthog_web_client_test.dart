@@ -4,6 +4,7 @@ library;
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_mirror_canvas.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_url_sanitizer.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/posthog_web_heatmap.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/scroll_position_source.dart';
@@ -762,15 +763,25 @@ void main() {
   });
 
   group('heatmaps', () {
-    PosthogWebClient withHeatmap() => PosthogWebClient(
-          apiKey: 'phc_test_key',
-          host: 'https://us.i.posthog.com',
-          libraryUrl: _fakeLibraryUrl,
-          heatmap: PosthogWebHeatmap(
-            scroll: _FixedScroll(),
-            urls: HeatmapUrlSanitizer(const ['/nasabah/:id']),
-          ),
-        );
+    PosthogWebClient withHeatmap() {
+      final heatmap = PosthogWebHeatmap(
+        scroll: _FixedScroll(),
+        urls: HeatmapUrlSanitizer(const ['/nasabah/:id']),
+      );
+      // A launch link starts the canvas copy and sets its opt-in flag, which
+      // lives in the browser's storage. Browser test files run one after the
+      // other in the same browser, so neither may be left behind for them.
+      addTearDown(() {
+        heatmap.dispose();
+        web.window.localStorage.removeItem(HeatmapMirrorCanvas.optInKey);
+      });
+      return PosthogWebClient(
+        apiKey: 'phc_test_key',
+        host: 'https://us.i.posthog.com',
+        libraryUrl: _fakeLibraryUrl,
+        heatmap: heatmap,
+      );
+    }
 
     JSObject initOptions() => globalContext
         .getProperty<JSObject>('__initArgs'.toJS)
