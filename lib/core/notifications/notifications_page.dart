@@ -24,6 +24,9 @@ class NotificationsPage extends StatefulWidget {
 
   static void open(BuildContext context) {
     final network = di<NetworkService>();
+    // Opened with Navigator.push, not through the router, so the page has no
+    // route to compare with the address (as PushedPageSurface does): it is a
+    // panel for the heatmap for as long as it is on screen.
     Navigator.of(context).push(MaterialPageRoute<void>(
         builder: heatmapPanel(
             'notifikasi',
