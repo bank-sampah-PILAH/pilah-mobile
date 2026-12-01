@@ -196,8 +196,11 @@ before posthog-js reads it at each click.
   `.heatmapLabel('detail-nasabah')` (or `HeatmapSurfaceLabel`) at the end of its
   `build`. Without one the generic name is used. Where the same widget is shown
   inline in a page, the label does nothing.
-- A name is a plain lowercase label and never data, and one label names one
-  widget; `test/design/heatmap_panel_names_test.dart` checks both. Names are
+- Name a panel for its purpose, as the widget is called in the app
+  (`detail-nasabah`, `pilih-periode`): lowercase words joined by hyphens, never
+  data, and never a state or a copy of one, so no digits (not
+  `riwayat-detail-2`). One label names one widget.
+  `test/design/heatmap_panel_names_test.dart` checks all of this. Names are
   stored in PostHog: renaming one splits its history, so treat each as permanent.
 - While a panel is open only the scrollables inside it place a tap, not the page
   behind it.
