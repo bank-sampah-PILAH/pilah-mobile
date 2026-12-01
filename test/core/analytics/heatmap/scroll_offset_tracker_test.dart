@@ -65,6 +65,25 @@ void main() {
     expect(tracker.liveOffset, controller.offset);
   });
 
+  testWidgets('a screen that is gone is forgotten once another list reports',
+      (tester) async {
+    final tracker = ScrollOffsetTracker();
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    Widget screen(String name) => _screen(
+          tracker,
+          KeyedSubtree(key: ValueKey(name), child: _list(controller)),
+        );
+    await tester.pumpWidget(screen('first'));
+    expect(tracker.trackedScrollables, 1);
+
+    // The first screen is unmounted and the second one reports its list, with
+    // nobody tapping or reading the offset in between.
+    await tester.pumpWidget(screen('second'));
+
+    expect(tracker.trackedScrollables, 1);
+  });
+
   testWidgets('a tap on a scrolling column (not a list) reports its offset', (
     tester,
   ) async {
