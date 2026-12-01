@@ -8,10 +8,12 @@
 /// the `#`, so that is where the name goes.
 const _param = 'surface';
 
-final _plainLabel = RegExp(r'^[a-z0-9]+(-[a-z0-9]+)*$');
+final _plainLabel = RegExp(r'^[a-z]+(-[a-z]+)*$');
 
-/// Whether [name] is a plain lowercase label such as `detail-nasabah`. Anything
-/// else could carry a person's data, so it is never put in an address.
+/// Whether [name] is a plain lowercase label such as `detail-nasabah`: words
+/// joined by hyphens, with no digits, which is how a copy or a state (`detail-2`)
+/// gets into a name. Anything else could carry a person's data, so it is never
+/// put in an address.
 bool isHeatmapSurfaceName(String name) => _plainLabel.hasMatch(name);
 
 /// The panel named in [url], or null when there is none or its name is not a
