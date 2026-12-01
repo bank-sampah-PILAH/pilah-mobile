@@ -58,8 +58,17 @@ class ScrollOffsetTracker implements ScrollPositionSource {
     return false;
   }
 
+  /// How many scrollables are remembered, for tests.
+  @visibleForTesting
+  int get trackedScrollables => _offsets.length;
+
   void _remember(BuildContext? context, ScrollMetrics metrics) {
     if (context != null && metrics.axis == Axis.vertical) {
+      // A screen that has gone leaves its context behind. Forgetting those when
+      // a new list shows up keeps the map from growing while nobody taps.
+      if (!_offsets.containsKey(context)) {
+        _offsets.removeWhere((known, _) => !known.mounted);
+      }
       _offsets[context] = metrics.pixels;
     }
   }
