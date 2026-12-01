@@ -98,6 +98,23 @@ void main() {
       expect(surfaces.surface, 'sheet');
     });
 
+    testWidgets('a name that is not a plain label is refused', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          surfaces,
+          _panel(
+            'sheet',
+            child: const HeatmapSurfaceLabel(
+              name: 'Budi Santoso',
+              child: SizedBox(),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isA<AssertionError>());
+    });
+
     testWidgets('can be put on a widget with a short call', (tester) async {
       await tester.pumpWidget(
         _app(

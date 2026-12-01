@@ -92,10 +92,22 @@ void main() {
   });
 
   test('which names are plain labels', () {
-    for (final ok in ['drawer', 'detail-nasabah', 'a1', 'pilih-jenis-sampah']) {
+    for (final ok in ['drawer', 'detail-nasabah', 'pilih-jenis-sampah']) {
       expect(isHeatmapSurfaceName(ok), isTrue, reason: ok);
     }
-    for (final bad in ['', 'Drawer', 'a_b', '-a', 'a-', 'a--b', 'a b', 'a/b']) {
+    for (final bad in [
+      '',
+      'Drawer',
+      'a_b',
+      '-a',
+      'a-',
+      'a--b',
+      'a b',
+      'a/b',
+      // A digit is how a copy or a state gets into a name: `detail-2`.
+      'a1',
+      'detail-2',
+    ]) {
       expect(isHeatmapSurfaceName(bad), isFalse, reason: bad);
     }
   });
