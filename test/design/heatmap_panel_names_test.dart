@@ -24,6 +24,14 @@ final _labels = RegExp(
   r"(?:HeatmapSurfaceLabel\((?:[^()]*?)name:\s*|\.heatmapLabel\(\s*)'([^']*)'",
 );
 
+/// A page shown with `Navigator.push` is not in the router, so its address is
+/// the page behind it and its taps would be filed there. Its route names its
+/// builder with `heatmapPanel(...)`, one for each route.
+final _customRoute = RegExp(
+  r'(?:Material|Cupertino)PageRoute\b|PageRouteBuilder\b',
+);
+final _namedBuilder = RegExp(r'builder:\s*heatmapPanel\(');
+
 List<String> _namesIn(RegExp pattern) {
   final found = <String>[];
   for (final source in designSources()) {
@@ -124,5 +132,32 @@ void main() {
 
     expect(repeated, isEmpty);
     expect(clash, isEmpty);
+  });
+
+  test('the patterns find a custom page route and a builder that names it', () {
+    expect(
+        _customRoute.hasMatch('MaterialPageRoute<void>(builder: x)'), isTrue);
+    expect(_customRoute.hasMatch('PageRouteBuilder(pageBuilder: x)'), isTrue);
+    expect(_customRoute.hasMatch('MaterialPage(child: x)'), isFalse);
+    expect(
+      _namedBuilder.hasMatch("builder: heatmapPanel('pilih-titik-peta', f)"),
+      isTrue,
+    );
+    expect(_namedBuilder.hasMatch('builder: (_) => Foo()'), isFalse);
+  });
+
+  test('every page pushed with a custom route is named as a panel', () {
+    final unnamed = <String>[];
+    for (final source in designSources()) {
+      if (source.inDesignKit || source.isGenerated) continue;
+      final text = source.read();
+      final routes = _customRoute.allMatches(text).length;
+      final named = _namedBuilder.allMatches(text).length;
+      if (routes > named) {
+        unnamed.add('${source.path}: $routes route(s), $named named');
+      }
+    }
+
+    expect(unnamed, isEmpty, reason: 'use builder: heatmapPanel(name, ...)');
   });
 }
