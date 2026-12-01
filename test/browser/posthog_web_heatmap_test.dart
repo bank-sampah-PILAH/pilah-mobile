@@ -228,14 +228,28 @@ void main() {
   });
 
   group('opening the toolbar from the link PostHog gives', () {
-    JSObject posthogThatRemembersToolbar(List<JSAny?> opened) => _fakePosthog()
-      ..setProperty(
-        'loadToolbar'.toJS,
-        ((JSAny? state) {
-          opened.add(state);
-          return true.toJS;
-        }).toJS,
-      );
+    // The library the app runs asks the same of a link: it belongs to this
+    // project (its token) and is a toolbar login.
+    JSObject posthogThatRemembersToolbar(
+      List<JSAny?> opened, {
+      String? projectToken = 'abc',
+    }) {
+      final posthog = _fakePosthog()
+        ..setProperty(
+          'loadToolbar'.toJS,
+          ((JSAny? state) {
+            opened.add(state);
+            return true.toJS;
+          }).toJS,
+        );
+      if (projectToken != null) {
+        posthog.setProperty('config'.toJS, {'token': projectToken}.jsify());
+      }
+      return posthog;
+    }
+
+    void launchedWith(Object? state) =>
+        globalContext.setProperty(toolbarLaunchStateKey.toJS, state.jsify());
 
     tearDown(() => globalContext.delete(toolbarLaunchStateKey.toJS));
 
@@ -257,6 +271,48 @@ void main() {
       heatmap.openToolbarIfLaunched(posthogThatRemembersToolbar(opened));
 
       expect(opened, isEmpty);
+    });
+
+    group('a link that is not a toolbar login for this project', () {
+      late List<JSAny?> opened;
+      setUp(() {
+        opened = <JSAny?>[];
+        heatmap = _heatmap(_Scroll());
+      });
+
+      test('for another project is ignored', () {
+        launchedWith({'token': 'someone-else', 'action': 'ph_authorize'});
+
+        heatmap.openToolbarIfLaunched(posthogThatRemembersToolbar(opened));
+
+        expect(opened, isEmpty);
+      });
+
+      test('with another action is ignored', () {
+        launchedWith({'token': 'abc', 'action': 'ph_something_else'});
+
+        heatmap.openToolbarIfLaunched(posthogThatRemembersToolbar(opened));
+
+        expect(opened, isEmpty);
+      });
+
+      test('that is not an object is ignored', () {
+        launchedWith('ph_authorize');
+
+        heatmap.openToolbarIfLaunched(posthogThatRemembersToolbar(opened));
+
+        expect(opened, isEmpty);
+      });
+
+      test('is ignored by a library that knows no project token', () {
+        launchedWith({'token': 'abc', 'action': 'ph_authorize'});
+
+        heatmap.openToolbarIfLaunched(
+          posthogThatRemembersToolbar(opened, projectToken: null),
+        );
+
+        expect(opened, isEmpty);
+      });
     });
   });
 }
