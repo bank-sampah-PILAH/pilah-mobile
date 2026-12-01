@@ -214,9 +214,11 @@ would be filed under the page behind it. Mark such a page with
 (`PushedPageSurface`): it acts as a panel only when it was pushed, and is left
 alone when it is reached with `go`, so it is never filed under two names. A page
 opened with `Navigator.push` uses `heatmapPanel('name', builder)` on the builder
-of its route. Marked today: Transaksi Baru, profile, the draft list and editor,
-pengumuman detail and form, notifications and the PDF previews; the legal,
-registration and onboarding pages are not. Do not turn on
+of its route, and `test/design/heatmap_panel_names_test.dart` fails for a custom
+route that does not. Marked today: Transaksi Baru, profile, the draft list and
+editor, pengumuman detail and form, notifications, the PDF previews and the map
+pages; the legal, registration and onboarding pages opened with `context.push`
+are not. Do not turn on
 `optionURLReflectsImperativeAPIs` instead: pages that need `extra` then fall back
 to another page on reload or from a copied link.
 
