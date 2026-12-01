@@ -1,6 +1,8 @@
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'package:pilah_mobile/core/errors/server_error_naming.dart';
+
 /// The `before_send` step of posthog-js for an `$exception` event: the web
 /// counterpart of `scrubExceptionEvent`, in the shape the browser library
 /// uses. It lives with the other error code so that a change to what leaves
@@ -9,8 +11,9 @@ import 'dart:js_interop_unsafe';
 /// What posthog-js is about to send, handed over just before. An exception
 /// carries the message of the error, which can hold a name, an amount or an
 /// address, so every `$exception` is reduced to its type here, whatever put it
-/// there. An exception with no type is dropped. Every other event passes
-/// untouched.
+/// there (a failed call to the server is filed as `ServerError 500`, after the
+/// status the reporter attached). An exception with no type is dropped. Every
+/// other event passes untouched.
 /// The name under which `PosthogWebErrorReporter` tells [scrubWebExceptionEvent]
 /// that nobody caught an error. posthog-js has no way to say so itself, and the
 /// marker is removed before the event is sent.
@@ -38,10 +41,17 @@ JSAny? scrubWebExceptionEvent(JSAny? captureResult) {
     if (properties.has(webNotHandledMarker)) {
       properties.delete(webNotHandledMarker.toJS);
     }
+    // A failed call to the server is filed under what the server answered,
+    // taken from the status the reporter attached and from nothing the error
+    // says.
+    final naming = serverErrorNaming(
+      properties.getProperty<JSAny?>('http_status'.toJS).dartify(),
+    );
     for (final entry in list.toDart) {
       final type = entry.getProperty<JSAny?>('type'.toJS).dartify();
       if (type is! String || type.isEmpty) return null;
-      entry.setProperty('value'.toJS, type.toJS);
+      entry.setProperty('type'.toJS, (naming?.type ?? type).toJS);
+      entry.setProperty('value'.toJS, (naming?.value ?? type).toJS);
       if (notHandled) {
         final mechanism = entry.getProperty<JSObject?>('mechanism'.toJS);
         mechanism?.setProperty('handled'.toJS, false.toJS);
