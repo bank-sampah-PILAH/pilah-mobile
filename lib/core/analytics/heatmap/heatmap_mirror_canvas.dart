@@ -16,7 +16,11 @@ class HeatmapMirrorCanvas {
   static const optInKey = 'ph_heatmap_view';
 
   static const _id = 'ph-heatmap-mirror';
-  static const _every = Duration(milliseconds: 500);
+
+  HeatmapMirrorCanvas({this.every = const Duration(milliseconds: 500)});
+
+  /// How often the copy is redrawn from Flutter's canvas.
+  final Duration every;
 
   /// Whether someone has opted in to viewing heatmaps. Ordinary visitors never
   /// get the copy.
@@ -54,7 +58,7 @@ class HeatmapMirrorCanvas {
     _draw();
     _timer = web.window.setInterval(
       (() => _draw()).toJS,
-      _every.inMilliseconds.toJS,
+      every.inMilliseconds.toJS,
     );
   }
 
