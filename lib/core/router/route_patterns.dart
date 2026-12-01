@@ -9,8 +9,11 @@ List<String> routePatternsOf(List<RouteBase> routes, [String parent = '']) => [
 
 List<String> _patternsOf(RouteBase route, String parent) {
   if (route is! GoRoute) return routePatternsOf(route.routes, parent);
-  final path = route.path.startsWith('/')
-      ? route.path
-      : '${parent.endsWith('/') ? parent : '$parent/'}${route.path}';
+  final path =
+      route.path.startsWith('/') ? route.path : _join(parent, route.path);
   return [path, ...routePatternsOf(route.routes, path)];
 }
+
+/// [child] below [parent], with exactly one slash between them.
+String _join(String parent, String child) =>
+    parent.endsWith('/') ? '$parent$child' : '$parent/$child';
