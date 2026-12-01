@@ -15,6 +15,29 @@ AuthEntity session(String role) => AuthEntity(
     );
 
 void main() {
+  test('unowned or invalid role data cannot issue an in-app switch request',
+      () async {
+    for (final roles in <List<String>>[
+      [],
+      ['pengelola', 'nasabah', 'unknown'],
+    ]) {
+      var requests = 0;
+      final coordinator = RoleSwitchCoordinator(
+        readSession: () => session('pengelola').withRoles(roles),
+        requestRole: (_) async {
+          requests++;
+          return RoleSwitchSession(session('nasabah'), 'refresh');
+        },
+        persistSession: (_, __) async => fail('must not persist invalid roles'),
+        resetRoleState: () => fail('must not clear the current session'),
+        publishSession: (_) => fail('must not publish invalid roles'),
+      );
+      await coordinator.switchTo('nasabah');
+      expect(requests, 0);
+      coordinator.dispose();
+    }
+  });
+
   test('retaining owned roles preserves the current primary-pengurus flag',
       () async {
     const current = AuthEntity(
@@ -102,6 +125,9 @@ void main() {
 
   test('invalid switch responses cannot replace the current session', () async {
     final invalid = [
+      RoleSwitchSession(session('nasabah').withRoles(['pengelola']), 'refresh'),
+      RoleSwitchSession(
+          session('nasabah').withRoles(['nasabah', 'nasabah']), 'refresh'),
       RoleSwitchSession(session('pengelola'), 'refresh'),
       RoleSwitchSession(session('nasabah'), ''),
       const RoleSwitchSession(

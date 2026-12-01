@@ -39,6 +39,7 @@ class RoleSwitchCoordinator extends ChangeNotifier {
     }
     final current = readSession();
     if (current == null ||
+        !current.hasValidAssignedRoles ||
         current.role == role ||
         !current.ownedRoles.contains(role) ||
         !const ['pengelola', 'nasabah'].contains(role)) {
@@ -72,6 +73,7 @@ class RoleSwitchCoordinator extends ChangeNotifier {
           next.auth.role != role ||
           next.auth.token.trim().isEmpty ||
           next.refreshToken.trim().isEmpty ||
+          !next.auth.hasValidAssignedRoles ||
           !allowedSteps.contains(next.auth.nextStep)) {
         throw const FormatException('Invalid role switch session');
       }

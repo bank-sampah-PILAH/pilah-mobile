@@ -27,6 +27,7 @@ import 'package:pilah_mobile/features/authentication/presentation/widgets/demo_l
 import 'package:pilah_mobile/features/authentication/presentation/widgets/demo_login_profile.dart';
 import 'package:pilah_mobile/features/authentication/presentation/widgets/login_header.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/role_selection_page.dart';
+import 'active_role_selection_page.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -116,6 +117,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         hasPendingInvite: di<InviteTokenStore>().hasToken,
         role: state.authEntity.role,
       ));
+    } else if (state is RoleSelectionRequired) {
+      context.go(ActiveRoleSelectionPage.route);
     } else if (state is GoogleRegistrationPending) {
       context.go(RoleSelectionPage.route);
     } else if (state is AuthenticationFailure) {

@@ -30,6 +30,7 @@ void main() {
       '/login',
       '/splash',
       '/choose-role',
+      '/select-role',
       '/forgot_password',
       '/invite',
       '/invite/web-token-9',

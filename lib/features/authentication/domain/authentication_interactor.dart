@@ -12,6 +12,10 @@ class AuthenticationInteractor implements AuthenticationUseCases {
   const AuthenticationInteractor(this._repository);
 
   @override
+  Future<Either<NetworkException, AuthEntity>> selectRole(String role) =>
+      _repository.selectRole(role);
+
+  @override
   Future<Either<NetworkException, AuthEntity>> postLogin(
     String email,
     String password,

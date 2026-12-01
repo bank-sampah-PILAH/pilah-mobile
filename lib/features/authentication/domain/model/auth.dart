@@ -10,6 +10,15 @@ class AuthEntity {
   final String? role;
   final List<String> roles;
 
+  /// Validate the shared owned-role contract, including the token's active role.
+  bool get hasValidAssignedRoles {
+    final assigned = ownedRoles;
+    return assigned.isNotEmpty &&
+        assigned.toSet().length == assigned.length &&
+        assigned.contains(role) &&
+        assigned.every(const {'nasabah', 'pengelola', 'superadmin'}.contains);
+  }
+
   AuthEntity withRoles(List<String> owned) => AuthEntity(
         id: id,
         name: name,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,6 +53,7 @@ void main() {
     api = StubApi();
     notifier = buildProfileNotifier(api);
     useCases = _MockUseCases();
+    when(() => useCases.hasSession()).thenAnswer((_) async => true);
     when(() => useCases.getMe())
         .thenAnswer((_) async => Right(_session(primary: true)));
     container = ProviderContainer(
@@ -157,7 +159,7 @@ void main() {
       }
 
       test('is read again after a hand-over and loses the marker', () async {
-        await container.read(authenticationProvider.notifier).refreshUser();
+        await container.read(authenticationProvider.notifier).checkSession();
         expect(marker(), isTrue);
         await notifier.load();
         when(() => useCases.getMe())
@@ -171,7 +173,7 @@ void main() {
       });
 
       test('is left alone when the hand-over is refused', () async {
-        await container.read(authenticationProvider.notifier).refreshUser();
+        await container.read(authenticationProvider.notifier).checkSession();
         await notifier.load();
         api.on('POST', '/api/v1/team/transfer', status: 403, json: {
           'error': 'Hanya pengelola utama yang dapat melakukan aksi ini'
@@ -288,8 +290,21 @@ void main() {
       });
       final before = api.requests.where((r) => r.path == '/api/v1/team').length;
 
+      // The reload must outlast the former 50 ms assumption even locally.
+      api.delay('GET', '/api/v1/team', const Duration(milliseconds: 150));
+      final previousRoster = container.read(profileProvider).team;
+      final reloaded = Completer<ProfileState>();
+      final reloadSubscription = container.listen(profileProvider, (_, next) {
+        if (next.status == ProfileStatus.loaded &&
+            !identical(next.team, previousRoster) &&
+            !reloaded.isCompleted) {
+          reloaded.complete(next);
+        }
+      });
+      addTearDown(reloadSubscription.close);
+
       final error = await notifier.transferPrimary('u2');
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await reloaded.future.timeout(const Duration(seconds: 10));
 
       expect(error, isNotNull);
       expect(api.requests.where((r) => r.path == '/api/v1/team').length,

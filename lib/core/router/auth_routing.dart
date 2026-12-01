@@ -69,6 +69,8 @@ String? webRoleRedirect({
 
 /// Paths that make sense without a session, and so must not be bounced to the
 /// splash. `/splash` is where the restore itself happens.
+// /select-role needs a persisted session. Keep cold starts going through
+// splash so the session is restored before the active-role picker opens.
 const _publicPaths = {
   '/splash',
   '/login',

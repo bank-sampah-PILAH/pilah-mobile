@@ -5,6 +5,23 @@ import 'package:pilah_mobile/preview/preview_nasabah_repository.dart';
 
 void main() {
   group('PreviewAuthenticationSession', () {
+    test(
+        'offline preview cannot activate a role or restore a logged-out session',
+        () async {
+      final session = PreviewAuthenticationSession();
+      await session.logout();
+
+      final result = await session.selectRole('pengelola');
+
+      expect(result.isLeft(), isTrue);
+      result.fold(
+        (failure) =>
+            expect(failure.message, 'Role activation is not configured'),
+        (_) => fail('the offline preview must not issue an activated session'),
+      );
+      expect(await session.hasSession(), isFalse);
+    });
+
     test('every sign-in path yields the offline nasabah and starts a session',
         () async {
       final session = PreviewAuthenticationSession();

@@ -16,6 +16,7 @@ import 'package:pilah_mobile/core/client/network_service.dart';
 import 'package:pilah_mobile/core/client/network_utils.dart';
 import 'package:pilah_mobile/core/database/secure_database.dart';
 import 'package:pilah_mobile/features/authentication/domain/model/auth.dart';
+import 'package:pilah_mobile/features/authentication/domain/use_cases/login_with_google_usecase.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/role_switch_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
@@ -39,6 +40,88 @@ class _UnusedOnboardingSource implements OnboardingRemoteDataSource {
 
 void main() {
   tearDown(() => di.reset());
+
+  test(
+      'picker resets cached role state before publishing and supports later switching',
+      () async {
+    final api = StubApi();
+    final stack = AuthStack(api);
+    di.registerSingleton<NetworkService>(api.network);
+    di.registerSingleton<NetworkUtils>(api.utils);
+    di.registerSingleton<SecureDatabase>(stack.database);
+    final login = authPayload();
+    login['user'] = <String, dynamic>{
+      ...login['user'] as Map<String, dynamic>,
+      'roles': ['pengelola', 'nasabah'],
+    };
+    api.on('POST', '/api/v1/auth/login', json: login);
+    final selected = authPayload(role: 'nasabah', nextStep: 'nasabah_dashboard')
+      ..['access_token'] = 'customer-access'
+      ..['refresh_token'] = 'customer-refresh';
+    selected['user'] = <String, dynamic>{
+      ...selected['user'] as Map<String, dynamic>,
+      'roles': ['pengelola', 'nasabah'],
+    };
+    api.on('POST', '/api/v1/auth/switch-role', json: selected);
+    final profile = TestProfileNotifier.noDataSource();
+    final container = ProviderContainer(overrides: [
+      profileProvider.overrideWith(() => profile),
+      authenticationProvider.overrideWith(() => AuthenticationNotifier(
+          stack.interactor, LoginWithGoogleUseCase(stack.repository))),
+    ]);
+    addTearDown(container.dispose);
+    final notifier = container.read(authenticationProvider.notifier);
+    await notifier.postLogin('siti@x.test', 'test-password');
+    expect(
+        container.read(authenticationProvider), isA<RoleSelectionRequired>());
+    container.read(profileProvider);
+    profile.setStateForTest(const ProfileState(
+        waTemplate: WaTemplate(template: 'previous-role-template')));
+    var observedAuthenticated = false;
+    container.listen(authenticationProvider, (_, next) {
+      if (next is Authenticated) {
+        expect(container.read(profileProvider).waTemplate, isNull,
+            reason:
+                'Role caches must be cleared before publishing the session');
+        observedAuthenticated = true;
+      }
+    });
+    api.on('POST', '/api/v1/auth/switch-role',
+        status: 500, json: {'error': 'unavailable'});
+    await notifier.selectRole('nasabah');
+    expect(
+        container.read(authenticationProvider), isA<RoleSelectionRequired>());
+    expect(container.read(profileProvider).waTemplate!.template,
+        'previous-role-template');
+    expect(observedAuthenticated, isFalse);
+
+    api.on('POST', '/api/v1/auth/switch-role', json: selected);
+    await notifier.selectRole('nasabah');
+    expect(observedAuthenticated, isTrue);
+    expect(
+        (container.read(authenticationProvider) as Authenticated)
+            .authEntity
+            .role,
+        'nasabah');
+
+    final switched = authPayload()
+      ..['access_token'] = 'manager-access'
+      ..['refresh_token'] = 'manager-refresh';
+    // A legacy switch response omits roles; retain the validated owned list.
+    api.on('POST', '/api/v1/auth/switch-role', json: switched);
+    final coordinator = container.read(roleSwitchProvider);
+    await coordinator.switchTo('pengelola');
+
+    expect(coordinator.error, isNull);
+    final auth =
+        (container.read(authenticationProvider) as Authenticated).authEntity;
+    expect(auth.role, 'pengelola');
+    expect(auth.ownedRoles, ['pengelola', 'nasabah']);
+    expect(api.utils.accessToken, 'manager-access');
+    expect(await stack.local.readRefreshToken(), 'manager-refresh');
+    expect(api.requests.where((r) => r.path == '/api/v1/auth/switch-role'),
+        hasLength(3));
+  });
   // Supplemental regression coverage added after the coordinator was GREEN;
   // these cases are not claimed as additional demonstrated RED cycles.
   test(

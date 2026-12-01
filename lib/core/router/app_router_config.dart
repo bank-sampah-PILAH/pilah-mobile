@@ -25,6 +25,7 @@ import 'package:pilah_mobile/services/di.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/forgot_password_page.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/login_page.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/role_selection_page.dart';
+import 'package:pilah_mobile/features/authentication/presentation/pages/active_role_selection_page.dart';
 import 'package:pilah_mobile/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:pilah_mobile/features/harga/domain/entities/harga_entity.dart';
 import 'package:pilah_mobile/features/harga/presentation/pages/harga_page.dart';
@@ -72,6 +73,19 @@ class AppRouterConfig {
   static void notifyAuthStateChanged() =>
       _authStateChanges.notifyAuthStateChanged();
 
+  static void _captureInviteToken(GoRouterState state) {
+    final path = state.uri.path;
+    String? inviteToken;
+    if (path == '/invite') {
+      inviteToken = state.uri.queryParameters['token'];
+    } else if (path.startsWith('/invite/')) {
+      inviteToken = state.pathParameters['token'];
+    }
+    if (inviteToken != null) {
+      di<InviteTokenStore>().save(inviteToken);
+    }
+  }
+
   static final GoRouter _router = GoRouter(
     refreshListenable: _authStateChanges,
     initialLocation: SplashPage.route,
@@ -118,14 +132,22 @@ class AppRouterConfig {
       );
       if (signedOut != null) return signedOut;
 
-      String? inviteToken;
-      if (path == '/invite') {
-        inviteToken = state.uri.queryParameters['token'];
-      } else if (path.startsWith('/invite/')) {
-        inviteToken = state.pathParameters['token'];
+      _captureInviteToken(state);
+
+      final accountState = ProviderScope.containerOf(context, listen: false)
+          .read(authenticationProvider);
+      if (accountState is RoleSelectionRequired) {
+        return path == ActiveRoleSelectionPage.route
+            ? null
+            : ActiveRoleSelectionPage.route;
       }
-      if (inviteToken != null) {
-        di<InviteTokenStore>().save(inviteToken);
+      if (path == ActiveRoleSelectionPage.route &&
+          accountState is Authenticated) {
+        return locationForAuthStep(
+          accountState.authEntity.nextStep,
+          role: accountState.authEntity.role,
+          hasPendingInvite: di<InviteTokenStore>().hasToken,
+        );
       }
 
       final store = di<InviteTokenStore>();
@@ -169,6 +191,10 @@ class AppRouterConfig {
         path: LoginPage.route,
         name: LoginPage.route,
         builder: (context, state) => const LoginPage(),
+      ),
+      GoRoute(
+        path: ActiveRoleSelectionPage.route,
+        builder: (context, state) => const ActiveRoleSelectionPage(),
       ),
       GoRoute(
         path: RoleSelectionPage.route,

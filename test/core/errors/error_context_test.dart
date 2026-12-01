@@ -35,7 +35,12 @@ void main() {
       expect(ErrorFlows.nameFor('transaksi-baru'), 'setoran');
       expect(ErrorFlows.nameFor('riwayat'), 'riwayat');
       expect(ErrorFlows.nameFor('riwayat/:id'), 'riwayat');
-      for (final screen in ['login', 'forgot_password', 'choose-role']) {
+      for (final screen in [
+        'login',
+        'forgot_password',
+        'choose-role',
+        'select-role'
+      ]) {
         expect(ErrorFlows.nameFor(screen), 'login', reason: screen);
       }
     });
