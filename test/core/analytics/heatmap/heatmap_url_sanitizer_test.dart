@@ -37,6 +37,28 @@ void main() {
     expect(reversed.sanitize('$origin/#/nasabah/new'), '$origin/#/nasabah/new');
   });
 
+  group('where the app is served', () {
+    test(
+        'a deploy under a sub-path keeps its path, so the address still matches',
+        () {
+      expect(
+        sanitizer.sanitize('$origin/pilah/#/nasabah/12'),
+        '$origin/pilah/#/nasabah/:id',
+      );
+    });
+
+    test('a query before the hash is dropped, the path before it is not', () {
+      expect(
+        sanitizer.sanitize('$origin/?notification=1#/dashboard'),
+        '$origin/#/dashboard',
+      );
+      expect(
+        sanitizer.sanitize('$origin/pilah/index.html?x=1#/dashboard'),
+        '$origin/pilah/index.html#/dashboard',
+      );
+    });
+  });
+
   test('every value of a longer route is replaced', () {
     expect(
       sanitizer.sanitize('$origin/#/nasabah/12/transaksi/99'),
