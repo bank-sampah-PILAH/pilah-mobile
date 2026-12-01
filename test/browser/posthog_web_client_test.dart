@@ -861,17 +861,15 @@ void main() {
     });
 
     test('a launch link opens the toolbar once the library is up', () async {
-      globalContext.setProperty(
-        toolbarLaunchStateKey.toJS,
-        {'token': 'abc'}.jsify(),
-      );
+      const login = {'token': 'phc_test_key', 'action': 'ph_authorize'};
+      globalContext.setProperty(toolbarLaunchStateKey.toJS, login.jsify());
 
       await withHeatmap().start();
 
       expect(_libraryCalls(), contains('loadToolbar'));
       expect(
         globalContext.getProperty<JSAny?>('__toolbarState'.toJS).dartify(),
-        {'token': 'abc'},
+        login,
       );
     });
   });

@@ -51,11 +51,28 @@ class PosthogWebHeatmap {
   }
 
   /// Opens PostHog's toolbar when the page was opened from its launch link, and
-  /// does nothing on an ordinary visit.
+  /// does nothing on an ordinary visit or for a link that is not a toolbar login
+  /// for this project.
+  ///
+  /// The library asks the same of a link it reads itself; handing the state
+  /// over directly skips that, so it is checked here: any link, from anyone, can
+  /// reach this page with whatever it carries after the `#`.
   void openToolbarIfLaunched(JSObject posthog) {
     final state = globalContext.getProperty<JSAny?>(toolbarLaunchStateKey.toJS);
-    if (state.isUndefinedOrNull) return;
+    if (!_isLoginForThisProject(state, posthog)) return;
     posthog.callMethod('loadToolbar'.toJS, state);
+  }
+
+  /// Whether [state] is an object that asks for the toolbar login
+  /// (`action: ph_authorize`) with the token of the project that is running.
+  static bool _isLoginForThisProject(JSAny? state, JSObject posthog) {
+    final launch = state.dartify();
+    final config = posthog.getProperty<JSObject?>('config'.toJS);
+    final project = config?.getProperty<JSAny?>('token'.toJS).dartify();
+    return launch is Map &&
+        project is String &&
+        launch['action'] == 'ph_authorize' &&
+        launch['token'] == project;
   }
 
   /// The `before_send` step for a heatmap event: its clicks are filed under the
