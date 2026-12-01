@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
 import 'package:pilah_mobile/features/profile/presentation/widgets/my_roles_section.dart';
 import 'package:pilah_mobile/core/router/pushed_page_surface.dart';
@@ -1120,11 +1121,13 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
     final picked = await Navigator.of(context, rootNavigator: true)
         .push<({double latitude, double longitude, double radiusKm})>(
       MaterialPageRoute(
-        builder: (_) => MapPickerPage(
-          initialCenter: initial == null
-              ? null
-              : LatLng(initial.latitude, initial.longitude),
-        ),
+        builder: heatmapPanel(
+            'pilih-titik-peta',
+            (_) => MapPickerPage(
+                  initialCenter: initial == null
+                      ? null
+                      : LatLng(initial.latitude, initial.longitude),
+                )),
       ),
     );
     if (picked != null && mounted) {
