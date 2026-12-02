@@ -1,4 +1,6 @@
+import 'package:clock/clock.dart';
 import 'package:pilah_mobile/core/analytics/analytics_client.dart';
+import 'package:pilah_mobile/core/analytics/form_abandonment.dart';
 
 /// Where "Bank sampah saya" was opened from.
 enum MyBanksEntryPoint {
@@ -54,3 +56,42 @@ void bankApplicationStarted(AnalyticsClient client, ApplicationSource from) =>
 /// The application form closed saying it was sent.
 void bankApplicationSent(AnalyticsClient client, ApplicationSource from) =>
     client.capture('pengajuan_bank_dikirim', {'sumber': from.wire});
+
+/// The application form itself, from opening to being sent or left. Which bank
+/// was chosen is never sent, only whether one had been.
+class ApplicationFormTracking {
+  ApplicationFormTracking(this._client) : _openedAt = clock.now() {
+    _abandonment.opened();
+  }
+
+  final AnalyticsClient _client;
+  final DateTime _openedAt;
+  bool _bankChosen = false;
+  late final _abandonment = FormAbandonment(() => _send(
+      'pengajuan_bank_dibatalkan',
+      {'langkah_terakhir': _bankChosen ? 'sudah_pilih' : 'belum_pilih'}));
+
+  /// Send was pressed with no bank chosen.
+  void noBankChosen() =>
+      _send('pengajuan_bank_gagal', {'alasan': 'bank_belum_dipilih'});
+
+  void sending() => _abandonment.sending();
+
+  void sent() => _abandonment.saved();
+
+  void refused() {
+    _send('pengajuan_bank_gagal', {'alasan': 'ditolak_server'});
+    _abandonment.sendFailed();
+  }
+
+  void closed({required bool bankChosen}) {
+    _bankChosen = bankChosen;
+    _abandonment.closed();
+  }
+
+  void _send(String event, Map<String, Object?> properties) =>
+      _client.capture(event, {
+        'durasi_detik': clock.now().difference(_openedAt).inSeconds,
+        ...properties,
+      });
+}
