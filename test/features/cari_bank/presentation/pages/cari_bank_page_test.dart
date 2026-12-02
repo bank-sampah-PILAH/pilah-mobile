@@ -13,6 +13,8 @@ import 'package:pilah_mobile/services/di.dart';
 import '../../../../support/cari_bank_support.dart';
 import '../../../../support/pump_app.dart';
 import '../../../../support/stub_api.dart';
+import '../../../../support/analytics_scope.dart';
+import '../../../../support/fake_analytics_client.dart';
 
 const _directory = '/api/v1/bank-sampah';
 
@@ -41,6 +43,9 @@ void main() {
     addTearDown(TileHealth.instance.pulihkan);
   });
 
+  late FakeAnalyticsClient analytics;
+  setUp(() => analytics = FakeAnalyticsClient());
+
   Future<void> pump(WidgetTester tester) => pumpRouted(
         tester,
         CariBankPage(
@@ -50,7 +55,69 @@ void main() {
         ),
         extraRoutes: ['/cari-bank-sampah/detail'],
         size: const Size(600, 1200),
+        providerScopeBuilder: (app) => withAnalytics(app, client: analytics),
       );
+
+  List<({String name, Map<String, Object> properties})> sent(String prefix) => [
+        for (final event in analytics.events)
+          if (event.name.startsWith(prefix)) event
+      ];
+
+  testWidgets('the list is followed from first page to the bank opened',
+      (tester) async {
+    api.on('GET', _directory,
+        json: bankSampahPage(
+          [
+            for (final i in List<int>.generate(12, (n) => n + 1))
+              bankRow('b$i', 'Bank $i')
+          ],
+          count: 13,
+          hasNext: true,
+        ));
+    await pump(tester);
+    await tester.pumpAndSettle();
+
+    api.on('GET', _directory,
+        json: bankSampahPage([bankRow('b13', 'Bank Tiga Belas')], count: 13));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bank Tiga Belas'));
+    await tester.pumpAndSettle();
+
+    final visit = sent('jelajah_');
+    expect([for (final event in visit) event.name],
+        ['jelajah_dimulai', 'jelajah_dimuat_lagi', 'jelajah_item_dibuka']);
+    expect(visit.first.properties['area'], 'cari_bank');
+    expect(visit.first.properties['jumlah_hasil_kelas'], '6_20');
+    expect(visit[1].properties['halaman_ke'], 2);
+    expect(visit.last.properties['posisi_hasil_kelas'], 'lebih_10');
+    expect(sent('pencarian_'), isEmpty);
+  });
+
+  testWidgets('a search is followed to the bank picked, without the words',
+      (tester) async {
+    api.on('GET', _directory,
+        json: bankSampahPage([bankRow('b1', 'Bank Garis')]));
+    await pump(tester);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'garis');
+    await tester.pump(CariBankCubit.jedaPencarian);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bank Garis'));
+    await tester.pumpAndSettle();
+
+    final search = sent('pencarian_');
+    expect([for (final event in search) event.name],
+        ['pencarian_dimulai', 'pencarian_hasil', 'pencarian_dipilih']);
+    for (final event in search) {
+      expect(event.properties['area'], 'cari_bank');
+      expect(event.properties.values, isNot(contains('garis')));
+    }
+    expect(search.last.properties['posisi_hasil_kelas'], '1');
+  });
 
   Future<void> keModePeta(WidgetTester tester) async {
     await tester.tap(find.text('Peta'));
