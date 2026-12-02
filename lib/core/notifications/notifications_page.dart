@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/notifications/notifications_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_confirm_dialog.dart';
@@ -22,7 +23,9 @@ class NotificationsPage extends StatefulWidget {
 
   static const _pageSize = 20;
 
-  static void open(BuildContext context) {
+  static void open(BuildContext context,
+      {NotificationsEntryPoint via = NotificationsEntryPoint.bell}) {
+    notificationsOpened(context, via);
     final network = di<NetworkService>();
     // Opened with Navigator.push, not through the router, so the page has no
     // route to compare with the address (as PushedPageSurface does): it is a
