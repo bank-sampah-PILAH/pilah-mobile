@@ -1,5 +1,6 @@
 import 'package:pilah_mobile/core/analytics/analytics_client.dart';
 import 'package:pilah_mobile/core/analytics/flow_id.dart';
+import 'package:pilah_mobile/core/analytics/result_classes.dart';
 
 /// The events of searching a list, from the first words typed to the row that
 /// was chosen or the search that was given up.
@@ -70,7 +71,7 @@ class SearchAnalytics {
     _lastCount = count;
     _attempts++;
     _send('pencarian_hasil', {
-      'jumlah_hasil_kelas': _countClass(count),
+      'jumlah_hasil_kelas': resultCountClass(count),
       'panjang_kueri_kelas': _lengthClass(text.length),
       'percobaan_ke': _attempts,
       'filter': filter,
@@ -81,12 +82,7 @@ class SearchAnalytics {
   void picked({required int position}) {
     if (_flowId == null) return;
     _send('pencarian_dipilih', {
-      'posisi_hasil_kelas': switch (position) {
-        <= 1 => '1',
-        <= 3 => '2_3',
-        <= 10 => '4_10',
-        _ => 'lebih_10',
-      },
+      'posisi_hasil_kelas': resultPositionClass(position),
       'percobaan_ke': _attempts,
       'durasi_detik': _clock().difference(_startedAt).inSeconds,
     });
@@ -126,7 +122,7 @@ class SearchAnalytics {
     if (_attempts > 0) {
       _send('pencarian_ditinggalkan', {
         'percobaan_ke': _attempts,
-        'hasil_terakhir_kelas': _countClass(_lastCount ?? 0),
+        'hasil_terakhir_kelas': resultCountClass(_lastCount ?? 0),
         'durasi_detik': _clock().difference(_startedAt).inSeconds,
       });
     }
@@ -134,13 +130,6 @@ class SearchAnalytics {
   }
 
   void _end() => _flowId = null;
-
-  static String _countClass(int count) => switch (count) {
-        <= 0 => '0',
-        <= 5 => '1_5',
-        <= 20 => '6_20',
-        _ => 'lebih_20',
-      };
 
   static String _lengthClass(int length) => switch (length) {
         <= 2 => '2',
