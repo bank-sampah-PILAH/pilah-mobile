@@ -39,6 +39,16 @@ final analyticsUserIdProvider = Provider<String>(
   dependencies: [authenticationProvider],
 );
 
+/// The role the signed-in account is acting as, or null when nobody is signed
+/// in. An account with two roles switches between them without signing out.
+final analyticsRoleProvider = Provider<String?>(
+  (ref) {
+    final auth = ref.watch(authenticationProvider);
+    return auth is Authenticated ? auth.authEntity.role : null;
+  },
+  dependencies: [authenticationProvider],
+);
+
 /// Whether the signed-in user is a pengurus or a nasabah, the only people who
 /// may be recorded. A Super Admin and signed-out users never are.
 final analyticsEligibleProvider = Provider<bool>(
@@ -88,6 +98,7 @@ final analyticsConsentProvider =
   dependencies: [
     analyticsEligibleProvider,
     analyticsUserIdProvider,
+    analyticsRoleProvider,
     analyticsClientProvider,
     analyticsConsentStoreProvider,
     consentRevocationChannelProvider,
@@ -127,7 +138,15 @@ class AnalyticsConsentController extends AsyncNotifier<ConsentChoice> {
     _listenForWithdrawals();
     final eligible = ref.watch(analyticsEligibleProvider);
     final userId = ref.watch(analyticsUserIdProvider);
+    final role = ref.watch(analyticsRoleProvider);
     final client = ref.read(analyticsClientProvider);
+    // The same person, already recorded, now acts as another role. Said before
+    // anything is awaited, or what they do next goes out under the role they
+    // left. Nothing else changes: they have not opened the app again.
+    if (eligible && _recordingFor == userId) {
+      client.register({'peran': role});
+      return ConsentChoice.granted;
+    }
     final choice = await ref
         .read(analyticsConsentStoreProvider)
         .read(userId, screen: client.recordsScreen);
