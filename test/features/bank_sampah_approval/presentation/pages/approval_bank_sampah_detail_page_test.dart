@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'dart:async';
 
 import 'package:pilah_mobile/features/bank_sampah_approval/presentation/widgets/membership_approval_timeline.dart';
@@ -20,6 +21,10 @@ import 'package:pilah_mobile/features/bank_sampah_approval/presentation/states/n
 
 import '../../../../support/active_membership_support.dart';
 import '../../../../support/nasabah_approval_support.dart';
+
+import '../../../../support/fake_analytics_client.dart';
+
+import '../../../../support/pump_app.dart';
 
 class _MockAppealMembershipUseCase extends Mock
     implements AppealMembershipUseCase {}
@@ -446,9 +451,12 @@ Widget _wrapWithSelection(
   MemoryAppStorage storage, {
   String userId = 'user-1',
   List<NasabahMembershipEntity>? memberships,
+  FakeAnalyticsClient? analytics,
 }) =>
     ProviderScope(
       overrides: [
+        if (analytics != null)
+          analyticsClientProvider.overrideWithValue(analytics),
         nasabahAppealProvider.overrideWith(
           () => NasabahAppealNotifier(_MockAppealMembershipUseCase()),
         ),
@@ -501,6 +509,29 @@ void _mainActiveBank() {
     expect(closed.status, MembershipStatus.approved);
     expect(closed.isActive, isTrue);
     expect(find.text('Jadikan bank aktif'), findsNothing);
+  });
+
+  testWidgets('making the bank active from its detail is noted',
+      (tester) async {
+    final analytics = FakeAnalyticsClient();
+    final openable = membershipRow('m-open', nama: 'Bank Sampah Terbuka');
+    await tester.pumpWidget(_wrapWithSelection(
+      openable,
+      MemoryAppStorage(),
+      userId: 'user-noted',
+      memberships: [membershipRow('m-other'), openable],
+      analytics: analytics,
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Jadikan bank aktif'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(analytics.events.single.name, 'bank_aktif_diganti');
+    expect(analytics.events.single.properties, {'sumber': 'detail_pengajuan'});
+    await settleToasts(tester);
   });
 
   testWidgets('does not offer to open the bank already in use', (tester) async {

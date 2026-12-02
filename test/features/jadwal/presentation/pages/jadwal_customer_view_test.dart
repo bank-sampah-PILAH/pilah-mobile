@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,8 @@ import 'package:pilah_mobile/features/jadwal/presentation/pages/jadwal_page.dart
 import 'package:pilah_mobile/features/jadwal/presentation/providers/jadwal_provider.dart';
 import 'package:pilah_mobile/features/jadwal/presentation/widgets/jadwal_calendar.dart';
 import '../../../../support/jadwal_provider_support.dart';
+
+import '../../../../support/fake_analytics_client.dart';
 
 void main() {
   testWidgets('wide customer agenda reuses the web header and side calendar',
@@ -200,10 +203,12 @@ void main() {
 
   testWidgets('the locked screen leads to the banks the nasabah does have',
       (tester) async {
+    final analytics = FakeAnalyticsClient();
     await _pumpCustomer(
       tester,
       const JadwalLocked('Keanggotaan dan bank sampah harus aktif.'),
       membershipId: 'membership-a',
+      analytics: analytics,
     );
 
     await tester.tap(find.text('Bank sampah saya'));
@@ -213,6 +218,8 @@ void main() {
     // the button has to actually go there rather than just say so.
     expect(_lastLocation, ApprovalBankSampahListPage.route);
     expect(find.text('Bank Sampah Saya'), findsOneWidget);
+    expect(analytics.events.single.name, 'bank_saya_dibuka');
+    expect(analytics.events.single.properties, {'sumber': 'jadwal'});
   });
 }
 
@@ -233,6 +240,7 @@ Future<TestJadwalNotifier> _pumpCustomer(
     required DateTime endDate,
   })? onLoadCalendarDates,
   String? membershipId,
+  FakeAnalyticsClient? analytics,
 }) async {
   final notifier = TestJadwalNotifier(
     repository: UnusedJadwalRepository(),
@@ -263,7 +271,11 @@ Future<TestJadwalNotifier> _pumpCustomer(
   addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [jadwalProvider.overrideWith(() => notifier)],
+      overrides: [
+        jadwalProvider.overrideWith(() => notifier),
+        if (analytics != null)
+          analyticsClientProvider.overrideWithValue(analytics),
+      ],
       child: MaterialApp.router(routerConfig: router),
     ),
   );

@@ -420,6 +420,27 @@ void main() {
     });
   });
 
+  testWidgets('opening Bank sampah saya from Beranda is noted', (tester) async {
+    final analytics = FakeAnalyticsClient();
+    await pumpHome(
+      tester,
+      _HomeRepository(null, const []),
+      memberships: [membershipRow('membership-a')],
+      analytics: analytics,
+      extraRoutes: {
+        ApprovalBankSampahListPage.route: (_, __) =>
+            const Scaffold(body: Text('daftar bank')),
+      },
+    );
+
+    await tester.tap(find.text('Bank sampah saya'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('daftar bank'), findsOneWidget);
+    expect(analytics.events.single.name, 'bank_saya_dibuka');
+    expect(analytics.events.single.properties, {'sumber': 'kartu_beranda'});
+  });
+
   testWidgets('Bank sampah saya replaces the standalone bank action',
       (tester) async {
     await pumpHome(
