@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/analytics/browse_analytics.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/transaksi/analytics/riwayat_analytics.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +24,18 @@ class PencairanHistoryTab extends ConsumerStatefulWidget {
 }
 
 class _PencairanHistoryTabState extends ConsumerState<PencairanHistoryTab> {
+  late final BrowseAnalytics _browse = BrowseAnalytics(
+      ref.read(analyticsClientProvider),
+      area: 'riwayat_pencairan');
+
+  /// Notes the list coming in, which is one visit to it. It has no pages.
+  void _noteList(RiwayatPencairanState? before, RiwayatPencairanState now) {
+    if (before?.status != RiwayatStatus.loaded &&
+        now.status == RiwayatStatus.loaded) {
+      _browse.shown(count: now.items.length);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -37,6 +50,7 @@ class _PencairanHistoryTabState extends ConsumerState<PencairanHistoryTab> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(riwayatPencairanProvider, _noteList);
     final state = ref.watch(riwayatPencairanProvider);
     final notifier = ref.read(riwayatPencairanProvider.notifier);
     return AppRefreshIndicator(
@@ -79,6 +93,7 @@ class _PencairanHistoryTabState extends ConsumerState<PencairanHistoryTab> {
                 onTap: () {
                   riwayatDetailOpened(
                       ref.read(analyticsClientProvider), 'pencairan');
+                  _browse.opened(position: state.items.indexOf(item) + 1);
                   showNasabahPencairanDetailSheet(context, item);
                 },
               ),
