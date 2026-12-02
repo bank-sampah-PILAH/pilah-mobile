@@ -5,6 +5,8 @@ import 'package:pilah_mobile/core/bases/widgets/app_refresh_indicator.dart';
 import 'package:pilah_mobile/design/constants/form_style.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_consent_provider.dart';
+import 'package:pilah_mobile/features/analytics/presentation/widgets/analytics_consent_card.dart';
 import 'package:pilah_mobile/features/beranda/data/nasabah_repository.dart';
 import 'package:pilah_mobile/features/beranda/presentation/widgets/nasabah_resource.dart';
 import 'package:pilah_mobile/services/di.dart';
@@ -411,6 +413,14 @@ class _ProfileBodyState extends State<_ProfileBody> {
               : _ProfileDetailsCard(identity: _identity),
           const SizedBox(height: 24),
           const MyRolesSection(),
+          // Only where it applies, so a hidden card leaves no gap.
+          Consumer(
+              builder: (context, ref, _) =>
+                  ref.watch(analyticsToggleVisibleProvider)
+                      ? const Padding(
+                          padding: EdgeInsets.only(top: 24),
+                          child: AnalyticsConsentCard())
+                      : const SizedBox.shrink()),
           const SizedBox(height: 24),
           _LogoutCard(onLogout: widget.onLogout),
         ],
