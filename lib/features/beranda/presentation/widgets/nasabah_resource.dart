@@ -1,9 +1,9 @@
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/widgets/bank_membership_panel.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/analytics/bank_saya_analytics.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_activity_card.dart';
-import 'package:pilah_mobile/features/bank_sampah_approval/presentation/pages/approval_bank_sampah_list_page.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_card.dart';
 import 'package:pilah_mobile/features/beranda/data/nasabah_repository.dart';
 import 'package:pilah_mobile/core/utils/formatter/currency_formatter.dart';
@@ -91,7 +91,8 @@ class NasabahResourceState<T> extends State<NasabahResource<T>>
                 child: Text(choice.bankName)),
           if (apiError?.statusCode == 403)
             TextButton(
-              onPressed: () => context.push(ApprovalBankSampahListPage.route),
+              onPressed: () => showBankMembershipPanel(context,
+                  from: MyBanksEntryPoint.lockedNotice),
               child: const Text('Bank sampah saya'),
             )
           else

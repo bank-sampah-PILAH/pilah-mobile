@@ -1,3 +1,5 @@
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/widgets/bank_membership_panel.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/analytics/bank_saya_analytics.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
@@ -24,7 +26,6 @@ import 'package:pilah_mobile/design/layout/master_detail_layout.dart';
 import 'package:pilah_mobile/design/constants/form_style.dart';
 import 'package:pilah_mobile/design/widgets/app_field_label.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_page_app_bar.dart';
-import 'package:pilah_mobile/features/bank_sampah_approval/presentation/pages/approval_bank_sampah_list_page.dart';
 import 'package:pilah_mobile/features/jadwal/domain/entities/jadwal_entity.dart';
 import 'package:pilah_mobile/features/jadwal/domain/entities/jadwal_status.dart';
 import 'package:pilah_mobile/features/jadwal/presentation/providers/jadwal_provider.dart';
@@ -822,8 +823,8 @@ class _LockedMessage extends StatelessWidget {
                   label: 'Bank sampah saya',
                   variant: AppButtonVariant.text,
                   icon: Icons.fact_check_outlined,
-                  onPressed: () =>
-                      context.push(ApprovalBankSampahListPage.route),
+                  onPressed: () => showBankMembershipPanel(context,
+                      from: MyBanksEntryPoint.schedule),
                 ),
             ],
           ),

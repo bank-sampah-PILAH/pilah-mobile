@@ -1,3 +1,5 @@
+import 'package:pilah_mobile/features/bank_sampah_approval/analytics/bank_saya_analytics.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -200,6 +202,8 @@ class ApprovalBankSampahDetailView extends ConsumerWidget {
       );
       return;
     }
+    activeBankChanged(
+        ref.read(analyticsClientProvider), ActiveBankSource.applicationDetail);
     AppNotification.showSuccess(
       context,
       title: 'Bank Aktif Diubah',
