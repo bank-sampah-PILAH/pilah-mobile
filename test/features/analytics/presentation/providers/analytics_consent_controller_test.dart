@@ -575,6 +575,37 @@ void main() {
     });
   });
 
+  group('an account that switches role while being recorded', () {
+    test('has the new role registered, without being announced again',
+        () async {
+      await AnalyticsConsentStore(storage).grant('u1');
+      final container = containerForTest();
+      await container.read(analyticsConsentProvider.future);
+      client.log.clear();
+      client.registered.clear();
+
+      auth.setStateForTest(_signedInAs('nasabah'));
+      await container.read(analyticsConsentProvider.future);
+
+      expect(client.registered, [
+        {'peran': 'nasabah'},
+      ]);
+      // The same person carries on: the app was not opened a second time.
+      expect(client.log, ['register']);
+      expect(tracker.reported, 1);
+    });
+
+    test('has nothing registered when they were never recorded', () async {
+      final container = containerForTest();
+      await container.read(analyticsConsentProvider.future);
+
+      auth.setStateForTest(_signedInAs('nasabah'));
+      await container.read(analyticsConsentProvider.future);
+
+      expect(client.log, isEmpty);
+    });
+  });
+
   group('only a pengurus or a nasabah can agree', () {
     test('a Super Admin who reaches the switch is not recorded or identified',
         () async {
