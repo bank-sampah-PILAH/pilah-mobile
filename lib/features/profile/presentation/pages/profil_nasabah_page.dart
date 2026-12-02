@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/analytics/analytics_client.dart';
 import 'package:pilah_mobile/features/profile/analytics/profile_analytics.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/profile/presentation/widgets/my_roles_section.dart';
@@ -275,6 +276,7 @@ class _ProfileBodyState extends State<_ProfileBody> {
   late final _alamatCtrl = TextEditingController(text: _identity.alamat);
   late String _jenisKelamin = _identity.jenisKelamin;
   DateTime? _tanggalLahir;
+  ProfileEditTracking? _tracking;
 
   @override
   void initState() {
@@ -284,6 +286,7 @@ class _ProfileBodyState extends State<_ProfileBody> {
 
   @override
   void dispose() {
+    _noteClosed();
     _namaCtrl.dispose();
     _noHpCtrl.dispose();
     _alamatCtrl.dispose();
@@ -298,17 +301,34 @@ class _ProfileBodyState extends State<_ProfileBody> {
     _tanggalLahir = _identity.tanggalLahir;
   }
 
-  void _startEdit() => setState(() {
-        _resetFields();
-        _editing = true;
-        _error = null;
-      });
+  AnalyticsClient get _analytics =>
+      ProviderScope.containerOf(context, listen: false)
+          .read(analyticsClientProvider);
 
-  void _cancel() => setState(() {
-        _resetFields();
-        _editing = false;
-        _error = null;
-      });
+  /// Told while the fields still hold what was typed. Nothing is noted when no
+  /// edit is open, or when the one that was has been saved.
+  void _noteClosed() => _tracking?.closed(
+      changed: _changedFields(_namaCtrl.text.trim(), _noHpCtrl.text.trim(),
+              _alamatCtrl.text.trim())
+          .length);
+
+  void _startEdit() {
+    _tracking = ProfileEditTracking(_analytics);
+    setState(() {
+      _resetFields();
+      _editing = true;
+      _error = null;
+    });
+  }
+
+  void _cancel() {
+    _noteClosed();
+    setState(() {
+      _resetFields();
+      _editing = false;
+      _error = null;
+    });
+  }
 
   bool _sameDate(DateTime? a, DateTime? b) =>
       a == null && b == null ||
@@ -352,8 +372,9 @@ class _ProfileBodyState extends State<_ProfileBody> {
     final noHp = _noHpCtrl.text.trim();
     final alamat = _alamatCtrl.text.trim();
     final changed = _changedFields(nama, noHp, alamat);
-    final analytics = ProviderScope.containerOf(context, listen: false)
-        .read(analyticsClientProvider);
+    final analytics = _analytics;
+    final tracking = _tracking;
+    tracking?.sending();
     try {
       final updated = await di<NasabahRepository>().updateProfile(
         nama: nama != _identity.name ? nama : null,
@@ -365,6 +386,7 @@ class _ProfileBodyState extends State<_ProfileBody> {
             : _tanggalLahir,
         alamat: alamat != _identity.alamat ? alamat : null,
       );
+      tracking?.saved();
       if (changed.isNotEmpty) profileSettingsSaved(analytics, changed);
       if (!mounted) return;
       setState(() {
@@ -374,18 +396,21 @@ class _ProfileBodyState extends State<_ProfileBody> {
       });
       _resetFields();
     } on NasabahApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _error = e.message;
-      });
+      tracking?.sendFailed(e.statusCode);
+      _showSaveError(e.message);
     } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _error = 'Perubahan gagal disimpan. Periksa koneksi dan coba lagi.';
-      });
+      tracking?.sendFailed(null);
+      _showSaveError(
+          'Perubahan gagal disimpan. Periksa koneksi dan coba lagi.');
     }
+  }
+
+  void _showSaveError(String message) {
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _error = message;
+    });
   }
 
   @override
