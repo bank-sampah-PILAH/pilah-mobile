@@ -305,6 +305,26 @@ class _DaftarBank extends StatelessWidget {
     return metrics.pixels >= metrics.maxScrollExtent - _ambangMuat;
   }
 
+  Widget _tile(int index) {
+    final bank = loaded.items[index];
+    final kelompokBaru = bank.dalamRadius != null &&
+        (index == 0 || loaded.items[index - 1].dalamRadius != bank.dalamRadius);
+    if (!kelompokBaru) return _BankTile(bank: bank);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (index == 0 && bank.dalamRadius == false) ...[
+          const Text('Dalam radius'),
+          const Text('Tidak ada bank sampah dalam radius.'),
+          const SizedBox(height: 12),
+        ],
+        Text(bank.dalamRadius == true ? 'Dalam radius' : 'Di luar radius'),
+        const SizedBox(height: 8),
+        _BankTile(bank: bank),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<CariBankCubit>();
@@ -361,26 +381,7 @@ class _DaftarBank extends StatelessWidget {
                 ),
               );
             }
-            final bank = loaded.items[index];
-            final kelompokBaru = bank.dalamRadius != null &&
-                (index == 0 ||
-                    loaded.items[index - 1].dalamRadius != bank.dalamRadius);
-            if (!kelompokBaru) return _BankTile(bank: bank);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (index == 0 && bank.dalamRadius == false) ...[
-                  const Text('Dalam radius'),
-                  const Text('Tidak ada bank sampah dalam radius.'),
-                  const SizedBox(height: 12),
-                ],
-                Text(bank.dalamRadius == true
-                    ? 'Dalam radius'
-                    : 'Di luar radius'),
-                const SizedBox(height: 8),
-                _BankTile(bank: bank),
-              ],
-            );
+            return _tile(index);
           },
         ),
       ),
