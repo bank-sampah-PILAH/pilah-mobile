@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/widgets/peta_bank_view.dart';
 import 'package:pilah_mobile/features/map/presentation/widgets/location_service.dart';
 import 'package:pilah_mobile/features/onboarding/domain/entities/onboarding_entities.dart';
@@ -21,6 +23,27 @@ void main() {
     di.allowReassignment = true;
     di.registerSingleton<LocationService>(location);
     addTearDown(() => di.unregister<LocationService>());
+  });
+
+  testWidgets('the map is hidden from the screen recording', (tester) async {
+    // It is drawn around where the user is.
+    when(() => location.currentLocation()).thenAnswer((_) async => null);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PetaBankView(
+            banks: const [],
+            tileLayerBuilder: () => _noTilesMap,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+        find.ancestor(
+            of: find.byType(FlutterMap), matching: find.byType(HideInReplay)),
+        findsOneWidget);
   });
 
   testWidgets('a tiny viewport forces a low zoom, so two banks cluster',
