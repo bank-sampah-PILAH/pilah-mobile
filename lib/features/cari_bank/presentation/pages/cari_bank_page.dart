@@ -9,7 +9,7 @@ import 'package:pilah_mobile/core/bases/widgets/empty_view.dart';
 import 'package:pilah_mobile/core/bases/widgets/skeleton_list_item.dart';
 import 'package:pilah_mobile/core/utils/formatter/jarak_formatter.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
-import 'package:pilah_mobile/design/widgets/app_back_header.dart';
+import 'package:pilah_mobile/design/layout/app_page_header.dart';
 import 'package:pilah_mobile/design/constants/nasabah_style.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/cubit/cari_bank_cubit.dart';
@@ -85,9 +85,9 @@ class _CariBankViewState extends State<CariBankView> {
         backgroundColor: Colors.white,
         body: Column(
           children: [
-            const AppBackHeader(
-              title: 'Cari Bank Sampah',
-              backKey: Key('cari_bank_kembali'),
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: AppPageHeader(title: 'Cari Bank Sampah'),
             ),
             if (!petaTersedia) const _PetaTidakTersedia(),
             Padding(

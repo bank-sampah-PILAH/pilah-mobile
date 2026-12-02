@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:pilah_mobile/design/widgets/app_back_header.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/cubit/cari_bank_cubit.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/cubit/cari_bank_state.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/pages/cari_bank_page.dart';
@@ -41,7 +42,8 @@ void main() {
     addTearDown(TileHealth.instance.pulihkan);
   });
 
-  Future<void> pump(WidgetTester tester) => pumpRouted(
+  Future<void> pump(WidgetTester tester, {Size size = const Size(600, 1200)}) =>
+      pumpRouted(
         tester,
         CariBankPage(
           // A tile layer that draws nothing: no network tile is ever fetched
@@ -49,12 +51,26 @@ void main() {
           tileLayerBuilder: () => const SizedBox.shrink(),
         ),
         extraRoutes: ['/cari-bank-sampah/detail'],
-        size: const Size(600, 1200),
+        size: size,
       );
 
   Future<void> keModePeta(WidgetTester tester) async {
     await tester.tap(find.text('Peta'));
     await tester.pump();
+  }
+
+  for (final size in [const Size(390, 844), const Size(1280, 900)]) {
+    testWidgets('shows the title without a back button at $size',
+        (tester) async {
+      api.on('GET', _directory, json: bankSampahPage(const [], count: 0));
+
+      await pump(tester, size: size);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cari Bank Sampah'), findsOneWidget);
+      expect(find.byType(AppBackHeader), findsNothing);
+      expect(find.byKey(const Key('cari_bank_kembali')), findsNothing);
+    });
   }
 
   testWidgets('shows the loaded rows', (tester) async {
@@ -416,7 +432,7 @@ void main() {
     expect(find.text('Bank Garis'), findsOneWidget);
 
     // The page closes its cubit on pop; the next open must not reuse it.
-    await tester.tap(find.byKey(const Key('cari_bank_kembali')));
+    router.pop();
     await tester.pumpAndSettle();
     expect(find.byType(CariBankPage), findsNothing);
 
