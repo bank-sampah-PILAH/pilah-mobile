@@ -6,11 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:pilah_mobile/core/client/network_exception.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/pencairan/domain/model/pencairan.dart';
 import 'package:pilah_mobile/features/pencairan/domain/model/riwayat_pencairan_filter.dart';
 import 'package:pilah_mobile/features/pencairan/domain/use_cases/pencairan_use_cases.dart';
 import 'package:pilah_mobile/features/pencairan/presentation/providers/riwayat_pencairan_provider.dart';
 import 'package:pilah_mobile/features/pencairan/presentation/widgets/pencairan_history_tab.dart';
+
+import '../../../support/fake_analytics_client.dart';
 
 class _MockUseCases extends Mock implements PencairanUseCases {}
 
@@ -44,10 +47,13 @@ void main() {
         .thenAnswer((_) async => Right([_row()]));
   });
 
-  Future<void> pumpView(WidgetTester tester) async {
+  Future<void> pumpView(WidgetTester tester,
+      {FakeAnalyticsClient? analytics}) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          if (analytics != null)
+            analyticsClientProvider.overrideWithValue(analytics),
           riwayatPencairanProvider.overrideWith(
             () => RiwayatPencairanNotifier(useCases),
           ),
@@ -106,6 +112,20 @@ void main() {
     expect(find.text('Rp 50.000'), findsOneWidget);
     expect(find.text('Edit Pencairan'), findsNothing);
     expect(find.text('Riwayat Perubahan'), findsNothing);
+  });
+
+  testWidgets('opening a payout is noted, with no word of what is in it',
+      (tester) async {
+    final analytics = FakeAnalyticsClient();
+    await pumpView(tester, analytics: analytics);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Pencairan'));
+    await tester.pumpAndSettle();
+
+    expect(analytics.events.single.name, 'riwayat_detail_dibuka');
+    expect(
+        analytics.events.single.properties, {'jenis_aktivitas': 'pencairan'});
   });
 
   testWidgets('renders multiple payouts in the history list', (tester) async {
