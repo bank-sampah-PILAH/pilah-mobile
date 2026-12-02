@@ -110,18 +110,21 @@ class ProfileNotifier extends Notifier<ProfileState> {
           inviteError: inviteError,
           isChangingTeam: state.isChangingTeam,
         );
-        // Another lead may have promoted or demoted this user. Sync the
-        // session only when the roster identifies them and disagrees with it.
-        final ownRows = team.where((member) => member.isCurrentUser);
-        if (syncSession && ownRows.length == 1) {
-          final auth = ref.read(authenticationProvider);
-          if (auth is Authenticated &&
-              auth.authEntity.isPrimaryPengelola != ownRows.single.isPrimary) {
-            unawaited(ref.read(authenticationProvider.notifier).refreshUser());
-          }
-        }
+        if (syncSession) _syncSessionWithTeam(team);
       },
     );
+  }
+
+  /// Another lead may have promoted or demoted this user. Sync only when the
+  /// roster identifies them and disagrees with the current session.
+  void _syncSessionWithTeam(List<TeamMember> team) {
+    final ownRows = team.where((member) => member.isCurrentUser);
+    if (ownRows.length != 1) return;
+    final auth = ref.read(authenticationProvider);
+    if (auth is Authenticated &&
+        auth.authEntity.isPrimaryPengelola != ownRows.single.isPrimary) {
+      unawaited(ref.read(authenticationProvider.notifier).refreshUser());
+    }
   }
 
   /// Persists the WhatsApp template. Returns `null` on success, otherwise the
