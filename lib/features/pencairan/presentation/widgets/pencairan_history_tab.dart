@@ -1,3 +1,5 @@
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
+import 'package:pilah_mobile/features/transaksi/analytics/riwayat_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_refresh_indicator.dart';
@@ -74,7 +76,11 @@ class _PencairanHistoryTabState extends ConsumerState<PencairanHistoryTab> {
                 subtitle: item.bankSampahNama,
                 amount: nasabahRupiah(item.nominal.toString()),
                 isWithdrawal: true,
-                onTap: () => showNasabahPencairanDetailSheet(context, item),
+                onTap: () {
+                  riwayatDetailOpened(
+                      ref.read(analyticsClientProvider), 'pencairan');
+                  showNasabahPencairanDetailSheet(context, item);
+                },
               ),
           if (state.status == RiwayatStatus.loading && state.items.isEmpty)
             const Padding(

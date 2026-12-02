@@ -2,6 +2,8 @@ import 'package:pilah_mobile/design/layout/adaptive_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pilah_mobile/design/constants/nasabah_style.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
+import 'package:pilah_mobile/features/transaksi/analytics/riwayat_analytics.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_card.dart';
 import 'package:pilah_mobile/features/beranda/presentation/widgets/nasabah_resource.dart';
@@ -39,6 +41,7 @@ class _RiwayatNasabahPageState extends ConsumerState<RiwayatNasabahPage> {
   }
 
   void _showDetail(BuildContext context, String activityId) {
+    riwayatDetailOpened(ref.read(analyticsClientProvider), 'setoran');
     final notifier = ref.read(riwayatHistoryProvider.notifier);
     showAdaptiveSurface<void>(
       context,
