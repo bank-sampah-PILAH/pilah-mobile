@@ -65,6 +65,7 @@ class _HomeSessionState extends ConsumerState<_HomeSession>
     with WidgetsBindingObserver {
   Future<void> Function()? _reload;
   Future<void> Function()? _reloadSchedule;
+  late final HomeLoadTimer _loadTimer;
 
   Future<void> _refresh() async {
     await Future.wait([
@@ -77,6 +78,7 @@ class _HomeSessionState extends ConsumerState<_HomeSession>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _loadTimer = HomeLoadTimer(ref.read(analyticsClientProvider));
   }
 
   @override
@@ -187,8 +189,10 @@ class _HomeSessionState extends ConsumerState<_HomeSession>
                         ActiveMembershipScope(
                           builder: (context, membership) =>
                               NasabahResource<NasabahHome>(
-                            load: () => widget.repository.home(
-                              membershipId: membership.id,
+                            load: () => _loadTimer.home(
+                              widget.repository.home(
+                                membershipId: membership.id,
+                              ),
                             ),
                             onSelect: membership.select,
                             registerReload: (reload) => _reload = reload,
@@ -218,8 +222,9 @@ class _HomeSessionState extends ConsumerState<_HomeSession>
                                 ),
                                 const SizedBox(height: 8),
                                 NasabahResource<JadwalEntity?>(
-                                  load: () =>
-                                      _loadNearestSchedule(home.membershipId),
+                                  load: () => _loadTimer.schedule(
+                                    _loadNearestSchedule(home.membershipId),
+                                  ),
                                   registerReload: (reload) =>
                                       _reloadSchedule = reload,
                                   builder: (context, schedule) {

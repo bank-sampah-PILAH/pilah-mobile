@@ -356,7 +356,8 @@ void main() {
     /// What was captured, as `name sumber`.
     List<String> captured(FakeAnalyticsClient analytics) => [
           for (final event in analytics.events)
-            '${event.name} ${event.properties['sumber']}',
+            if (event.name != 'beranda_dimuat')
+              '${event.name} ${event.properties['sumber']}',
         ];
 
     Future<void> backHome(WidgetTester tester, String shown) async {
@@ -443,8 +444,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('daftar bank'), findsOneWidget);
-    expect(analytics.events.single.name, 'bank_saya_dibuka');
-    expect(analytics.events.single.properties, {'sumber': 'kartu_beranda'});
+    final opened = analytics.events
+        .where((event) => event.name != 'beranda_dimuat')
+        .single;
+    expect(opened.name, 'bank_saya_dibuka');
+    expect(opened.properties, {'sumber': 'kartu_beranda'});
   });
 
   testWidgets('Bank sampah saya replaces the standalone bank action',
