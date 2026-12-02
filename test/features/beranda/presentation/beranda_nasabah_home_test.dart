@@ -61,6 +61,12 @@ class _HomeRepository extends PreviewNasabahRepository {
   }
 }
 
+class _FailingHomeRepository extends PreviewNasabahRepository {
+  @override
+  Future<NasabahHome> home({String? membershipId}) async =>
+      throw const NasabahApiException('offline');
+}
+
 void main() {
   late TestAuthenticationNotifier auth;
   late _JadwalRepository jadwal;
@@ -465,6 +471,54 @@ void main() {
     await pumpHome(tester, _HomeRepository(null, const []));
 
     expect(find.text('offline'), findsOneWidget);
+  });
+
+  group('how long the home took is noted once', () {
+    List<Map<String, Object>> loads(FakeAnalyticsClient analytics) => [
+          for (final event in analytics.events)
+            if (event.name == 'beranda_dimuat') event.properties,
+        ];
+
+    testWidgets('with nothing failed, and not again on a reload',
+        (tester) async {
+      final analytics = FakeAnalyticsClient();
+      await pumpHome(tester, _HomeRepository(null, const []),
+          analytics: analytics);
+
+      expect(loads(analytics), [
+        {'durasi_muat_detik': 0, 'jumlah_bagian_gagal': 0},
+      ]);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(loads(analytics), hasLength(1));
+    });
+
+    testWidgets('with the schedule counted as failed', (tester) async {
+      when(() => jadwal.getJadwal(
+          page: 1,
+          date: null,
+          membershipId: any(named: 'membershipId'))).thenAnswer(
+        (_) async => Left(GeneralException(message: 'offline')),
+      );
+      final analytics = FakeAnalyticsClient();
+      await pumpHome(tester, _HomeRepository(null, const []),
+          analytics: analytics);
+
+      expect(loads(analytics), [
+        {'durasi_muat_detik': 0, 'jumlah_bagian_gagal': 1},
+      ]);
+    });
+
+    testWidgets('with the home itself failed', (tester) async {
+      final analytics = FakeAnalyticsClient();
+      await pumpHome(tester, _FailingHomeRepository(), analytics: analytics);
+
+      expect(loads(analytics), [
+        {'durasi_muat_detik': 0, 'jumlah_bagian_gagal': 1},
+      ]);
+    });
   });
 
   testWidgets('the home draws no Pengumuman section', (tester) async {
