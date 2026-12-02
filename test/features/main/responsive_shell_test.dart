@@ -210,7 +210,8 @@ void main() {
           find.text('Bantu kami meningkatkan pengalaman Anda'), findsNothing);
     });
 
-    testWidgets('a nasabah is never asked', (tester) async {
+    testWidgets('a nasabah is asked too, and nothing starts before they answer',
+        (tester) async {
       await mountShell(tester,
           role: 'nasabah',
           window: const Size(390, 844),
@@ -218,7 +219,7 @@ void main() {
           extraOverrides: analytics());
 
       expect(
-          find.text('Bantu kami meningkatkan pengalaman Anda'), findsNothing);
+          find.text('Bantu kami meningkatkan pengalaman Anda'), findsOneWidget);
       expect(client.calls, isNot(contains('start')));
     });
   });
