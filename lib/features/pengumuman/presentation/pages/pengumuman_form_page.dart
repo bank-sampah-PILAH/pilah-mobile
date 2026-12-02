@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pilah_mobile/core/router/pushed_page_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
 import 'package:pilah_mobile/core/client/network_exception.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
@@ -47,7 +48,7 @@ class PengumumanFormPage extends StatelessWidget {
         });
         return _PengumumanFormBody(existing: existing, onClose: onClose);
       },
-    );
+    ).heatmapPushed('form-pengumuman', route: PengumumanFormPage.route);
   }
 }
 

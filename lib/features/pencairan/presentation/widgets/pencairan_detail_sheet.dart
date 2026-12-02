@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
 import 'pencairan_detail_flow.dart';
 import 'package:pilah_mobile/core/utils/formatter/wa_template_renderer.dart';
@@ -229,7 +230,8 @@ class PencairanDetailSheet extends StatelessWidget {
         ],
       ],
     );
-    return embedded ? content : AppSheetContainer(child: content);
+    return (embedded ? content : AppSheetContainer(child: content))
+        .heatmapLabel('detail-pencairan');
   }
 }
 

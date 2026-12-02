@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
 import 'package:pilah_mobile/design/constants/nasabah_style.dart';
 import 'package:pilah_mobile/features/riwayat/presentation/pages/nasabah_pdf_preview_page.dart';
@@ -41,8 +42,10 @@ class NasabahPdfPreviewButton extends ConsumerWidget {
     final navigator = Navigator.of(context, rootNavigator: true);
     final pushed = navigator.push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            NasabahPdfPreviewPage(export: export, viewer: previewViewer),
+        builder: heatmapPanel(
+            'pratinjau-setoran',
+            (_) =>
+                NasabahPdfPreviewPage(export: export, viewer: previewViewer)),
       ),
     );
     await loading.dismiss();

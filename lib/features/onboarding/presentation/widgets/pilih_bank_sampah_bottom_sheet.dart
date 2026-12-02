@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/design/layout/dialog_surface.dart';
 import 'package:flutter/material.dart';
@@ -48,7 +49,10 @@ class _PilihBankSampahBottomSheetState
         .toList();
     final selected = await Navigator.of(context, rootNavigator: true)
         .push<BankSampahDirectoryEntity>(MaterialPageRoute(
-      builder: (_) => BandingkanBankPage(eligibleBanks: eligible),
+      builder: heatmapPanel(
+        'bandingkan-bank-sampah',
+        (_) => BandingkanBankPage(eligibleBanks: eligible),
+      ),
     ));
     if (!mounted || selected == null) return;
     setState(() => _loadState = _LoadState.loading);
@@ -162,7 +166,7 @@ class _PilihBankSampahBottomSheetState
           ],
         ),
       ),
-    );
+    ).heatmapLabel('pilih-bank-sampah');
   }
 
   Widget _buildBody() {

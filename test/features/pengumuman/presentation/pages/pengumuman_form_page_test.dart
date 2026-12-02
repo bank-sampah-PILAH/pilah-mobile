@@ -344,7 +344,9 @@ void main() {
         bankSampahId: 'bank-1',
         judul: 'Judul',
         isi: 'Isi',
-        terbitPada: DateTime.now().add(const Duration(days: 30)),
+        // Always ahead of the clock: the form refuses a schedule in the past, so a
+        // fixed date only holds until that moment has gone by.
+        terbitPada: DateTime.now().add(const Duration(days: 1)),
         status: 'terjadwal',
       ),
     );

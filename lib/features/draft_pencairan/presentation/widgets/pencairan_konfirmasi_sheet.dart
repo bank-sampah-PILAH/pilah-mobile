@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/design/layout/picker_presentation.dart';
@@ -94,7 +95,7 @@ Future<bool> showPencairanKonfirmasi(
           ),
         ],
       ),
-    ),
+    ).heatmapLabel('konfirmasi-pencairan'),
   );
   return hasil == true;
 }
