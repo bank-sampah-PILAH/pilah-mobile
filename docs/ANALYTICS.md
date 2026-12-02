@@ -303,6 +303,24 @@ do not use that prefix. Pages opened with `push` (bank detail, price comparison,
 
 A first application, from the waiting screen, is only seen being started.
 
+### Lists
+
+`BrowseAnalytics` follows a visit to a list that grows. Every first page starts
+a new `alur_id`; `area` is `riwayat_setoran`, `riwayat_pencairan` or
+`cari_bank`.
+
+| Event | Properties |
+|---|---|
+| `jelajah_dimulai` | `jumlah_hasil_kelas` of the first page (history) or of all matches (bank search) |
+| `jelajah_dimuat_lagi` | `halaman_ke` |
+| `jelajah_item_dibuka` | `posisi_hasil_kelas`, `durasi_detik` since the first page, `halaman_ke` |
+
+Read them per `alur_id`: a visit with no `jelajah_item_dibuka` opened nothing.
+The bank search also sends the `pencarian_*` events (`area = cari_bank`); filter
+the pengurus search insights by `area` as well as `peran`. Not followed yet:
+the schedule and notification lists, and the search boxes in "Bank sampah saya"
+and in the price comparison.
+
 ## Reading the results
 
 The dashboard guide, and how to build funnels and retention from these events,
