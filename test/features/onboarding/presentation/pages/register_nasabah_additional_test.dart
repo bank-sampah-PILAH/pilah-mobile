@@ -5,12 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:pilah_mobile/core/router/root_navigator_key.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/onboarding/data/datasources/onboarding_remote_data_source.dart';
 import 'package:pilah_mobile/features/onboarding/domain/entities/onboarding_entities.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/pages/register_nasabah_screen.dart';
 
 import '../../../../support/auth_support.dart';
+import '../../../../support/fake_analytics_client.dart';
 import '../../../../support/onboarding_support.dart';
 import '../../../../support/pump_app.dart';
 
@@ -66,8 +68,10 @@ void main() {
   late Future<bool?> pushed;
   late _MockOnboardingDataSource dataSource;
   late ProviderContainer container;
+  late FakeAnalyticsClient analytics;
 
   setUp(() {
+    analytics = FakeAnalyticsClient();
     auth = authNotifierIn(AuthenticationInitial());
     dataSource = _MockOnboardingDataSource();
     container = buildOnboardingContainer(dataSource);
@@ -103,6 +107,7 @@ void main() {
         child: withAuthenticationProvider(
           auth,
           MaterialApp.router(routerConfig: router),
+          overrides: [analyticsClientProvider.overrideWithValue(analytics)],
         ),
       ),
     );
@@ -282,6 +287,83 @@ void main() {
 
       expect(find.text('Bank sampah wajib dipilih'), findsOneWidget);
       verifyNever(() => dataSource.registerNasabah(any()));
+    });
+  });
+
+  group('what happens to a form that is not sent', () {
+    List<String> noted() => [
+          for (final event in analytics.events)
+            '${event.name} ${event.properties['alasan'] ?? event.properties['langkah_terakhir']}',
+        ];
+
+    Future<void> leave(WidgetTester tester) async {
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> pickBankB(WidgetTester tester) async {
+      await tester.tap(find.text('Tap untuk pilih bank sampah'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bank Sampah Mawar'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('left before a bank was chosen', (tester) async {
+      await pumpFromList(tester);
+      await leave(tester);
+
+      expect(noted(), ['pengajuan_bank_dibatalkan belum_pilih']);
+      expect(analytics.events.single.properties['durasi_detik'], 0);
+    });
+
+    testWidgets('left with a bank chosen', (tester) async {
+      await pumpFromList(tester);
+      await pickBankB(tester);
+      await leave(tester);
+
+      expect(noted(), ['pengajuan_bank_dibatalkan sudah_pilih']);
+    });
+
+    testWidgets('sent without a bank, then refused by the server',
+        (tester) async {
+      when(() => dataSource.registerNasabah(any()))
+          .thenAnswer((_) async => throw _refusal(_duplicate));
+      await pumpFromList(tester);
+
+      await tester.tap(find.text('Ajukan Pendaftaran'));
+      await tester.pumpAndSettle();
+      await pickBankB(tester);
+      await tester.tap(find.text('Ajukan Pendaftaran'));
+      await pumpToast(tester);
+      await settleToasts(tester);
+      await leave(tester);
+
+      expect(noted(), [
+        'pengajuan_bank_gagal bank_belum_dipilih',
+        'pengajuan_bank_gagal ditolak_server',
+        'pengajuan_bank_dibatalkan sudah_pilih',
+      ]);
+    });
+
+    testWidgets('one that is sent is not a cancel', (tester) async {
+      when(() => dataSource.registerNasabah(any())).thenAnswer(
+          (_) async => const OnboardingResult(nextStep: 'nasabah_dashboard'));
+      await pumpFromList(tester);
+      await pickBankB(tester);
+      await tester.tap(find.text('Ajukan Pendaftaran'));
+      await pumpToast(tester);
+      await settleToasts(tester);
+
+      expect(analytics.events, isEmpty);
+    });
+
+    testWidgets('a pengurus adding the Nasabah role is not followed',
+        (tester) async {
+      auth = authNotifierIn(Authenticated(authEntity: account()));
+      await pumpFromList(tester);
+      await tester.pumpWidget(const SizedBox());
+
+      expect(analytics.events, isEmpty);
     });
   });
 
