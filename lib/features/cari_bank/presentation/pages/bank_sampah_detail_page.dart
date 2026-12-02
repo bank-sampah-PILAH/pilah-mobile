@@ -126,6 +126,15 @@ class _IsiDetail extends StatelessWidget {
       children: [
         _Header(detail: detail),
         const SizedBox(height: 8),
+        if (!detail.isActive)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Bank sampah ini saat ini tidak aktif.',
+              key: const Key('detail_bank_tidak_aktif'),
+              style: NasabahStyle.text(14, color: NasabahStyle.muted),
+            ),
+          ),
         _row('Kota', detail.kota),
         _row('Alamat', detail.alamat),
         if (detail.lokasi != null)
@@ -162,7 +171,7 @@ class _IsiDetail extends StatelessWidget {
           )
         else
           ...detail.layanan.map(_LayananBaris.new),
-        if (detail.layanan.isNotEmpty)
+        if (detail.isActive && detail.layanan.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: AppButton(
@@ -256,9 +265,9 @@ class _Header extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              const Align(
+              Align(
                 alignment: Alignment.centerLeft,
-                child: CustomStatusBadge(isActive: true),
+                child: CustomStatusBadge(isActive: detail.isActive),
               ),
             ],
           ),

@@ -20,6 +20,7 @@ abstract class CariBankRemoteDataSource {
     double? longitude,
     double? radiusKm,
     String? sort,
+    bool includeInactive = false,
   });
   Future<BankSampahDetailEntity> detail(String id);
 }
@@ -39,6 +40,7 @@ class CariBankRemoteDataSourceImpl implements CariBankRemoteDataSource {
     double? longitude,
     double? radiusKm,
     String? sort,
+    bool includeInactive = false,
   }) async {
     final response = await networkService.get(
       Endpoints.bankSampahDirectory,
@@ -53,6 +55,7 @@ class CariBankRemoteDataSourceImpl implements CariBankRemoteDataSource {
         if (radiusKm != null) 'include_nearby': 'true',
         if (radiusKm != null) 'page_size': '40',
         if (sort != null && sort.isNotEmpty) 'sort': sort,
+        if (includeInactive) 'include_inactive': 'true',
       },
     );
     final envelope = response.data as Map<String, dynamic>;
@@ -69,8 +72,10 @@ class CariBankRemoteDataSourceImpl implements CariBankRemoteDataSource {
 
   @override
   Future<BankSampahDetailEntity> detail(String id) async {
-    final response =
-        await networkService.get('${Endpoints.bankSampahDirectory}/$id');
+    final response = await networkService.get(
+      '${Endpoints.bankSampahDirectory}/$id',
+      queryParams: {'include_inactive': 'true'},
+    );
     final json = response.data as Map<String, dynamic>;
     return BankSampahDetailEntity.fromJson(json);
   }

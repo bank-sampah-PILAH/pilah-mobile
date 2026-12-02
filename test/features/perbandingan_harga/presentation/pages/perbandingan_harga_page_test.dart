@@ -30,6 +30,7 @@ class _PendingDirectory implements CariBankRemoteDataSource {
     double? longitude,
     double? radiusKm,
     String? sort,
+    bool includeInactive = false,
   }) {
     requests.add(q);
     if (q.isEmpty) {

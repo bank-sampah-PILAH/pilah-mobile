@@ -156,6 +156,7 @@ class CariBankCubit extends Cubit<CariBankState> {
         longitude: _gunakanLokasi ? _pusat?.longitude : null,
         radiusKm: _gunakanLokasi ? _radiusKm : null,
         sort: _gunakanLokasi ? 'distance' : null,
+        includeInactive: true,
       ),
       mapper: (value) => value as CariBankPage,
     );
@@ -188,6 +189,7 @@ class CariBankCubit extends Cubit<CariBankState> {
         longitude: _gunakanLokasi ? _pusat?.longitude : null,
         radiusKm: _gunakanLokasi ? _radiusKm : null,
         sort: _gunakanLokasi ? 'distance' : null,
+        includeInactive: true,
       ),
       mapper: (value) => value as CariBankPage,
     );

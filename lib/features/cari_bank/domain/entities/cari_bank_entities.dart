@@ -46,9 +46,10 @@ class BankSampahDetailEntity {
   final String alamat;
   final String kota;
 
-  /// Backend enum: `active`, `pending`, `rejected`. A directory-listed bank is
-  /// always `active`, so this mainly serves as the detail header's badge.
+  /// Approval status (`active`, `pending`, or `rejected`), separate from
+  /// whether the approved bank is currently operating.
   final String status;
+  final bool isActive;
   final String fotoLogo;
 
   /// Parsed when the bank has coordinates (PIL-326); null otherwise.
@@ -61,6 +62,7 @@ class BankSampahDetailEntity {
     required this.alamat,
     required this.kota,
     required this.status,
+    this.isActive = true,
     required this.fotoLogo,
     required this.layanan,
     this.lokasi,
@@ -73,6 +75,7 @@ class BankSampahDetailEntity {
         alamat: (json['alamat'] as String?) ?? '',
         kota: (json['kota'] as String?) ?? '',
         status: json['status']?.toString() ?? '',
+        isActive: (json['is_active'] as bool?) ?? true,
         fotoLogo: (json['foto_logo'] as String?) ?? '',
         lokasi: parseLokasi(json['latitude'], json['longitude']),
         layanan: (json['layanan'] as List<dynamic>? ?? const [])

@@ -44,6 +44,20 @@ void main() {
     expect(find.text('Rp 2.000/kg'), findsOneWidget);
   });
 
+  testWidgets('explains when a bank is inactive', (tester) async {
+    api.on('GET', _detail,
+        json: bankDetailJson(
+          isActive: false,
+          layanan: [layananJson('K-1', 'Kardus', '1500.00')],
+        ));
+    await pumpRouted(tester, const BankSampahDetailPage(bankSampahId: 'b1'),
+        size: const Size(600, 1200));
+    await tester.pumpAndSettle();
+    expect(find.text('Bank sampah ini saat ini tidak aktif.'), findsOneWidget);
+    expect(find.byKey(const Key('detail_bank_bandingkan_harga')), findsNothing);
+    expect(api.last.query['include_inactive'], 'true');
+  });
+
   testWidgets('a failing detail shows the message with a retry',
       (tester) async {
     api.on('GET', _detail, status: 404, json: {'detail': 'Tidak ditemukan.'});
