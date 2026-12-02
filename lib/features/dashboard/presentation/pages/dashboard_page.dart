@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
-import 'package:pilah_mobile/design/layout/adaptive_surface.dart';
+import 'package:pilah_mobile/design/layout/picker_presentation.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/design/layout/content_frame.dart';
 import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
@@ -103,9 +103,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
     }
   }
 
-  Future<void> _showLokasiPrompt(String bankNama) => showAdaptiveSurface<void>(
-        context,
-        builder: (_) => _LokasiPromptSheet(bankNama: bankNama),
+  Future<void> _showLokasiPrompt(String bankNama) =>
+      showAdaptiveConfirmation<void>(
+        context: context,
+        builder: (_, __) => _LokasiPromptSheet(bankNama: bankNama),
       );
 
   /// Refetches everything the dashboard renders. The header's bank sampah name
@@ -281,45 +282,42 @@ class _LokasiPromptSheetState extends State<_LokasiPromptSheet> {
   @override
   Widget build(BuildContext context) {
     final picked = _picked;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Icon(Icons.location_on_outlined, size: 32),
-          const SizedBox(height: 12),
-          Text(
-            'Lengkapi lokasi bank sampah',
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
-                ?.copyWith(fontWeight: AppFontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${widget.bankNama} belum memasang titik lokasi di peta. Nasabah '
-            'yang mencari bank sampah belum dapat menemukannya di peta.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 16),
-          AppButton(
-            key: const Key('prompt_pilih_peta'),
-            // After a failed save the pick is kept, so the same button
-            // retries it instead of asking for the point again.
-            label: picked == null ? 'Pilih di Peta' : 'Simpan Lokasi',
-            expand: false,
-            onPressed: _onPressed,
-          ),
-          const SizedBox(height: 8),
-          AppButton(
-            label: 'Nanti',
-            variant: AppButtonVariant.text,
-            expand: false,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Icon(Icons.location_on_outlined, size: 32),
+        const SizedBox(height: 12),
+        Text(
+          'Lengkapi lokasi bank sampah',
+          style: Theme.of(context)
+              .textTheme
+              .titleMedium
+              ?.copyWith(fontWeight: AppFontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '${widget.bankNama} belum memasang titik lokasi di peta. Nasabah '
+          'yang mencari bank sampah belum dapat menemukannya di peta.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 16),
+        AppButton(
+          key: const Key('prompt_pilih_peta'),
+          // After a failed save the pick is kept, so the same button
+          // retries it instead of asking for the point again.
+          label: picked == null ? 'Pilih di Peta' : 'Simpan Lokasi',
+          expand: false,
+          onPressed: _onPressed,
+        ),
+        const SizedBox(height: 8),
+        AppButton(
+          label: 'Nanti',
+          variant: AppButtonVariant.text,
+          expand: false,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
     );
   }
 }
