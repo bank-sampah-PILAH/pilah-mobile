@@ -107,6 +107,7 @@ class BankSampahDirectoryEntity {
   /// Distance from the search origin, as the backend's `jarak_km` string
   /// (PIL-314); present only in coordinate+radius search mode.
   final String? jarakKm;
+  final bool? dalamRadius;
 
   const BankSampahDirectoryEntity({
     required this.id,
@@ -116,6 +117,7 @@ class BankSampahDirectoryEntity {
     this.lokasi,
     required this.fotoLogo,
     this.jarakKm,
+    this.dalamRadius,
   });
 
   factory BankSampahDirectoryEntity.fromJson(Map<String, dynamic> json) =>
@@ -127,6 +129,7 @@ class BankSampahDirectoryEntity {
         lokasi: parseLokasi(json['latitude'], json['longitude']),
         fotoLogo: (json['foto_logo'] as String?) ?? '',
         jarakKm: (json['jarak_km'] as String?),
+        dalamRadius: json['dalam_radius'] as bool?,
       );
 }
 

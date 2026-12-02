@@ -32,6 +32,7 @@ Map<String, dynamic> bankRow(
   double? latitude,
   double? longitude,
   String? jarakKm,
+  bool? dalamRadius,
 }) =>
     {
       'id': id,
@@ -41,6 +42,7 @@ Map<String, dynamic> bankRow(
       if (latitude != null) 'latitude': '$latitude',
       if (longitude != null) 'longitude': '$longitude',
       if (jarakKm != null) 'jarak_km': jarakKm,
+      if (dalamRadius != null) 'dalam_radius': dalamRadius,
     };
 
 /// A `GET /bank-sampah/{id}` detail body with layanan.

@@ -227,9 +227,11 @@ class _CariBankBody extends StatelessWidget {
     if (loaded.items.isEmpty) {
       return EmptyView(
         title: 'Bank Tidak Ditemukan',
-        subtitle: loaded.searchQuery.isEmpty
-            ? 'Belum ada bank sampah terdaftar.'
-            : 'Tidak ada bank yang cocok dengan pencarian.',
+        subtitle: loaded.dalamRadiusKm != null
+            ? 'Tidak ada bank sampah dengan lokasi yang tersedia.'
+            : loaded.searchQuery.isEmpty
+                ? 'Belum ada bank sampah terdaftar.'
+                : 'Tidak ada bank yang cocok dengan pencarian.',
         icon: Icons.search_off,
       );
     }
@@ -359,7 +361,26 @@ class _DaftarBank extends StatelessWidget {
                 ),
               );
             }
-            return _BankTile(bank: loaded.items[index]);
+            final bank = loaded.items[index];
+            final kelompokBaru = bank.dalamRadius != null &&
+                (index == 0 ||
+                    loaded.items[index - 1].dalamRadius != bank.dalamRadius);
+            if (!kelompokBaru) return _BankTile(bank: bank);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (index == 0 && bank.dalamRadius == false) ...[
+                  const Text('Dalam radius'),
+                  const Text('Tidak ada bank sampah dalam radius.'),
+                  const SizedBox(height: 12),
+                ],
+                Text(bank.dalamRadius == true
+                    ? 'Dalam radius'
+                    : 'Di luar radius'),
+                const SizedBox(height: 8),
+                _BankTile(bank: bank),
+              ],
+            );
           },
         ),
       ),

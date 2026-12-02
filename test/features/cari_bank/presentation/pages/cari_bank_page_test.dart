@@ -90,12 +90,53 @@ void main() {
     expect(find.text('Bogor · Jl. Bank Mawar'), findsOneWidget);
   });
 
+  testWidgets('groups nearby banks inside and outside the selected radius',
+      (tester) async {
+    api.on('GET', _directory,
+        json: bankSampahPage([
+          bankRow('b1', 'Bank Dekat', dalamRadius: true),
+          bankRow('b2', 'Bank Jauh', dalamRadius: false),
+        ]));
+    await pump(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Dalam radius'), findsOneWidget);
+    expect(find.text('Di luar radius'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Bank Dekat')).dy,
+        lessThan(tester.getTopLeft(find.text('Di luar radius')).dy));
+  });
+
+  testWidgets('explains an empty radius before showing nearby alternatives',
+      (tester) async {
+    api.on('GET', _directory,
+        json: bankSampahPage([
+          bankRow('b2', 'Bank Jauh', dalamRadius: false),
+        ]));
+    await pump(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Tidak ada bank sampah dalam radius.'), findsOneWidget);
+    expect(find.text('Di luar radius'), findsOneWidget);
+    expect(find.text('Bank Jauh'), findsOneWidget);
+  });
+
   testWidgets('an empty result shows the not-found note', (tester) async {
     api.on('GET', _directory, json: bankSampahPage(const [], count: 0));
 
     await pump(tester);
     await tester.pumpAndSettle();
     expect(find.text('Bank Tidak Ditemukan'), findsOneWidget);
+  });
+
+  testWidgets(
+      'an empty location result explains no bank locations are available',
+      (tester) async {
+    api.on('GET', _directory, json: bankSampahPage(const [], count: 0));
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await cubit.pilihDariPeta((latitude: -6.36, longitude: 106.82));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Tidak ada bank sampah dengan lokasi yang tersedia.'),
+        findsOneWidget);
   });
 
   testWidgets('a failing load shows the message with a retry', (tester) async {

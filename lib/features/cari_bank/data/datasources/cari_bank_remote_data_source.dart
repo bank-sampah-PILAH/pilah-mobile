@@ -50,6 +50,8 @@ class CariBankRemoteDataSourceImpl implements CariBankRemoteDataSource {
         if (latitude != null) 'latitude': '$latitude',
         if (longitude != null) 'longitude': '$longitude',
         if (radiusKm != null) 'radius_km': '$radiusKm',
+        if (radiusKm != null) 'include_nearby': 'true',
+        if (radiusKm != null) 'page_size': '40',
         if (sort != null && sort.isNotEmpty) 'sort': sort,
       },
     );
