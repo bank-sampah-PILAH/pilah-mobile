@@ -220,8 +220,9 @@ void main() {
     expect(find.text('089900001111'), findsOneWidget);
     expect(find.text('Simpan Perubahan'), findsNothing);
     // The names of the fields that changed, never what was typed in them.
-    expect(analytics.events.single.name, 'profil_pengaturan_disimpan');
-    expect(analytics.events.single.properties, {
+    expect(analytics.events.map((event) => event.name),
+        ['profil_ubah_dimulai', 'profil_pengaturan_disimpan']);
+    expect(analytics.events.last.properties, {
       'bidang_diubah': ['nomor_hp']
     });
   });
@@ -248,7 +249,7 @@ void main() {
     await tester.tap(find.text('Simpan Perubahan'));
     await tester.pumpAndSettle();
 
-    expect(analytics.events.single.properties, {
+    expect(analytics.events.last.properties, {
       'bidang_diubah': ['alamat', 'nama', 'jenis_kelamin', 'tanggal_lahir']
     });
   });
@@ -262,7 +263,8 @@ void main() {
     await tester.tap(find.text('Simpan Perubahan'));
     await tester.pumpAndSettle();
 
-    expect(analytics.events, isEmpty);
+    expect(
+        analytics.events.map((event) => event.name), ['profil_ubah_dimulai']);
   });
 
   testWidgets(
@@ -302,6 +304,61 @@ void main() {
     expect(find.text('Simpan Perubahan'), findsNothing);
     expect(find.text('081234567890'), findsOneWidget);
     expect(repository.updateCalls, isEmpty);
+  });
+
+  group('what happens to an edit that is not saved', () {
+    List<String> names() => [for (final event in analytics.events) event.name];
+
+    Future<void> press(WidgetTester tester, String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> startAndType(WidgetTester tester) async {
+      await open(tester);
+      await tester.tap(find.byTooltip('Ubah profil'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.widgetWithText(TextField, '081234567890'), '0899');
+    }
+
+    testWidgets('Batal says it was given up, and how much had changed',
+        (tester) async {
+      await startAndType(tester);
+      await press(tester, 'Batal');
+
+      expect(names(), ['profil_ubah_dimulai', 'profil_ubah_dibatalkan']);
+      expect(analytics.events.last.properties,
+          {'durasi_detik': 0, 'jumlah_bidang_diubah': 1});
+    });
+
+    testWidgets('leaving the page with the form open counts the same',
+        (tester) async {
+      await startAndType(tester);
+      await tester.pumpWidget(const SizedBox());
+
+      expect(names(), ['profil_ubah_dimulai', 'profil_ubah_dibatalkan']);
+    });
+
+    testWidgets('a refused save says so, and the later save is not a cancel',
+        (tester) async {
+      await startAndType(tester);
+      repository.failNextUpdateWith =
+          const NasabahApiException('Tidak valid.', statusCode: 400);
+      await press(tester, 'Simpan Perubahan');
+      await press(tester, 'Simpan Perubahan');
+      await tester.pumpWidget(const SizedBox());
+
+      expect(names(), [
+        'profil_ubah_dimulai',
+        'profil_ubah_gagal',
+        'profil_pengaturan_disimpan',
+      ]);
+      expect(analytics.events[1].properties,
+          {'durasi_detik': 0, 'http_status': 400});
+    });
   });
 
   testWidgets('memilih tanggal lahir lalu menyimpan mengirimnya',
@@ -359,7 +416,9 @@ void main() {
     expect(
         find.text('Perubahan gagal disimpan. Periksa koneksi dan coba lagi.'),
         findsOneWidget);
-    expect(analytics.events, isEmpty);
+    expect(analytics.events.map((event) => event.name),
+        ['profil_ubah_dimulai', 'profil_ubah_gagal']);
+    expect(analytics.events.last.properties, {'durasi_detik': 0});
   });
 
   testWidgets('tanggal lahir yang tidak diubah tidak ikut dikirim',
