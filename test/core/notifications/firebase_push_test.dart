@@ -315,8 +315,13 @@ void main() {
 
     expect(api.requests.where((request) => request.method == 'GET').length, 2);
     // Both ways in came from a push: the tapped one and the one on screen.
-    expect([for (final event in analytics.events) event.properties['via']],
-        ['push', 'push']);
+    expect([
+      for (final event in analytics.events)
+        if (event.name == 'notifikasi_dibuka') event.properties['via'],
+    ], [
+      'push',
+      'push'
+    ]);
   });
 
   test('the production provider constructs push services from the container',
