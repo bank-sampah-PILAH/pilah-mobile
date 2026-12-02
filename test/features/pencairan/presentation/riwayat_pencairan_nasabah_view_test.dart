@@ -123,9 +123,19 @@ void main() {
     await tester.tap(find.text('Pencairan'));
     await tester.pumpAndSettle();
 
-    expect(analytics.events.single.name, 'riwayat_detail_dibuka');
-    expect(
-        analytics.events.single.properties, {'jenis_aktivitas': 'pencairan'});
+    final opened = analytics.events
+        .singleWhere((event) => event.name == 'riwayat_detail_dibuka');
+    expect(opened.properties, {'jenis_aktivitas': 'pencairan'});
+
+    final list = [
+      for (final event in analytics.events)
+        if (event.name.startsWith('jelajah_')) event
+    ];
+    expect([for (final event in list) event.name],
+        ['jelajah_dimulai', 'jelajah_item_dibuka']);
+    expect(list.first.properties['area'], 'riwayat_pencairan');
+    expect(list.first.properties['jumlah_hasil_kelas'], '1_5');
+    expect(list.last.properties['posisi_hasil_kelas'], '1');
   });
 
   testWidgets('renders multiple payouts in the history list', (tester) async {
