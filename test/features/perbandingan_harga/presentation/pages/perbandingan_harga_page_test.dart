@@ -26,9 +26,7 @@ class _PendingDirectory implements CariBankRemoteDataSource {
     String q = '',
     String kota = '',
     int page = 1,
-    double? latitude,
-    double? longitude,
-    double? radiusKm,
+    CariBankLocation? location,
     String? sort,
     bool includeInactive = false,
   }) {
