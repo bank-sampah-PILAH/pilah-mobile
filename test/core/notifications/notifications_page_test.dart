@@ -309,6 +309,25 @@ void main() {
     expect(find.text('Bersihkan'), findsOneWidget);
   });
 
+  testWidgets('opens where there is no provider scope, noting nothing',
+      (tester) async {
+    final api = StubApi();
+    api.on('GET', '/api/v1/notifications/', json: notificationPage([]));
+    di.registerSingleton<NetworkService>(api.network);
+    addTearDown(() => di.unregister<NetworkService>());
+
+    await tester.pumpWidget(MaterialApp(
+        home: Builder(
+            builder: (context) => TextButton(
+                onPressed: () => NotificationsPage.open(context),
+                child: const Text('Open')))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Belum ada notifikasi.'), findsOneWidget);
+  });
+
   testWidgets('opens the notification history endpoint', (tester) async {
     final api = StubApi();
     api.on('GET', '/api/v1/notifications/',
