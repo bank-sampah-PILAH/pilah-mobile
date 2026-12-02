@@ -277,6 +277,32 @@ compare before and after a change. The Android SDK sends `$app_version` itself.
 Heatmaps are filed under route patterns, so on the shared routes the clicks of
 both roles land on one heatmap.
 
+## Nasabah events
+
+Besides `app_dibuka` and `$screen`, which every user sends. Names starting with
+`nasabah_` are what a pengurus does *to* a nasabah, so a nasabah's own events
+do not use that prefix. Pages opened with `push` (bank detail, price comparison,
+"Bank sampah saya") are not seen by `$screen`; their events are how they show.
+
+| Event | Properties | Sent when |
+|---|---|---|
+| `tabungan_dibuka` | `sumber`: `kartu_saldo`, `lihat_semua`, `navigasi` | Tabungan is opened |
+| `kalender_jadwal_dibuka` | `sumber`: `kartu_beranda`, `lihat_semua`, `navigasi` | Jadwal is opened |
+| `riwayat_filter_diubah` | `jenis_filter=tipe`, `nilai_kelas` | Setoran/Pencairan tab changes |
+| `riwayat_detail_dibuka` | `jenis_aktivitas` | a setoran or payout detail is opened |
+| `riwayat_diekspor` | `format=pdf`, `berhasil` | the report is prepared |
+| `laporan_diunduh` | `format` | Unduh is pressed on the report |
+| `bank_saya_dibuka` | `sumber` | "Bank sampah saya" is opened |
+| `bank_pic_dihubungi` | `sumber` | the bank's call button is pressed |
+| `bank_aktif_diganti` | `sumber` | another bank is made active |
+| `pengajuan_bank_dimulai`, `pengajuan_bank_dikirim` | `sumber` | the application form is opened, and closes as sent |
+| `perbandingan_dibuka` | `sumber` | a price comparison is opened |
+| `perbandingan_bank_ditambah` | `jumlah_dipilih` | a bank is added to it |
+| `notifikasi_dibuka` | `via`: `lonceng`, `push` | the notification list is opened (any role) |
+| `profil_pengaturan_disimpan` | `bidang_diubah` | the profile is saved (field names only) |
+
+A first application, from the waiting screen, is only seen being started.
+
 ## Reading the results
 
 The dashboard guide, and how to build funnels and retention from these events,
