@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:pilah_mobile/core/utils/formatter/currency_formatter.dart';
+import 'package:pilah_mobile/core/utils/formatter/jarak_formatter.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
@@ -13,12 +15,16 @@ import 'package:pilah_mobile/design/widgets/app_back_header.dart';
 import 'package:pilah_mobile/features/cari_bank/data/datasources/cari_bank_remote_data_source.dart';
 import 'package:pilah_mobile/features/cari_bank/domain/entities/cari_bank_entities.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/pages/bank_sampah_detail_page.dart';
+import 'package:pilah_mobile/features/map/presentation/widgets/location_service.dart';
 import 'package:pilah_mobile/features/onboarding/domain/entities/onboarding_entities.dart';
 import 'package:pilah_mobile/services/di.dart';
 
 /// Compare the services and current prices of up to three active banks.
 class BandingkanBankPage extends StatefulWidget {
-  const BandingkanBankPage({super.key});
+  const BandingkanBankPage({super.key, this.initialBank});
+
+  /// A bank already viewed by the user, ready to compare with another one.
+  final BankSampahDetailEntity? initialBank;
 
   @override
   State<BandingkanBankPage> createState() => _BandingkanBankPageState();
@@ -40,11 +46,36 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
   String _query = '';
   bool _pickerOpen = false;
   Timer? _searchDelay;
+  Lokasi? _userLocation;
+  bool _loadingLocation = true;
 
   @override
   void initState() {
     super.initState();
+    final initial = widget.initialBank;
+    if (initial != null) {
+      _selected.add(BankSampahDirectoryEntity(
+        id: initial.id,
+        nama: initial.nama,
+        alamat: initial.alamat,
+        kota: initial.kota,
+        lokasi: initial.lokasi,
+        fotoLogo: initial.fotoLogo,
+      ));
+      _details[initial.id] = initial;
+      _pickerOpen = true;
+    }
     _loadOptions();
+    _loadLocation();
+  }
+
+  Future<void> _loadLocation() async {
+    final location = await di<LocationService>().currentLocation();
+    if (!mounted) return;
+    setState(() {
+      _userLocation = location;
+      _loadingLocation = false;
+    });
   }
 
   @override
@@ -377,6 +408,10 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
               ..._selected.map((bank) => _tableCell(
                   Text('${bank.kota} · ${bank.alamat}', style: _bodyStyle))),
             ]),
+            TableRow(children: [
+              _tableCell(_distanceHeading()),
+              ..._selected.map((bank) => _tableCell(_distance(bank))),
+            ]),
             if (codes.isEmpty)
               TableRow(children: [
                 _tableCell(const Text('Layanan', style: _bodyStyle)),
@@ -396,11 +431,65 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
       Column(
         children: [
           _mobileRow('Lokasi', null),
+          _mobileDistance(),
           if (codes.isEmpty) _mobileRow('Layanan', null, services: true),
           ...codes
               .map((code) => _mobileRow(jenis[code]!, code, services: true)),
         ],
       );
+
+  Widget _distanceHeading() => const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Jarak dari lokasi Anda', style: _bodyStyle),
+          Text('Jarak garis lurus', style: _captionStyle),
+        ],
+      );
+
+  Widget _mobileDistance() => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: AppColors.border),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _distanceHeading(),
+          const SizedBox(height: AppSpacing.sm),
+          ..._selected.map((bank) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: _bankHeading(bank)),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(child: _distance(bank)),
+                    ]),
+              )),
+        ]),
+      );
+
+  Widget _distance(BankSampahDirectoryEntity bank) {
+    if (_loadingLocation) {
+      return const Text('Mencari lokasi Anda...', style: _captionStyle);
+    }
+    final origin = _userLocation;
+    if (origin == null) {
+      return const Text('Lokasi Anda tidak tersedia', style: _captionStyle);
+    }
+    final destination = _details[bank.id]?.lokasi ?? bank.lokasi;
+    if (destination == null) {
+      return const Text('Lokasi bank tidak tersedia', style: _captionStyle);
+    }
+    final meters = Geolocator.distanceBetween(origin.latitude, origin.longitude,
+        destination.latitude, destination.longitude);
+    final distance = meters < 1000
+        ? '${(meters / 10).round() * 10} m'
+        : formatJarakId(meters / 1000);
+    return Text(distance, style: _bodyStyle);
+  }
 
   Widget _mobileRow(String title, String? code, {bool services = false}) =>
       Container(

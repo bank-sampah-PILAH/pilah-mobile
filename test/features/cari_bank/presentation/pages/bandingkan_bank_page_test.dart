@@ -1,19 +1,35 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pilah_mobile/features/cari_bank/data/datasources/cari_bank_remote_data_source.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/pages/bandingkan_bank_page.dart';
 import 'package:pilah_mobile/services/di.dart';
+import 'package:pilah_mobile/features/map/presentation/widgets/location_service.dart';
 
 import '../../../../support/cari_bank_support.dart';
 import '../../../../support/pump_app.dart';
 import '../../../../support/stub_api.dart';
 
+class _TestLocationService extends LocationService {
+  Lokasi? location;
+  Completer<Lokasi?>? pending;
+  @override
+  Future<Lokasi?> currentLocation() =>
+      pending?.future ?? Future.value(location);
+}
+
 void main() {
   late StubApi api;
+  late _TestLocationService location;
   const directory = '/api/v1/bank-sampah';
 
   setUp(() {
     api = StubApi();
+    location = _TestLocationService();
+    di.allowReassignment = true;
+    di.registerSingleton<LocationService>(location);
+    addTearDown(() => di.unregister<LocationService>());
     di.allowReassignment = true;
     di.registerSingleton<CariBankRemoteDataSource>(
         CariBankRemoteDataSourceImpl(api.network));
@@ -163,6 +179,7 @@ void main() {
     await choose(tester, 'b2');
     expect(find.byTooltip('Tampilkan pilihan bank'), findsOneWidget);
     expect(find.text('Hasil perbandingan'), findsOneWidget);
+    expect(find.text('Lokasi Anda tidak tersedia'), findsNWidgets(2));
     expect(find.text('Botol'), findsOneWidget);
     expect(find.text('Rp 1.500/kg'), findsOneWidget);
     expect(find.text('Tidak diterima'), findsOneWidget);
@@ -192,5 +209,40 @@ void main() {
     await choose(tester, 'b2');
     expect(find.text('Tidak ada layanan'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compares straight-line distances in meters and kilometers',
+      (tester) async {
+    location.pending = Completer<Lokasi?>();
+    api.on('GET', directory,
+        json: bankSampahPage([
+          bankRow('b1', 'Bank Dekat', latitude: 0, longitude: 0.0005),
+          bankRow('b2', 'Bank Jauh', latitude: 0, longitude: 0.01),
+          bankRow('b3', 'Bank Hampir Satu Kilometer',
+              latitude: 0, longitude: 0.0089),
+          bankRow('b4', 'Bank Tanpa Lokasi'),
+        ]));
+    for (final id in ['b1', 'b2', 'b3', 'b4']) {
+      api.on('GET', '$directory/$id',
+          json: bankDetailJson()
+            ..['id'] = id
+            ..remove('latitude')
+            ..remove('longitude'));
+    }
+    await showPage(tester);
+    await choose(tester, 'b1');
+    await choose(tester, 'b2');
+    expect(find.text('Mencari lokasi Anda...'), findsNWidgets(2));
+    location.pending!.complete((latitude: 0.0, longitude: 0.0));
+    await tester.pumpAndSettle();
+    expect(find.text('Jarak garis lurus'), findsOneWidget);
+    expect(find.text('60 m'), findsOneWidget);
+    expect(find.text('1.1 km'), findsOneWidget);
+    await choose(tester, 'b3');
+    expect(find.text('990 m'), findsOneWidget);
+    await tester.tap(find.byTooltip('Hapus Bank Hampir Satu Kilometer'));
+    await tester.pumpAndSettle();
+    await choose(tester, 'b4');
+    expect(find.text('Lokasi bank tidak tersedia'), findsOneWidget);
   });
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
-import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/core/client/api_call.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/core/bases/widgets/custom_status_badge.dart';
@@ -15,7 +14,7 @@ import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/features/cari_bank/data/datasources/cari_bank_remote_data_source.dart';
 import 'package:pilah_mobile/features/cari_bank/domain/entities/cari_bank_entities.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/pages/bank_lokasi_map_page.dart';
-import 'package:pilah_mobile/features/perbandingan_harga/presentation/pages/perbandingan_harga_page.dart';
+import 'package:pilah_mobile/features/cari_bank/presentation/pages/bandingkan_bank_page.dart';
 import 'package:pilah_mobile/services/di.dart';
 
 /// Detail layanan satu bank sampah (PIL-308): profil, status, koordinat, dan
@@ -177,20 +176,11 @@ class _IsiDetail extends StatelessWidget {
             child: AppButton(
               key: const Key('detail_bank_bandingkan_harga'),
               label: 'Bandingkan Harga',
-              onPressed: () {
-                final layanan = detail.layanan.first;
-                // Route through the router (registered for this page); the
-                // seed record carries the jenis + asal-bank fields.
-                context.push(
-                  PerbandinganHargaPage.route,
-                  extra: PerbandinganSeed(
-                    jenisSampahId: layanan.id,
-                    bankAsalId: detail.id,
-                    bankAsalNama: detail.nama,
-                    layananAsal: detail.layanan,
-                  ),
-                );
-              },
+              onPressed: () => Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => BandingkanBankPage(initialBank: detail),
+                ),
+              ),
             ),
           ),
       ],
