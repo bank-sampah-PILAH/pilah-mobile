@@ -12,6 +12,7 @@ import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/layout/content_frame.dart';
 import 'package:pilah_mobile/design/widgets/app_back_header.dart';
+import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/features/cari_bank/data/datasources/cari_bank_remote_data_source.dart';
 import 'package:pilah_mobile/features/cari_bank/domain/entities/cari_bank_entities.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/pages/bank_sampah_detail_page.dart';
@@ -21,10 +22,13 @@ import 'package:pilah_mobile/services/di.dart';
 
 /// Compare the services and current prices of up to three active banks.
 class BandingkanBankPage extends StatefulWidget {
-  const BandingkanBankPage({super.key, this.initialBank});
+  const BandingkanBankPage({super.key, this.initialBank, this.eligibleBanks});
 
   /// A bank already viewed by the user, ready to compare with another one.
   final BankSampahDetailEntity? initialBank;
+
+  /// When opened from registration, only these banks can be compared or chosen.
+  final List<BankSampahDirectoryEntity>? eligibleBanks;
 
   @override
   State<BandingkanBankPage> createState() => _BandingkanBankPageState();
@@ -52,6 +56,7 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
   @override
   void initState() {
     super.initState();
+    _pickerOpen = widget.eligibleBanks != null;
     final initial = widget.initialBank;
     if (initial != null) {
       _selected.add(BankSampahDirectoryEntity(
@@ -86,6 +91,19 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
   }
 
   Future<void> _loadOptions({bool more = false}) async {
+    final eligible = widget.eligibleBanks;
+    if (eligible != null) {
+      final query = _query.toLowerCase();
+      setState(() {
+        _options = eligible
+            .where((bank) =>
+                bank.nama.toLowerCase().contains(query) ||
+                bank.kota.toLowerCase().contains(query))
+            .toList();
+        _loading = false;
+      });
+      return;
+    }
     final generation = ++_generation;
     final page = more ? _page + 1 : 1;
     setState(() {
@@ -376,6 +394,29 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
       const Text('Harga ditampilkan sesuai informasi terbaru dari setiap bank.',
           style: _captionStyle),
       const SizedBox(height: AppSpacing.md),
+      if (widget.eligibleBanks != null) ...[
+        const Text(
+            'Pilih bank untuk kembali ke pendaftaran. Pengajuan belum dikirim.',
+            style: _bodyStyle),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: _selected
+              .map((bank) => AppButton(
+                    key: Key('bandingkan_gunakan_${bank.id}'),
+                    label: 'Pilih ${bank.nama}',
+                    variant: AppButtonVariant.outlined,
+                    size: AppButtonSize.compact,
+                    expand: false,
+                    onPressed: _details[bank.id]?.isActive == true
+                        ? () => Navigator.of(context).pop(bank)
+                        : null,
+                  ))
+              .toList(),
+        ),
+        const SizedBox(height: AppSpacing.md),
+      ],
       LayoutBuilder(builder: (context, constraints) {
         return constraints.maxWidth < 600
             ? _mobileComparison(jenis, codes)
