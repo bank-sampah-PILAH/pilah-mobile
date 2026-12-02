@@ -24,13 +24,19 @@ class _AnalyticsConsentPromptState
   @override
   void initState() {
     super.initState();
-    ref.listenManual<bool>(
-      analyticsNeedsPromptProvider,
-      (_, needsPrompt) {
-        if (needsPrompt) _ask();
-      },
-      fireImmediately: true,
-    );
+    // Reading the providers can recompute them, from what they held for
+    // whoever was signed in before, and that must not happen while widgets are
+    // still being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.listenManual<bool>(
+        analyticsNeedsPromptProvider,
+        (_, needsPrompt) {
+          if (needsPrompt) _ask();
+        },
+        fireImmediately: true,
+      );
+    });
   }
 
   Future<void> _ask() async {
