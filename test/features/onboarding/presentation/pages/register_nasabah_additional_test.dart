@@ -9,6 +9,8 @@ import 'package:pilah_mobile/features/authentication/presentation/states/authent
 import 'package:pilah_mobile/features/onboarding/data/datasources/onboarding_remote_data_source.dart';
 import 'package:pilah_mobile/features/onboarding/domain/entities/onboarding_entities.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/pages/register_nasabah_screen.dart';
+import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
+import 'package:pilah_mobile/design/widgets/app_button.dart';
 
 import '../../../../support/auth_support.dart';
 import '../../../../support/onboarding_support.dart';
@@ -119,6 +121,24 @@ void main() {
     expect(find.text('Ajukan bank sampah baru'), findsOneWidget);
     expect(find.text('Profil Diri'), findsNothing);
     expect(find.byTooltip('Keluar'), findsNothing);
+  });
+
+  testWidgets('centers the application form on desktop and keeps phone margins',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.reset);
+    await pumpFromList(tester);
+    final button = find.widgetWithText(AppButton, 'Ajukan Pendaftaran');
+    final desktop = tester.getRect(button);
+    expect(desktop.width, lessThanOrEqualTo(LayoutBreakpoint.formMaxWidth));
+    expect(desktop.center.dx, closeTo(720, 1));
+
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    final phone = tester.getRect(button);
+    expect(phone.left, closeTo(16, 1));
+    expect(phone.right, closeTo(374, 1));
   });
 
   testWidgets('an existing membership does not lock the form', (tester) async {
