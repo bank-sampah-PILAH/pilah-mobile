@@ -344,7 +344,7 @@ void main() {
         bankSampahId: 'bank-1',
         judul: 'Judul',
         isi: 'Isi',
-        terbitPada: DateTime(2026, 12, 1, 9),
+        terbitPada: DateTime.now().add(const Duration(days: 30)),
         status: 'terjadwal',
       ),
     );
