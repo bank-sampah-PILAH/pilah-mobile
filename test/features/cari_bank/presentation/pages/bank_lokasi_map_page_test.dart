@@ -59,7 +59,7 @@ void main() {
     expect(find.text('Bank Depok Hijau'), findsOneWidget);
   });
 
-  testWidgets('Buka di Maps fires the geo: deeplink carrying point and label',
+  testWidgets('Buka di Maps opens Google Maps at the bank coordinates',
       (tester) async {
     await pump(tester);
 
@@ -69,11 +69,11 @@ void main() {
     final captured =
         verify(() => launcher.launchUrl(captureAny(), captureAny())).captured;
     final uri = Uri.parse(captured[0] as String);
-    expect(uri.scheme, 'geo');
-    expect(
-      uri.queryParameters['q'],
-      '-6.362829,106.828655(Bank Depok Hijau)',
-    );
+    expect(uri.scheme, 'https');
+    expect(uri.host, 'www.google.com');
+    expect(uri.path, '/maps/search/');
+    expect(uri.queryParameters['api'], '1');
+    expect(uri.queryParameters['query'], '-6.362829,106.828655');
   });
 
   testWidgets('a refused launch degrades silently, no crash', (tester) async {
