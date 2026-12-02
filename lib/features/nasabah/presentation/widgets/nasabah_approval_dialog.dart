@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/form_style.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
@@ -62,7 +63,7 @@ class _NasabahApprovalDialogState extends State<NasabahApprovalDialog> {
       onConfirm: () =>
           Navigator.of(context).pop(_catatanController.text.trim()),
       onCancel: () => Navigator.of(context).pop(null),
-    );
+    ).heatmapLabel('persetujuan-nasabah');
   }
 }
 

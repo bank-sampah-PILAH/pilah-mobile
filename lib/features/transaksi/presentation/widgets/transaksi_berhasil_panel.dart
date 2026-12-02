@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
@@ -132,7 +133,7 @@ class _TransaksiBerhasilPanelState extends State<TransaksiBerhasilPanel> {
                 },
         ),
       ],
-    );
+    ).heatmapLabel('transaksi-berhasil');
   }
 
   Widget _buildSummaryRow(String label, String value,

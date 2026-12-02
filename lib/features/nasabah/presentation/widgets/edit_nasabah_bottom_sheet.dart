@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
@@ -189,7 +190,7 @@ class _EditNasabahBottomSheetState
         isLoading: _isSaving,
         onPressed: _handleSimpan,
       ),
-    );
+    ).heatmapLabel('edit-nasabah');
   }
 
   Future<void> _handleSimpan() async {
