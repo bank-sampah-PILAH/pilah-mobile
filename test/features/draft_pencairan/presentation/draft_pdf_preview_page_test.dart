@@ -26,6 +26,19 @@ void main() {
         MaterialApp(home: DraftPdfPreviewPage(file: file)),
       );
 
+  // Disk writes complete in real time, while toast animations run on the
+  // test clock. Wait for the actual message instead of guessing how quickly
+  // the filesystem will finish under a loaded test runner.
+  Future<void> waitForToast(WidgetTester tester, Finder message) async {
+    for (var i = 0; i < 100 && message.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(message, findsOneWidget);
+    await pumpToast(tester);
+  }
+
   testWidgets('shows the generated PDF under a Pratinjau PDF header',
       (tester) async {
     await pump(tester);
@@ -64,11 +77,8 @@ void main() {
     final paths = installFakePathProvider(downloads: 'Download');
     await pump(tester);
 
-    await tester.runAsync(() async {
-      await tester.tap(find.byKey(const Key('unduh')));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await pumpToast(tester);
+    await tester.runAsync(() => tester.tap(find.byKey(const Key('unduh'))));
+    await waitForToast(tester, find.textContaining('Berkas disimpan'));
 
     expect(File('${paths.downloads}/draft-pencairan.pdf').existsSync(), isTrue);
     expect(find.textContaining('Berkas disimpan'), findsOneWidget);
@@ -95,11 +105,8 @@ void main() {
     File(paths.documents).createSync(recursive: true);
     await pump(tester);
 
-    await tester.runAsync(() async {
-      await tester.tap(find.byKey(const Key('unduh')));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await pumpToast(tester);
+    await tester.runAsync(() => tester.tap(find.byKey(const Key('unduh'))));
+    await waitForToast(tester, find.text('Gagal Menyimpan'));
 
     expect(find.text('Gagal Menyimpan'), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
@@ -110,11 +117,8 @@ void main() {
     final paths = installFakePathProvider(downloads: 'Download');
     final share = installFakeSharePlatform();
     await pump(tester);
-    await tester.runAsync(() async {
-      await tester.tap(find.byKey(const Key('unduh')));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await pumpToast(tester);
+    await tester.runAsync(() => tester.tap(find.byKey(const Key('unduh'))));
+    await waitForToast(tester, find.textContaining('Berkas disimpan'));
 
     await tester.runAsync(() async {
       await tester.tap(find.text('Bagikan').last);

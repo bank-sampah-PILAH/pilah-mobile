@@ -75,7 +75,7 @@ class ProfilePage extends ConsumerWidget {
   }
 }
 
-enum _TeamAction { makePrimary, remove }
+enum _TeamAction { makePrimary, demote, transfer, remove }
 
 class _ProfileView extends ConsumerStatefulWidget {
   const _ProfileView({required this.isWeb});
@@ -173,7 +173,11 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
       },
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(profileProvider.notifier).load(silent: true);
+      if (mounted) {
+        ref
+            .read(profileProvider.notifier)
+            .load(silent: true, syncSession: true);
+      }
     });
     for (final c in [
       _waController,
@@ -368,10 +372,53 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
     final confirmed = await showAppConfirmDialog(
       context,
       title: 'Jadikan $name Pengurus Utama?',
-      message: 'Anda akan menjadi pengurus biasa dan tidak bisa lagi membuat '
-          'tautan undangan atau mengelola pengurus lain. Hanya $name yang '
-          'bisa mengembalikan jabatan ini.',
+      message: '$name dapat mengelola pengurus dan undangan. Anda tetap '
+          'menjadi Pengurus Utama.',
       confirmLabel: 'Ya, Jadikan',
+    );
+    if (!confirmed || !mounted) return;
+
+    final error =
+        await ref.read(profileProvider.notifier).promotePrimary(member.id);
+    if (!mounted) return;
+    if (error != null) {
+      _snack(error.displayMessage, error: true);
+      return;
+    }
+    _snack('$name menjadi Pengurus Utama');
+  }
+
+  Future<void> _onDemotePrimary(TeamMember member) async {
+    final name = _displayName(member);
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Ubah $name menjadi Pengurus?',
+      message: '$name tidak lagi dapat mengelola pengurus atau undangan, '
+          'tetapi tetap menjadi anggota tim bank sampah ini.',
+      confirmLabel: 'Ya, Ubah',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    final error =
+        await ref.read(profileProvider.notifier).demotePrimary(member.id);
+    if (!mounted) return;
+    if (error != null) {
+      _snack(error.displayMessage, error: true);
+      return;
+    }
+    _snack('$name menjadi Pengurus');
+  }
+
+  Future<void> _onTransferPrimary(TeamMember member) async {
+    final name = _displayName(member);
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Serahkan jabatan kepada $name?',
+      message: 'Anda akan menjadi pengurus biasa dan tidak bisa lagi membuat '
+          'tautan undangan atau mengelola pengurus lain. Pengurus Utama '
+          'dapat menunjuk Anda kembali.',
+      confirmLabel: 'Ya, Serahkan',
     );
     if (!confirmed || !mounted) return;
 
@@ -484,8 +531,9 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
           AppButton(
             label: 'Coba Lagi',
             variant: AppButtonVariant.outlinedOnDark,
-            onPressed: () =>
-                ref.read(profileProvider.notifier).load(silent: true),
+            onPressed: () => ref
+                .read(profileProvider.notifier)
+                .load(silent: true, syncSession: true),
           ),
         ],
       );
@@ -756,7 +804,8 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
               label: 'Coba Lagi',
               variant: AppButtonVariant.outlined,
               expand: false,
-              onPressed: () => ref.read(profileProvider.notifier).load(),
+              onPressed: () =>
+                  ref.read(profileProvider.notifier).load(syncSession: true),
             ),
           ],
         ),
@@ -961,8 +1010,9 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
         final whatsappTemplate = _buildWhatsappTemplate(state);
 
         return AppRefreshIndicator(
-          onRefresh: () =>
-              ref.read(profileProvider.notifier).load(silent: true),
+          onRefresh: () => ref
+              .read(profileProvider.notifier)
+              .load(silent: true, syncSession: true),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: ContentFrame.insetOf(context).add(EdgeInsets.fromLTRB(
@@ -1269,7 +1319,9 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
     final isPengelolaUtama = team.any((m) => m.isCurrentUser && m.isPrimary);
 
     return AppRefreshIndicator(
-      onRefresh: () => ref.read(profileProvider.notifier).load(silent: true),
+      onRefresh: () => ref
+          .read(profileProvider.notifier)
+          .load(silent: true, syncSession: true),
       // A Builder, so the inset comes from the frame below the page body.
       child: Builder(
         builder: (context) => SingleChildScrollView(
@@ -1491,12 +1543,24 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
               enabled: !busy,
               onSelected: (action) => switch (action) {
                 _TeamAction.makePrimary => _onMakePrimary(member),
+                _TeamAction.demote => _onDemotePrimary(member),
+                _TeamAction.transfer => _onTransferPrimary(member),
                 _TeamAction.remove => _onRemoveMember(member),
               },
               itemBuilder: (_) => [
+                if (!member.isPrimary) ...[
+                  const PopupMenuItem(
+                    value: _TeamAction.makePrimary,
+                    child: Text('Jadikan Pengurus Utama'),
+                  ),
+                ] else
+                  const PopupMenuItem(
+                    value: _TeamAction.demote,
+                    child: Text('Jadikan Pengurus'),
+                  ),
                 const PopupMenuItem(
-                  value: _TeamAction.makePrimary,
-                  child: Text('Jadikan Pengurus Utama'),
+                  value: _TeamAction.transfer,
+                  child: Text('Serahkan jabatan'),
                 ),
                 const PopupMenuItem(
                   value: _TeamAction.remove,

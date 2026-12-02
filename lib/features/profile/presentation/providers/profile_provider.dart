@@ -9,6 +9,7 @@ import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/core/client/api_call.dart';
 import 'package:pilah_mobile/core/client/network_exception.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
+import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/map/presentation/widgets/location_service.dart';
 import 'package:pilah_mobile/features/profile/data/datasources/profile_remote_data_source.dart';
 import 'package:pilah_mobile/features/profile/domain/entities/profile_entities.dart';
@@ -55,7 +56,9 @@ class ProfileNotifier extends Notifier<ProfileState> {
   /// spinner, which would tear the RefreshIndicator out of the tree mid-pull.
   /// [silent] only applies when there is a loaded profile to keep: otherwise
   /// the page has nothing to render, so a real loading state is emitted.
-  Future<void> load({bool silent = false}) async {
+  /// The profile screen passes [syncSession] to reconcile its own role with
+  /// the roster; background callers do not depend on authentication state.
+  Future<void> load({bool silent = false, bool syncSession = false}) async {
     final snapshot = (_session, _teamEpoch);
     if (!silent || state.status != ProfileStatus.loaded) {
       state = ProfileState(
@@ -107,6 +110,16 @@ class ProfileNotifier extends Notifier<ProfileState> {
           inviteError: inviteError,
           isChangingTeam: state.isChangingTeam,
         );
+        // Another lead may have promoted or demoted this user. Sync the
+        // session only when the roster identifies them and disagrees with it.
+        final ownRows = team.where((member) => member.isCurrentUser);
+        if (syncSession && ownRows.length == 1) {
+          final auth = ref.read(authenticationProvider);
+          if (auth is Authenticated &&
+              auth.authEntity.isPrimaryPengelola != ownRows.single.isPrimary) {
+            unawaited(ref.read(authenticationProvider.notifier).refreshUser());
+          }
+        }
       },
     );
   }
@@ -280,13 +293,14 @@ class ProfileNotifier extends Notifier<ProfileState> {
   /// [NetworkException].
   Future<NetworkException?> transferPrimary(String id) async {
     if (state.isChangingTeam) return null;
+    final session = _session;
     _teamEpoch++;
     state = state.copyWith(isChangingTeam: true);
     final either = await apiCall<List<TeamMember>>(
       func: _dataSource.transferPrimary(id),
       mapper: (value) => value as List<TeamMember>,
     );
-    if (!ref.mounted) return null;
+    if (!ref.mounted || session != _session) return null;
     _teamEpoch++;
     final error = either.fold<NetworkException?>(
       (error) => error,
@@ -304,7 +318,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
       state = state.copyWith(isChangingTeam: false);
       // The refusal may mean the role moved elsewhere; read the roster again
       // so the screen stops offering an action that can only be refused.
-      unawaited(load(silent: true));
+      unawaited(load(silent: true, syncSession: true));
       return error;
     }
     // The marker on the signed-in user changed with the roster, so the session
@@ -313,21 +327,63 @@ class ProfileNotifier extends Notifier<ProfileState> {
     return null;
   }
 
+  /// Promoting or demoting another member does not change the caller's own
+  /// permissions or rotate their invitation link. The returned roster is the
+  /// authority; a refused request triggers a reload to recover stale roles.
+  Future<NetworkException?> promotePrimary(String id) =>
+      _changePrimary(id, promote: true);
+
+  Future<NetworkException?> demotePrimary(String id) =>
+      _changePrimary(id, promote: false);
+
+  Future<NetworkException?> _changePrimary(String id,
+      {required bool promote}) async {
+    if (state.isChangingTeam) return null;
+    final session = _session;
+    _teamEpoch++;
+    state = state.copyWith(isChangingTeam: true);
+    final either = await apiCall<List<TeamMember>>(
+      func: promote
+          ? _dataSource.promotePrimary(id)
+          : _dataSource.demotePrimary(id),
+      mapper: (value) => value as List<TeamMember>,
+    );
+    if (!ref.mounted || session != _session) return null;
+    _teamEpoch++;
+    final error = either.fold<NetworkException?>(
+      (error) => error,
+      (team) {
+        state = state.copyWith(isChangingTeam: false, team: team);
+        return null;
+      },
+    );
+    if (error != null) {
+      state = state.copyWith(isChangingTeam: false);
+      unawaited(load(silent: true, syncSession: true));
+    }
+    return error;
+  }
+
   /// Removes the pengurus [id] from the bank sampah. The answer carries no
   /// roster, so the row simply leaves the one on screen. The server rotates the
   /// invitation token with every removal, so the link on screen goes with it. A
   /// pengurus the server no longer knows is already gone and counts as removed.
   /// Returns `null` on success, otherwise the [NetworkException].
   Future<NetworkException?> removeMember(String id) async {
+    if (state.isChangingTeam) return null;
+    final session = _session;
+    _teamEpoch++;
     state = state.copyWith(isChangingTeam: true);
     final either = await apiCall<void>(
       func: _dataSource.removeMember(id),
       mapper: (_) {},
     );
-    if (!ref.mounted) return null;
+    if (!ref.mounted || session != _session) return null;
+    _teamEpoch++;
     final error = either.fold((error) => error, (_) => null);
     if (error != null && error is! NotFoundException) {
       state = state.copyWith(isChangingTeam: false);
+      unawaited(load(silent: true, syncSession: true));
       return error;
     }
     state = state.copyWith(
