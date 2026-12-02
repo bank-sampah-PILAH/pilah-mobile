@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/analytics/browse_analytics.dart';
 import 'package:pilah_mobile/design/layout/adaptive_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +28,24 @@ class RiwayatNasabahPage extends ConsumerStatefulWidget {
 }
 
 class _RiwayatNasabahPageState extends ConsumerState<RiwayatNasabahPage> {
+  late final BrowseAnalytics _browse = BrowseAnalytics(
+      ref.read(analyticsClientProvider),
+      area: 'riwayat_setoran');
+
+  /// Notes a page that has just come in. A first page is a new visit to the
+  /// list, whether it was opened or loaded again.
+  void _notePage(RiwayatHistoryState? before, RiwayatHistoryState now) {
+    if (before?.status == RiwayatHistoryStatus.loaded ||
+        now.status != RiwayatHistoryStatus.loaded) {
+      return;
+    }
+    if (now.page > 1) {
+      _browse.loadedMore(now.page);
+    } else {
+      _browse.shown(count: now.activities.length);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -42,6 +61,12 @@ class _RiwayatNasabahPageState extends ConsumerState<RiwayatNasabahPage> {
 
   void _showDetail(BuildContext context, String activityId) {
     riwayatDetailOpened(ref.read(analyticsClientProvider), 'setoran');
+    _browse.opened(
+        position: ref
+                .read(riwayatHistoryProvider)
+                .activities
+                .indexWhere((activity) => activity.id == activityId) +
+            1);
     final notifier = ref.read(riwayatHistoryProvider.notifier);
     showAdaptiveSurface<void>(
       context,
@@ -53,6 +78,7 @@ class _RiwayatNasabahPageState extends ConsumerState<RiwayatNasabahPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(riwayatHistoryProvider, _notePage);
     final state = ref.watch(riwayatHistoryProvider);
     final notifier = ref.read(riwayatHistoryProvider.notifier);
     Future<void> refresh() async {

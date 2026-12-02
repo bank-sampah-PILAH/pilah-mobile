@@ -266,7 +266,9 @@ void main() {
       (tester) async {
     final analytics = FakeAnalyticsClient();
     await pumpScreen(tester, _Repository(), analytics: analytics);
-    expect(analytics.events, isEmpty);
+    bool isTabChange(({String name, Map<String, Object> properties}) event) =>
+        event.name == 'riwayat_filter_diubah';
+    expect(analytics.events.where(isTabChange), isEmpty);
 
     await tester.tap(find.widgetWithText(Tab, 'Pencairan'));
     await tester.pumpAndSettle();
@@ -274,7 +276,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect([
-      for (final event in analytics.events)
+      for (final event in analytics.events.where(isTabChange))
         '${event.name} ${event.properties['jenis_filter']} '
             '${event.properties['nilai_kelas']}'
     ], [
