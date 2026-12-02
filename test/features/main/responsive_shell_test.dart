@@ -177,6 +177,51 @@ void main() {
     }
   });
 
+  group('opening Tabungan or Jadwal from the navigation', () {
+    // Not available, so no consent dialog comes up; the fake still records.
+    late FakeAnalyticsClient client;
+
+    setUp(() => client = FakeAnalyticsClient(isAvailable: false));
+
+    Future<void> open(WidgetTester tester, String role) => mountShell(tester,
+        role: role,
+        window: const Size(390, 844),
+        isWeb: false,
+        extraOverrides: [analyticsClientProvider.overrideWithValue(client)]);
+
+    List<String> captured() => [
+          for (final event in client.events)
+            '${event.name} ${event.properties['sumber']}',
+        ];
+
+    testWidgets('is noted for a nasabah, once per move', (tester) async {
+      await open(tester, 'nasabah');
+
+      await tester.tap(find.text('Tabungan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Jadwal'));
+      await tester.pumpAndSettle();
+      // Already there: tapping it again is not opening it.
+      await tester.tap(find.text('Jadwal'));
+      await tester.pumpAndSettle();
+
+      expect(captured(), [
+        'tabungan_dibuka navigasi',
+        'kalender_jadwal_dibuka navigasi',
+      ]);
+    });
+
+    testWidgets('is not noted for a pengurus', (tester) async {
+      await open(tester, 'pengelola');
+
+      await tester.tap(find.text('Jadwal'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('body:/schedule'), findsOneWidget);
+      expect(client.events, isEmpty);
+    });
+  });
+
   group('asking for consent to be recorded', () {
     late FakeAppStorage storage;
     late FakeAnalyticsClient client;
