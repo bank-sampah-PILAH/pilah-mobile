@@ -6,7 +6,10 @@ enum ProfileSettingsField {
   address('alamat'),
   phone('nomor_hp'),
   logo('logo'),
-  waTemplate('template_wa');
+  waTemplate('template_wa'),
+  name('nama'),
+  gender('jenis_kelamin'),
+  birthDate('tanggal_lahir');
 
   const ProfileSettingsField(this.wire);
 
@@ -15,8 +18,8 @@ enum ProfileSettingsField {
 }
 
 /// The profile settings were saved. Only the names of the fields that changed
-/// are sent, in a fixed order: the bank's name, address and phone number, and
-/// the WhatsApp template's text, stay in the app.
+/// are sent, in a fixed order: the names, addresses, phone numbers, dates and
+/// the WhatsApp template's text stay in the app.
 void profileSettingsSaved(
   AnalyticsClient client,
   Set<ProfileSettingsField> changed,

@@ -1,3 +1,5 @@
+import 'package:pilah_mobile/features/profile/analytics/profile_analytics.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/profile/presentation/widgets/my_roles_section.dart';
 import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_confirm_dialog.dart';
@@ -336,6 +338,16 @@ class _ProfileBodyState extends State<_ProfileBody> {
     final nama = _namaCtrl.text.trim();
     final noHp = _noHpCtrl.text.trim();
     final alamat = _alamatCtrl.text.trim();
+    final changed = {
+      if (nama != _identity.name) ProfileSettingsField.name,
+      if (noHp != _identity.noHp) ProfileSettingsField.phone,
+      if (alamat != _identity.alamat) ProfileSettingsField.address,
+      if (_jenisKelamin != _identity.jenisKelamin) ProfileSettingsField.gender,
+      if (!_sameDate(_tanggalLahir, _identity.tanggalLahir))
+        ProfileSettingsField.birthDate,
+    };
+    final analytics = ProviderScope.containerOf(context, listen: false)
+        .read(analyticsClientProvider);
     try {
       final updated = await di<NasabahRepository>().updateProfile(
         nama: nama != _identity.name ? nama : null,
@@ -347,6 +359,7 @@ class _ProfileBodyState extends State<_ProfileBody> {
             : _tanggalLahir,
         alamat: alamat != _identity.alamat ? alamat : null,
       );
+      if (changed.isNotEmpty) profileSettingsSaved(analytics, changed);
       if (!mounted) return;
       setState(() {
         _identity = updated;
