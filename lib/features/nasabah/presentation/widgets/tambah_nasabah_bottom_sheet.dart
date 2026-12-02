@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/nasabah/analytics/nasabah_analytics.dart';
@@ -137,7 +138,7 @@ class _TambahNasabahBottomSheetState
         isLoading: _isSaving,
         onPressed: _handleSimpan,
       ),
-    );
+    ).heatmapLabel('tambah-nasabah');
   }
 
   static String? _alamatError(String? value) {

@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/jadwal/analytics/jadwal_analytics.dart';
@@ -1452,7 +1453,7 @@ class _JadwalFormState extends ConsumerState<_JadwalForm> {
           ),
         ),
       ),
-    );
+    ).heatmapLabel('form-jadwal');
   }
 }
 

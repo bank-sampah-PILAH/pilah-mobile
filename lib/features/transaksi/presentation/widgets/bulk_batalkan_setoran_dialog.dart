@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
 import 'package:intl/intl.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
@@ -173,7 +174,7 @@ class _BulkBatalkanSetoranDialogState
         onConfirm: result == null ? _submit : () => Navigator.of(context).pop(),
         onCancel: () => Navigator.of(context).pop(),
       ),
-    );
+    ).heatmapLabel('batalkan-setoran-massal');
   }
 
   Widget _confirmation() => Column(

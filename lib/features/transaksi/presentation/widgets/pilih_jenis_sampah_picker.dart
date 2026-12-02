@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/bottom_sheet_header.dart';
 import 'package:pilah_mobile/core/utils/formatter/currency_formatter.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
@@ -76,7 +77,7 @@ class _PilihJenisSampahPickerState
         const SizedBox(height: 16),
         Expanded(child: _isi(state, katalog, hasil, query)),
       ],
-    );
+    ).heatmapLabel('pilih-jenis-sampah');
   }
 
   Widget _isi(HargaState state, List<HargaEntity> katalog,
