@@ -22,6 +22,8 @@ import 'package:pilah_mobile/features/authentication/presentation/states/authent
 import 'package:pilah_mobile/services/di.dart';
 
 import '../../support/stub_api.dart';
+import '../../support/analytics_scope.dart';
+import '../../support/fake_analytics_client.dart';
 
 class _FirebaseCore extends core.FirebasePlatform {
   final platformApp = core.FirebaseAppPlatform(
@@ -269,9 +271,12 @@ void main() {
     di.registerSingleton<NetworkService>(api.network);
     addTearDown(() => di.unregister<NetworkService>());
 
-    await tester.pumpWidget(MaterialApp(
-        navigatorKey: rootNavigatorKey,
-        home: const Scaffold(body: Text('Home'))));
+    final analytics = FakeAnalyticsClient();
+    await tester.pumpWidget(withAnalytics(
+        MaterialApp(
+            navigatorKey: rootNavigatorKey,
+            home: const Scaffold(body: Text('Home'))),
+        client: analytics));
     final presentation = createPushPresentation()!;
     addTearDown(presentation.stop);
     await presentation.start();
@@ -309,6 +314,9 @@ void main() {
     expect(find.text('Belum ada notifikasi.'), findsOneWidget);
 
     expect(api.requests.where((request) => request.method == 'GET').length, 2);
+    // Both ways in came from a push: the tapped one and the one on screen.
+    expect([for (final event in analytics.events) event.properties['via']],
+        ['push', 'push']);
   });
 
   test('the production provider constructs push services from the container',

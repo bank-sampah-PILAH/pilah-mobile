@@ -8,6 +8,8 @@ import 'package:pilah_mobile/services/di.dart';
 
 import '../../support/stub_api.dart';
 import '../../support/pump_app.dart';
+import '../../support/analytics_scope.dart';
+import '../../support/fake_analytics_client.dart';
 
 Map<String, dynamic> notificationPage(
   List<dynamic> results, {
@@ -323,13 +325,19 @@ void main() {
     di.registerSingleton<NetworkService>(api.network);
     addTearDown(() => di.unregister<NetworkService>());
 
-    await tester.pumpWidget(MaterialApp(
-        home: Builder(
-            builder: (context) => TextButton(
-                onPressed: () => NotificationsPage.open(context),
-                child: const Text('Open')))));
+    final analytics = FakeAnalyticsClient();
+    await tester.pumpWidget(withAnalytics(
+        MaterialApp(
+            home: Builder(
+                builder: (context) => TextButton(
+                    onPressed: () => NotificationsPage.open(context),
+                    child: const Text('Open')))),
+        client: analytics));
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
+    // That the list was opened, and by which way, never what it says.
+    expect(analytics.events.single.name, 'notifikasi_dibuka');
+    expect(analytics.events.single.properties, {'via': 'lonceng'});
 
     expect(find.text('Jadwal baru'), findsOneWidget);
     expect(api.requests.first.query, {'page': '1', 'page_size': '20'});
