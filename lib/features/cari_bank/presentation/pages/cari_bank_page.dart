@@ -10,6 +10,7 @@ import 'package:pilah_mobile/core/bases/widgets/skeleton_list_item.dart';
 import 'package:pilah_mobile/core/utils/formatter/jarak_formatter.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/layout/app_page_header.dart';
+import 'package:pilah_mobile/features/cari_bank/presentation/pages/bandingkan_bank_page.dart';
 import 'package:pilah_mobile/design/constants/nasabah_style.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/cubit/cari_bank_cubit.dart';
@@ -91,6 +92,20 @@ class _CariBankViewState extends State<CariBankView> {
         body: Column(
           children: [
             _buildHeader(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  key: const Key('cari_bank_bandingkan'),
+                  onPressed: () => Navigator.of(context, rootNavigator: true)
+                      .push(MaterialPageRoute<void>(
+                          builder: (_) => const BandingkanBankPage())),
+                  icon: const Icon(Icons.compare_arrows),
+                  label: const Text('Bandingkan Bank'),
+                ),
+              ),
+            ),
             if (!petaTersedia) const _PetaTidakTersedia(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),

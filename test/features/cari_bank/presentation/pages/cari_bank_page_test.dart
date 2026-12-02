@@ -5,6 +5,9 @@ import 'package:pilah_mobile/design/widgets/app_back_header.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/cubit/cari_bank_cubit.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/cubit/cari_bank_state.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/pages/cari_bank_page.dart';
+import 'package:pilah_mobile/features/cari_bank/presentation/pages/bandingkan_bank_page.dart';
+import 'package:pilah_mobile/features/cari_bank/data/datasources/cari_bank_remote_data_source.dart'
+    hide CariBankPage;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:pilah_mobile/features/map/presentation/pages/map_picker_page.dart';
 import 'package:pilah_mobile/features/map/presentation/widgets/location_service.dart';
@@ -88,6 +91,19 @@ void main() {
     expect(find.text('Bank Garis'), findsOneWidget);
     expect(find.text('Depok · Jl. Bank Garis'), findsOneWidget);
     expect(find.text('Bogor · Jl. Bank Mawar'), findsOneWidget);
+  });
+
+  testWidgets('opens bank comparison from the directory', (tester) async {
+    api.on('GET', _directory,
+        json: bankSampahPage([bankRow('b1', 'Bank Garis')]));
+    di.registerSingleton<CariBankRemoteDataSource>(
+        CariBankRemoteDataSourceImpl(api.network));
+    addTearDown(() => di.unregister<CariBankRemoteDataSource>());
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('cari_bank_bandingkan')));
+    await tester.pumpAndSettle();
+    expect(find.byType(BandingkanBankPage), findsOneWidget);
   });
 
   testWidgets('groups nearby banks inside and outside the selected radius',

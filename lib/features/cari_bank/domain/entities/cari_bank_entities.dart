@@ -13,6 +13,8 @@ class LayananEntity {
 
   /// Master IDR/kg, as the backend's decimal string (e.g. `"2000.00"`).
   final String hargaPerKg;
+  final bool hargaTersedia;
+  final String? hargaBerlakuMulai;
 
   /// The only satuan the backend sends; informational for now.
   final String satuan;
@@ -24,6 +26,8 @@ class LayananEntity {
     required this.kategori,
     required this.deskripsi,
     required this.hargaPerKg,
+    this.hargaTersedia = true,
+    this.hargaBerlakuMulai,
     required this.satuan,
   });
 
@@ -34,6 +38,8 @@ class LayananEntity {
         kategori: json['kategori']?.toString() ?? '',
         deskripsi: (json['deskripsi'] as String?) ?? '',
         hargaPerKg: json['harga_per_kg']?.toString() ?? '0',
+        hargaTersedia: json['harga_per_kg'] != null,
+        hargaBerlakuMulai: json['harga_berlaku_mulai']?.toString(),
         satuan: (json['satuan'] as String?) ?? 'kg',
       );
 }
