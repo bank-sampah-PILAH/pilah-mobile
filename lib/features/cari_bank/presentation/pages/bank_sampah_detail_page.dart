@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
@@ -147,11 +148,13 @@ class _IsiDetail extends StatelessWidget {
               trailingIcon: Icons.map_outlined,
               onPressed: () => Navigator.of(context, rootNavigator: true)
                   .push(MaterialPageRoute(
-                builder: (_) => BankLokasiMapPage(
-                  nama: detail.nama,
-                  latitude: detail.lokasi!.latitude,
-                  longitude: detail.lokasi!.longitude,
-                ),
+                builder: heatmapPanel(
+                    'peta-bank-sampah',
+                    (_) => BankLokasiMapPage(
+                          nama: detail.nama,
+                          latitude: detail.lokasi!.latitude,
+                          longitude: detail.lokasi!.longitude,
+                        )),
               )),
             ),
           ),
@@ -178,7 +181,10 @@ class _IsiDetail extends StatelessWidget {
               label: 'Bandingkan Harga',
               onPressed: () => Navigator.of(context, rootNavigator: true).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => BandingkanBankPage(initialBank: detail),
+                  builder: heatmapPanel(
+                    'bandingkan-bank-sampah',
+                    (_) => BandingkanBankPage(initialBank: detail),
+                  ),
                 ),
               ),
             ),

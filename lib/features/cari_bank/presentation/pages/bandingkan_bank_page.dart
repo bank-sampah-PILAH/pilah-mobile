@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/utils/formatter/currency_formatter.dart';
 import 'package:pilah_mobile/core/utils/formatter/jarak_formatter.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
@@ -538,7 +539,11 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
   Widget _bankHeading(BankSampahDirectoryEntity bank) => TextButton(
         onPressed: () => Navigator.of(context, rootNavigator: true).push(
           MaterialPageRoute<void>(
-              builder: (_) => BankSampahDetailPage(bankSampahId: bank.id)),
+            builder: heatmapPanel(
+              'detail-bank-sampah',
+              (_) => BankSampahDetailPage(bankSampahId: bank.id),
+            ),
+          ),
         ),
         child: Text(bank.nama, textAlign: TextAlign.start),
       );

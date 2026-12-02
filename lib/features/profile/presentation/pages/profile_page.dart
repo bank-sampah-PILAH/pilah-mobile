@@ -1,5 +1,7 @@
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
 import 'package:pilah_mobile/features/profile/presentation/widgets/my_roles_section.dart';
+import 'package:pilah_mobile/core/router/pushed_page_surface.dart';
 import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'dart:async';
 
@@ -60,7 +62,10 @@ class ProfilePage extends ConsumerWidget {
 
   // Profile state is app-scoped; loading starts in _ProfileView after login.
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) =>
+      _page(context, ref).heatmapPushed('profil', route: ProfilePage.route);
+
+  Widget _page(BuildContext context, WidgetRef ref) {
     final state = ref.watch(authenticationProvider);
     final role = state is Authenticated ? state.authEntity.role : null;
     if (role == 'nasabah') return ProfilNasabahPage(isWeb: isWeb ?? kIsWeb);
@@ -1116,11 +1121,13 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
     final picked = await Navigator.of(context, rootNavigator: true)
         .push<({double latitude, double longitude, double radiusKm})>(
       MaterialPageRoute(
-        builder: (_) => MapPickerPage(
-          initialCenter: initial == null
-              ? null
-              : LatLng(initial.latitude, initial.longitude),
-        ),
+        builder: heatmapPanel(
+            'pilih-titik-peta',
+            (_) => MapPickerPage(
+                  initialCenter: initial == null
+                      ? null
+                      : LatLng(initial.latitude, initial.longitude),
+                )),
       ),
     );
     if (picked != null && mounted) {

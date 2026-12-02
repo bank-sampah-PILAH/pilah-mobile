@@ -73,9 +73,9 @@ expect(analytics.events.single.properties, {'jumlah_item': 1});
 `ENABLE_POSTHOG`, `POSTHOG_API_KEY`, `POSTHOG_HOST` and `POSTHOG_ENVIRONMENT`
 in the web `.env` (see `.env.example` and `docs/DASHBOARD_DEPLOYMENT.md`).
 Staging and production share one PostHog project, so every event can be filtered
-by `environment`. On the web, automatic capture and heatmaps are switched off in the client and
-only load time is measured automatically; the screen recording is described
-below.
+by `environment`. On the web, automatic capture is switched off in the client and
+only load time is measured automatically; the screen recording and the heatmaps
+are described below.
 
 ## Screen recording (Android, iOS and web)
 
@@ -122,6 +122,108 @@ for anything new that draws figures itself.
 - The recorder (`PostHogWidget`) is put around the app by
   `AnalyticsRecordingRoot` once analytics has started. The app is kept under a
   global key, so adding the recorder does not rebuild it.
+
+## Heatmaps (web)
+
+The web client also records where pengurus click and move the pointer, so the
+team can see which buttons are used and which are missed (the click, rageclick
+and mouse-movement heatmaps of PostHog). Like the screen recording it starts
+after the pengurus agrees and stops when they withdraw, and it is on in every
+environment: `enable_heatmaps` is true whenever the recording client is used.
+
+What is sent is one `$$heatmap` event every few seconds with a list of points
+per screen: `x`, `y`, the type (`click`, `rageclick` or `mousemove`) and the
+viewport size that posthog-js adds. Nothing of the screen is in it: the app is
+one canvas, so there are no elements, texts or ids to send.
+
+What this depends on (`lib/core/analytics/heatmap/`):
+
+- **A screen is named by its route pattern, never by its address.** `before_send`
+  files each point under `/#/nasabah/:id` instead of `/#/nasabah/<id>`, drops the
+  query, and drops points on a screen that matches no route
+  (`HeatmapUrlSanitizer`, fed by `AppRouterConfig.routePatterns()`). No id can
+  leave in the key, and `$current_url` stays denied. The key keeps the origin and
+  the path the app is served under (`https://host/sub/#/nasabah/:id`), so the
+  toolbar finds it. A new route is picked up from the router; do not put data in
+  a path pattern.
+- **Dead clicks are not sent.** A canvas has no page changes to react to, so
+  posthog-js flags every click as dead and the data says nothing.
+- **The position is on the page, not on the screen.** Flutter scrolls inside its
+  canvas, so the document never scrolls and posthog-js would put every click on
+  the first screenful. `ScrollOffsetTracker` learns how far each vertical
+  scrollable is scrolled, and `PosthogWebHeatmap` replaces the library's
+  `scrollManager.scrollY` and `scrollX`: a click gets the offset of the list that
+  was tapped (0 for fixed chrome such as a bar), and between clicks the main
+  list's offset, so the toolbar overlay follows the page. This reads posthog-js
+  internals; the browser test fails if the library stops using them.
+
+To look at the heatmaps, open the app from PostHog's toolbar launch link
+(`/#__posthog=...`). `web/index.html` moves that state out of the address before
+the router can read it as a route, and the web client hands it to
+`posthog.loadToolbar`, but only when it is a toolbar login (`action:
+ph_authorize`) with this project's token, as posthog-js itself asks of a link it
+reads; anything else in the address is ignored. The toolbar needs a PostHog plan
+with toolbar heatmaps.
+
+**Save to PostHog.** The toolbar saves a picture of the page by copying the page
+at several widths, and it only copies canvases it finds in the normal page.
+Flutter's canvas sits inside a shadow root, so the picture would be white. For
+people who are viewing heatmaps, `HeatmapMirrorCanvas` puts a hidden copy of
+Flutter's canvas first in `<body>`, redrawn twice a second, never visible and
+never taking input. It exists only when `localStorage.ph_heatmap_view` is `1`:
+opening the app from the toolbar launch link sets it, and it stays for that
+browser and address (clear it with `localStorage.removeItem('ph_heatmap_view')`).
+Ordinary visitors never get the copy. The Chrome extension does not use the
+launch link, so there the flag is set by hand. Save captures the screen that is
+visible at each width; use a tall browser window to capture a whole page.
+
+### Panels over a page
+
+Drawers, sheets, dialogs and pickers are drawn over a page that keeps its
+address, so their taps would be filed under the page behind them (with that
+page's scroll offset added). While a panel is open, the address carries its name,
+`#/dashboard?surface=drawer`. posthog-js files taps per address and the toolbar
+follows it, so each panel has a heatmap of its own. `PosthogWebHeatmap` writes
+the name, takes it out when the panel closes, and checks the address again just
+before posthog-js reads it at each click.
+
+- The shared helpers (`showAdaptiveSurface`, `showAdaptivePicker`,
+  `showAdaptiveConfirmation`, `showAppConfirmDialog`), `AppDialog`,
+  `AppIconDialog`, `AppMediaDialog`, the side menu and the side sheet mark their
+  panels with a generic name through `HeatmapSurface`: `sheet`, `picker`,
+  `confirmation`, `confirm`, `dialog`, `media`, `drawer`, `side-sheet`.
+- Give the widget of a new panel its exact name with
+  `.heatmapLabel('detail-nasabah')` (or `HeatmapSurfaceLabel`) at the end of its
+  `build`. Without one the generic name is used. Where the same widget is shown
+  inline in a page, the label does nothing.
+- Name a panel for its purpose, as the widget is called in the app
+  (`detail-nasabah`, `pilih-periode`): lowercase words joined by hyphens, never
+  data, and never a state or a copy of one, so no digits (not
+  `riwayat-detail-2`). One label names one widget.
+  `test/design/heatmap_panel_names_test.dart` checks all of this. Names are
+  stored in PostHog: renaming one splits its history, so treat each as permanent.
+- While a panel is open only the scrollables inside it place a tap, not the page
+  behind it.
+
+### Pages opened with push
+
+go_router leaves the address unchanged when a page is pushed
+(`GoRouter.optionURLReflectsImperativeAPIs` is false), so a pushed page's taps
+would be filed under the page behind it. Mark such a page with
+`.heatmapPushed('profil', route: ProfilePage.route)` at the end of its `build`
+(`PushedPageSurface`): it acts as a panel only when it was pushed, and is left
+alone when it is reached with `go`, so it is never filed under two names. A page
+opened with `Navigator.push` uses `heatmapPanel('name', builder)` on the builder
+of its route, and `test/design/heatmap_panel_names_test.dart` fails for a custom
+route that does not. Marked today: Transaksi Baru, profile, the draft list and
+editor, pengumuman detail and form, notifications, the PDF previews and the map
+pages; the legal, registration and onboarding pages opened with `context.push`
+are not. Do not turn on
+`optionURLReflectsImperativeAPIs` instead: pages that need `extra` then fall back
+to another page on reload or from a copied link.
+
+Not available: scroll depth (it needs `$current_url`, which is denied) and any
+heatmap on Android or iOS (PostHog has none there).
 
 ## Who an event belongs to
 

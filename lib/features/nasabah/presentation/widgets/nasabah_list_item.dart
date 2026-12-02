@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/design/layout/dialog_surface.dart';
 import 'package:flutter/material.dart';
@@ -121,7 +122,7 @@ class NasabahListItem extends ConsumerWidget {
               onTap: () => Navigator.of(sheetContext).pop(true),
             ),
           ],
-        );
+        ).heatmapLabel('menu-persetujuan');
         // Dialog sudah putih dan membulat; hanya sheet yang melayang di atas
         // dasar halaman dengan kartunya sendiri.
         if (DialogSurface.of(sheetContext)) {
