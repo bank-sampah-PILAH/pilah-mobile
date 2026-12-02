@@ -286,8 +286,11 @@ do not use that prefix. Pages opened with `push` (bank detail, price comparison,
 
 | Event | Properties | Sent when |
 |---|---|---|
+| `beranda_dimuat` | `durasi_muat_detik`, `jumlah_bagian_gagal` | the first load of the home ends |
 | `tabungan_dibuka` | `sumber`: `kartu_saldo`, `lihat_semua`, `navigasi` | Tabungan is opened |
 | `kalender_jadwal_dibuka` | `sumber`: `kartu_beranda`, `lihat_semua`, `navigasi` | Jadwal is opened |
+| `jadwal_tanggal_dilihat` | `cara`: `awal`, `ketuk`, `minggu`, `bulan`; `ada_hasil`; `ada_mendatang` (`awal` only) | the agenda of a day comes on screen |
+| `jadwal_tampilan_diubah` | `tampilan`: `minggu`, `bulan` | the calendar is expanded or collapsed |
 | `riwayat_filter_diubah` | `jenis_filter=tipe`, `nilai_kelas` | Setoran/Pencairan tab changes |
 | `riwayat_detail_dibuka` | `jenis_aktivitas` | a setoran or payout detail is opened |
 | `riwayat_diekspor` | `format=pdf`, `berhasil` | the report is prepared |
@@ -296,9 +299,15 @@ do not use that prefix. Pages opened with `push` (bank detail, price comparison,
 | `bank_pic_dihubungi` | `sumber` | the bank's call button is pressed |
 | `bank_aktif_diganti` | `sumber` | another bank is made active |
 | `pengajuan_bank_dimulai`, `pengajuan_bank_dikirim` | `sumber` | the application form is opened, and closes as sent |
+| `pengajuan_bank_gagal` | `alasan`: `bank_belum_dipilih`, `ditolak_server`; `durasi_detik` | Send does not go through |
+| `pengajuan_bank_dibatalkan` | `langkah_terakhir`: `belum_pilih`, `sudah_pilih`; `durasi_detik` | the form is left unsent |
 | `perbandingan_dibuka` | `sumber` | a price comparison is opened |
 | `perbandingan_bank_ditambah` | `jumlah_dipilih` | a bank is added to it |
 | `notifikasi_dibuka` | `via`: `lonceng`, `push` | the notification list is opened (any role) |
+| `notifikasi_dibersihkan` | `berhasil` | clearing the list is confirmed (any role) |
+| `profil_ubah_dimulai` | | Ubah profil is opened |
+| `profil_ubah_gagal` | `http_status` when the server answered, `durasi_detik` | a save fails |
+| `profil_ubah_dibatalkan` | `durasi_detik`, `jumlah_bidang_diubah` | the edit is given up, by Batal or by leaving |
 | `profil_pengaturan_disimpan` | `bidang_diubah` | the profile is saved (field names only) |
 
 A first application, from the waiting screen, is only seen being started.
@@ -306,8 +315,8 @@ A first application, from the waiting screen, is only seen being started.
 ### Lists
 
 `BrowseAnalytics` follows a visit to a list that grows. Every first page starts
-a new `alur_id`; `area` is `riwayat_setoran`, `riwayat_pencairan` or
-`cari_bank`.
+a new `alur_id`; `area` is `riwayat_setoran`, `riwayat_pencairan`,
+`cari_bank` or `notifikasi` (any role; opening a row means marking it read).
 
 | Event | Properties |
 |---|---|
@@ -318,8 +327,7 @@ a new `alur_id`; `area` is `riwayat_setoran`, `riwayat_pencairan` or
 Read them per `alur_id`: a visit with no `jelajah_item_dibuka` opened nothing.
 The bank search also sends the `pencarian_*` events (`area = cari_bank`); filter
 the pengurus search insights by `area` as well as `peran`. Not followed yet:
-the schedule and notification lists, and the search boxes in "Bank sampah saya"
-and in the price comparison.
+the search boxes in "Bank sampah saya" and in the price comparison.
 
 ## Reading the results
 
