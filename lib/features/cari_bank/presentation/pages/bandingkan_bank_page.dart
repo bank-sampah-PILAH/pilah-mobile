@@ -1,6 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:pilah_mobile/core/utils/formatter/currency_formatter.dart';
+import 'package:pilah_mobile/design/constants/colors.dart';
+import 'package:pilah_mobile/design/constants/font_size.dart';
+import 'package:pilah_mobile/design/constants/font_weight.dart';
 import 'package:pilah_mobile/design/constants/form_style.dart';
+import 'package:pilah_mobile/design/constants/radius.dart';
+import 'package:pilah_mobile/design/constants/spacing.dart';
+import 'package:pilah_mobile/design/layout/content_frame.dart';
 import 'package:pilah_mobile/design/widgets/app_back_header.dart';
 import 'package:pilah_mobile/features/cari_bank/data/datasources/cari_bank_remote_data_source.dart';
 import 'package:pilah_mobile/features/cari_bank/domain/entities/cari_bank_entities.dart';
@@ -30,6 +38,8 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
   int _page = 1;
   int _generation = 0;
   String _query = '';
+  bool _pickerOpen = false;
+  Timer? _searchDelay;
 
   @override
   void initState() {
@@ -39,6 +49,7 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
 
   @override
   void dispose() {
+    _searchDelay?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -74,8 +85,14 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
   }
 
   void _searchBanks() {
+    _searchDelay?.cancel();
     _query = _search.text.trim();
     _loadOptions();
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDelay?.cancel();
+    _searchDelay = Timer(const Duration(milliseconds: 300), _searchBanks);
   }
 
   void _toggle(BankSampahDirectoryEntity bank) {
@@ -109,67 +126,206 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
     }
   }
 
+  static const _titleStyle = TextStyle(
+    color: AppColors.black,
+    fontSize: AppFontSize.lg,
+    fontWeight: AppFontWeight.semibold,
+  );
+  static const _bodyStyle = TextStyle(
+    color: AppColors.inkSoft,
+    fontSize: AppFontSize.md,
+  );
+  static const _captionStyle = TextStyle(
+    color: AppColors.grey100,
+    fontSize: AppFontSize.sm,
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Colors.white,
-        body: Column(children: [
-          const AppBackHeader(title: 'Bandingkan Bank Sampah'),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                const Text('Pilih 2–3 bank sampah untuk dibandingkan.'),
-                const SizedBox(height: 8),
-                if (_selected.length < 2)
-                  const Text('Pilih minimal dua bank untuk membandingkan.')
-                else ...[
-                  const Text('Geser ke samping untuk melihat semua bank.'),
-                  _comparison(),
-                ],
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _search,
-                  decoration:
-                      appInputDecoration(hintText: 'Cari bank sampah').copyWith(
-                    labelText: 'Cari bank sampah',
-                    suffixIcon: IconButton(
-                      onPressed: _searchBanks,
-                      icon: const Icon(Icons.search),
-                      tooltip: 'Cari',
-                    ),
+        body: ContentFrame(
+          maxWidth: 1100,
+          child: Column(children: [
+            const ContentInset(
+              child: AppBackHeader(title: 'Bandingkan Bank Sampah'),
+            ),
+            Expanded(
+              child: Builder(builder: (context) {
+                return ListView(
+                  padding: ContentFrame.insetOf(context).add(
+                    const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm,
+                        AppSpacing.lg, AppSpacing.xxl),
                   ),
-                  onSubmitted: (_) => _searchBanks(),
-                ),
-                if (_loading) const LinearProgressIndicator(),
-                if (_listError)
-                  TextButton(
-                    onPressed: _loadOptions,
-                    child: const Text('Gagal memuat bank. Coba lagi'),
-                  ),
-                if (!_loading && !_listError && _options.isEmpty)
-                  const Text('Tidak ada bank yang ditemukan.'),
-                ..._options.map((bank) => CheckboxListTile(
-                      key: Key('bandingkan_pilih_${bank.id}'),
-                      title: Text(bank.nama),
-                      subtitle: Text(bank.kota),
-                      value: _selected.any((item) => item.id == bank.id),
-                      onChanged: _selected.length >= _maksimumBank &&
-                              !_selected.any((item) => item.id == bank.id)
-                          ? null
-                          : (_) => _toggle(bank),
-                    )),
-                if (_hasMore && !_loading)
-                  TextButton(
-                    onPressed: () => _loadOptions(more: true),
-                    child: const Text('Muat lebih banyak bank'),
-                  ),
-              ],
+                  children: [
+                    _introduction(),
+                    const SizedBox(height: AppSpacing.xl),
+                    _picker(),
+                    const SizedBox(height: AppSpacing.xl),
+                    if (_selected.length < 2)
+                      _emptyComparison()
+                    else
+                      _comparison(),
+                  ],
+                );
+              }),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _introduction() => const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Temukan pilihan yang tepat', style: _titleStyle),
+          SizedBox(height: AppSpacing.xs),
+          Text('Bandingkan lokasi, layanan, dan harga dari 2–3 bank sampah.',
+              style: _bodyStyle),
+        ],
+      );
+
+  Widget _picker() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Expanded(
+                child: Text('Pilih bank sampah', style: _titleStyle)),
+            Text('${_selected.length}/$_maksimumBank dipilih',
+                style: _captionStyle),
+          ]),
+          const SizedBox(height: AppSpacing.sm),
+          TextField(
+            controller: _search,
+            key: const Key('bandingkan_pencarian'),
+            onTap: () => setState(() => _pickerOpen = true),
+            onChanged: _onSearchChanged,
+            onSubmitted: (_) => _searchBanks(),
+            decoration: appInputDecoration(
+              hintText: 'Cari nama atau kota bank sampah',
+              prefixIcon: const Icon(Icons.search, color: AppColors.inkSoft),
+              suffixIcon: IconButton(
+                tooltip: _pickerOpen
+                    ? 'Tutup pilihan bank'
+                    : 'Tampilkan pilihan bank',
+                icon: _pickerOpen
+                    ? const Icon(Icons.keyboard_arrow_up)
+                    : const Icon(Icons.keyboard_arrow_down),
+                onPressed: () => setState(() => _pickerOpen = !_pickerOpen),
+              ),
             ),
           ),
+          if (_pickerOpen) _pickerResults(),
+          if (_selected.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: _selected.map(_selectedChip).toList(),
+            ),
+          ],
+        ],
+      );
+
+  Widget _pickerResults() => Container(
+        margin: const EdgeInsets.only(top: AppSpacing.xs),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: AppColors.border),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 280),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (_loading) const LinearProgressIndicator(),
+              if (_listError)
+                TextButton(
+                  onPressed: _loadOptions,
+                  child: const Text('Gagal memuat bank. Coba lagi'),
+                ),
+              if (!_loading && !_listError && _options.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(AppSpacing.lg),
+                  child:
+                      Text('Tidak ada bank yang ditemukan.', style: _bodyStyle),
+                ),
+              ..._options.map(_bankOption),
+              if (_hasMore && !_loading)
+                TextButton(
+                  onPressed: () => _loadOptions(more: true),
+                  child: const Text('Muat lebih banyak bank'),
+                ),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _bankOption(BankSampahDirectoryEntity bank) {
+    final chosen = _selected.any((item) => item.id == bank.id);
+    return CheckboxListTile(
+      key: Key('bandingkan_pilih_${bank.id}'),
+      title: Text(bank.nama, style: _bodyStyle),
+      subtitle: Text(bank.kota, style: _captionStyle),
+      value: chosen,
+      onChanged: _selected.length >= _maksimumBank && !chosen
+          ? null
+          : (_) {
+              _toggle(bank);
+              FocusManager.instance.primaryFocus?.unfocus();
+              if (_search.text.isNotEmpty) {
+                _search.clear();
+                _searchBanks();
+              }
+              if (!chosen && _selected.length >= 2) {
+                setState(() => _pickerOpen = false);
+              }
+            },
+      controlAffinity: ListTileControlAffinity.trailing,
+    );
+  }
+
+  Widget _selectedChip(BankSampahDirectoryEntity bank) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 280),
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.greenLight,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.only(left: AppSpacing.md),
+                child: Text(bank.nama,
+                    style: const TextStyle(
+                        color: AppColors.greenDark,
+                        fontWeight: AppFontWeight.medium)),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Hapus ${bank.nama}',
+              icon: const Icon(Icons.close, size: 18),
+              onPressed: () => _toggle(bank),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _emptyComparison() => Container(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        child: const Column(children: [
+          Icon(Icons.compare_arrows, color: AppColors.greenDark, size: 32),
+          SizedBox(height: AppSpacing.md),
+          Text('Mulai bandingkan bank sampah',
+              style: _titleStyle, textAlign: TextAlign.center),
+          SizedBox(height: AppSpacing.xs),
+          Text('Pilih minimal dua bank untuk membandingkan.',
+              style: _bodyStyle, textAlign: TextAlign.center),
         ]),
       );
 
-  Widget _comparison() {
+  Map<String, String> _serviceNames() {
     final jenis = <String, String>{};
     for (final detail in _details.values) {
       if (!detail.isActive) continue;
@@ -177,61 +333,126 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
         jenis[_jenisKey(layanan)] = layanan.namaSampah;
       }
     }
-    final codes = jenis.keys.toList()..sort();
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        headingRowHeight: 150,
-        dataRowMinHeight: 80,
-        dataRowMaxHeight: 120,
-        columnSpacing: 24,
-        columns: [
-          const DataColumn(label: Text('Informasi')),
-          ..._selected.map((bank) => DataColumn(
-                label: SizedBox(
-                  width: 200,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextButton(
-                        onPressed: () =>
-                            Navigator.of(context, rootNavigator: true).push(
-                                MaterialPageRoute<void>(
-                                    builder: (_) => BankSampahDetailPage(
-                                        bankSampahId: bank.id))),
-                        child: Text(bank.nama,
-                            maxLines: 3, overflow: TextOverflow.ellipsis),
-                      ),
-                      IconButton(
-                        tooltip: 'Hapus ${bank.nama}',
-                        icon: const Icon(Icons.close),
-                        onPressed: () => _toggle(bank),
-                      ),
-                    ],
-                  ),
-                ),
-              )),
-        ],
-        rows: [
-          DataRow(cells: [
-            const DataCell(Text('Lokasi')),
-            ..._selected.map((bank) => DataCell(SizedBox(
-                width: 200, child: Text('${bank.kota} · ${bank.alamat}')))),
-          ]),
-          if (codes.isEmpty)
-            DataRow(cells: [
-              const DataCell(Text('Layanan')),
-              ..._selected.map((bank) => DataCell(_serviceCell(bank.id, null))),
-            ]),
-          ...codes.map((code) => DataRow(cells: [
-                DataCell(Text('${jenis[code]} ($code)')),
-                ..._selected
-                    .map((bank) => DataCell(_serviceCell(bank.id, code))),
-              ])),
-        ],
-      ),
-    );
+    return jenis;
   }
+
+  Widget _comparison() {
+    final jenis = _serviceNames();
+    final codes = jenis.keys.toList()..sort();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Hasil perbandingan', style: _titleStyle),
+      const SizedBox(height: AppSpacing.xs),
+      const Text('Harga ditampilkan sesuai informasi terbaru dari setiap bank.',
+          style: _captionStyle),
+      const SizedBox(height: AppSpacing.md),
+      LayoutBuilder(builder: (context, constraints) {
+        return constraints.maxWidth < 600
+            ? _mobileComparison(jenis, codes)
+            : _desktopComparison(jenis, codes);
+      }),
+    ]);
+  }
+
+  Widget _desktopComparison(Map<String, String> jenis, List<String> codes) =>
+      Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.border),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Table(
+          columnWidths: const {0: FlexColumnWidth(0.85)},
+          defaultColumnWidth: const FlexColumnWidth(),
+          border: const TableBorder(
+              horizontalInside: BorderSide(color: AppColors.border)),
+          children: [
+            TableRow(
+                decoration: const BoxDecoration(color: AppColors.greenLight),
+                children: [
+                  _tableCell(const Text('Informasi', style: _titleStyle)),
+                  ..._selected.map((bank) => _tableCell(_bankHeading(bank))),
+                ]),
+            TableRow(children: [
+              _tableCell(const Text('Lokasi', style: _bodyStyle)),
+              ..._selected.map((bank) => _tableCell(
+                  Text('${bank.kota} · ${bank.alamat}', style: _bodyStyle))),
+            ]),
+            if (codes.isEmpty)
+              TableRow(children: [
+                _tableCell(const Text('Layanan', style: _bodyStyle)),
+                ..._selected
+                    .map((bank) => _tableCell(_serviceCell(bank.id, null))),
+              ]),
+            ...codes.map((code) => TableRow(children: [
+                  _tableCell(_serviceHeading(jenis[code]!, code)),
+                  ..._selected
+                      .map((bank) => _tableCell(_serviceCell(bank.id, code))),
+                ])),
+          ],
+        ),
+      );
+
+  Widget _mobileComparison(Map<String, String> jenis, List<String> codes) =>
+      Column(
+        children: [
+          _mobileRow('Lokasi', null),
+          if (codes.isEmpty) _mobileRow('Layanan', null, services: true),
+          ...codes
+              .map((code) => _mobileRow(jenis[code]!, code, services: true)),
+        ],
+      );
+
+  Widget _mobileRow(String title, String? code, {bool services = false}) =>
+      Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: AppColors.border),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: _titleStyle),
+          if (code != null) Text(code.toUpperCase(), style: _captionStyle),
+          const SizedBox(height: AppSpacing.sm),
+          ..._selected.map((bank) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: _bankHeading(bank)),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                          child: services
+                              ? _serviceCell(bank.id, code)
+                              : Text('${bank.kota} · ${bank.alamat}',
+                                  style: _bodyStyle)),
+                    ]),
+              )),
+        ]),
+      );
+
+  Widget _tableCell(Widget child) => Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: child,
+      );
+
+  Widget _serviceHeading(String name, String code) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(name, style: _bodyStyle),
+          Text(code.toUpperCase(), style: _captionStyle)
+        ],
+      );
+
+  Widget _bankHeading(BankSampahDirectoryEntity bank) => TextButton(
+        onPressed: () => Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute<void>(
+              builder: (_) => BankSampahDetailPage(bankSampahId: bank.id)),
+        ),
+        child: Text(bank.nama, textAlign: TextAlign.start),
+      );
 
   Widget _serviceCell(String id, String? code) {
     if (_errors.contains(id)) {
@@ -251,12 +472,20 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
         layanan.hargaTersedia ? double.tryParse(layanan.hargaPerKg) : null;
     if (amount == null) return const Text('Harga belum tersedia');
     final sejak = DateTime.tryParse(layanan.hargaBerlakuMulai ?? '');
-    return SizedBox(
-      width: 200,
-      child: Text(
-          '${CurrencyFormatter.formatRupiah(amount.floor())}/${layanan.satuan}'
-          '${sejak == null ? '' : '\nBerlaku sejak ${sejak.toLocal().toIso8601String().substring(0, 10)}'}'),
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(
+        '${CurrencyFormatter.formatRupiah(amount.floor())}/${layanan.satuan}',
+        style: const TextStyle(
+          color: AppColors.greenDark,
+          fontSize: AppFontSize.md,
+          fontWeight: AppFontWeight.semibold,
+        ),
+      ),
+      if (sejak != null)
+        Text(
+            'Berlaku sejak ${sejak.toLocal().toIso8601String().substring(0, 10)}',
+            style: _captionStyle),
+    ]);
   }
 
   String _jenisKey(LayananEntity layanan) => layanan.kode.trim().isEmpty

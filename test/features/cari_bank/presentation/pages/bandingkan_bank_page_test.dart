@@ -24,10 +24,16 @@ void main() {
     await pumpRouted(tester, const BandingkanBankPage(),
         pushed: true, size: const Size(900, 1200));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bandingkan_pencarian')));
+    await tester.pumpAndSettle();
   }
 
   Future<void> choose(WidgetTester tester, String id) async {
     final tile = find.byKey(Key('bandingkan_pilih_$id'));
+    if (tile.evaluate().isEmpty) {
+      await tester.tap(find.byTooltip('Tampilkan pilihan bank'));
+      await tester.pumpAndSettle();
+    }
     await tester.ensureVisible(tile);
     await tester.tap(tile);
     await tester.pumpAndSettle();
@@ -54,11 +60,12 @@ void main() {
     await showPage(tester);
     await choose(tester, 'b1');
     await choose(tester, 'b2');
-    expect(find.text('Rp 1.500/kg\nBerlaku sejak 2026-12-01'), findsOneWidget);
+    expect(find.text('Rp 1.500/kg'), findsOneWidget);
+    expect(find.text('Berlaku sejak 2026-12-01'), findsOneWidget);
     expect(find.text('Rp 2.500/kg'), findsOneWidget);
     expect(find.text('Harga belum tersedia'), findsOneWidget);
     expect(find.text('Tidak diterima'), findsNWidgets(2));
-    await tester.tap(find.widgetWithText(TextButton, 'Bank Satu'));
+    await tester.tap(find.widgetWithText(TextButton, 'Bank Satu').first);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('detail_bank_kembali')), findsOneWidget);
     await tester.tap(find.byKey(const Key('detail_bank_kembali')));
@@ -97,11 +104,11 @@ void main() {
     await tester.tap(find.text('Gagal memuat bank. Coba lagi'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Satu');
-    await tester.tap(find.byTooltip('Cari'));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(api.last.query['q'], 'Satu');
     expect(api.last.query.containsKey('include_inactive'), isFalse);
-    expect(find.text('Bank Satu'), findsOneWidget);
+    expect(find.text('Bank Satu'), findsWidgets);
   });
 
   testWidgets('paginates banks, limits selection and handles an empty search',
@@ -124,6 +131,8 @@ void main() {
     await choose(tester, 'b1');
     await choose(tester, 'b2');
     await choose(tester, 'b3');
+    await tester.tap(find.byTooltip('Tampilkan pilihan bank'));
+    await tester.pumpAndSettle();
     final fourth = tester
         .widget<CheckboxListTile>(find.byKey(const Key('bandingkan_pilih_b4')));
     expect(fourth.onChanged, isNull);
@@ -134,5 +143,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tidak ada bank yang ditemukan.'), findsOneWidget);
     expect(find.byTooltip('Hapus Bank Satu'), findsOneWidget);
+  });
+
+  testWidgets('phone comparison shows each bank without horizontal scrolling',
+      (tester) async {
+    api.on('GET', directory,
+        json: bankSampahPage(
+            [bankRow('b1', 'Bank Satu'), bankRow('b2', 'Bank Dua')]));
+    api.on('GET', '$directory/b1',
+        json:
+            bankDetailJson(layanan: [layananJson('PET', 'Botol', '1500.00')]));
+    api.on('GET', '$directory/b2', json: bankDetailJson());
+    await pumpRouted(tester, const BandingkanBankPage(),
+        pushed: true, size: const Size(390, 1000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tampilkan pilihan bank'));
+    await tester.pumpAndSettle();
+    await choose(tester, 'b1');
+    await choose(tester, 'b2');
+    expect(find.byTooltip('Tampilkan pilihan bank'), findsOneWidget);
+    expect(find.text('Hasil perbandingan'), findsOneWidget);
+    expect(find.text('Botol'), findsOneWidget);
+    expect(find.text('Rp 1.500/kg'), findsOneWidget);
+    expect(find.text('Tidak diterima'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'phone shows an empty services state and picker searches as typed',
+      (tester) async {
+    api.on('GET', directory,
+        json: bankSampahPage(
+            [bankRow('b1', 'Bank Satu'), bankRow('b2', 'Bank Dua')]));
+    api.on('GET', '$directory/b1', json: bankDetailJson());
+    api.on('GET', '$directory/b2', json: bankDetailJson());
+    await pumpRouted(tester, const BandingkanBankPage(),
+        pushed: true, size: const Size(390, 1000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tampilkan pilihan bank'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const Key('bandingkan_pencarian')), 'Satu');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(api.last.query['q'], 'Satu');
+    await choose(tester, 'b1');
+    expect(api.last.query.containsKey('q'), isFalse);
+    await choose(tester, 'b2');
+    expect(find.text('Tidak ada layanan'), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
   });
 }
