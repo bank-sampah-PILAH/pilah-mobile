@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -276,7 +277,7 @@ class _DetailNasabahBottomSheetState
           ),
         ],
       ),
-    );
+    ).heatmapLabel('detail-nasabah');
   }
 
   String _orDash(String value) => value.isNotEmpty ? value : '-';

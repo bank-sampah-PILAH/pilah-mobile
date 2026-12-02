@@ -2,6 +2,8 @@ import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surfaces.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_navigation_config.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_navigation_drawer.dart';
@@ -49,6 +51,43 @@ void main() {
     );
     return selected;
   }
+
+  group('RoleNavigationDrawer in a heatmap', () {
+    testWidgets('is a panel while it is open, and not while it is closed', (
+      tester,
+    ) async {
+      final surfaces = HeatmapSurfaces();
+      final scaffold = GlobalKey<ScaffoldState>();
+      await pumpRouted(
+        tester,
+        HeatmapSurfaceScope(
+          surfaces: surfaces,
+          child: Scaffold(
+            key: scaffold,
+            drawer: RoleNavigationDrawer(
+              navigation: RoleNavigationConfig(
+                role: 'pengelola',
+                currentIndex: 0,
+                bankSampahNama: 'Bank Sampah Melati',
+                onSelected: (_) {},
+              ),
+            ),
+            body: const SizedBox.expand(),
+          ),
+        ),
+        size: const Size(390, 844),
+      );
+      expect(surfaces.surface, isNull);
+
+      scaffold.currentState!.openDrawer();
+      await tester.pumpAndSettle();
+      expect(surfaces.surface, 'drawer');
+
+      scaffold.currentState!.closeDrawer();
+      await tester.pumpAndSettle();
+      expect(surfaces.surface, isNull);
+    });
+  });
 
   group('RoleNavigationDrawer', () {
     testWidgets('lists the staff destinations by name', (tester) async {

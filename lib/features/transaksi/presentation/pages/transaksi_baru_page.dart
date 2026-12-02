@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/router/pushed_page_surface.dart';
 import 'package:pilah_mobile/design/widgets/app_back_header.dart';
 import 'package:pilah_mobile/design/widgets/app_icon_button.dart';
 import 'package:pilah_mobile/features/transaksi/presentation/widgets/setoran_form_view.dart';
@@ -35,6 +36,6 @@ class TransaksiBaruPage extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ).heatmapPushed('transaksi-baru', route: TransaksiBaruPage.route);
   }
 }
