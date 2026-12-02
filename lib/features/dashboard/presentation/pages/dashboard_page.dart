@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/web_content_surface.dart';
 import 'package:pilah_mobile/core/router/app_locations.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
@@ -329,7 +330,9 @@ class _LokasiPromptSheetState extends State<_LokasiPromptSheet> {
 Future<({double latitude, double longitude, double radiusKm})?>
     _pilihTitikDiPeta(NavigatorState navigator) =>
         navigator.push<({double latitude, double longitude, double radiusKm})>(
-          MaterialPageRoute(builder: (_) => const MapPickerPage()),
+          MaterialPageRoute(
+              builder: heatmapPanel(
+                  'pilih-titik-peta', (_) => const MapPickerPage())),
         );
 
 /// Saves the picked point on the bank, leaving the rest of the record

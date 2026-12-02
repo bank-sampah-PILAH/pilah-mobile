@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -165,12 +166,14 @@ Future<void> _pilihDiPeta(
   final titik = await Navigator.of(context, rootNavigator: true)
       .push<({double latitude, double longitude, double radiusKm})>(
     MaterialPageRoute(
-      builder: (_) => tileLayerBuilder == null
-          ? const MapPickerPage(showRadius: true)
-          : MapPickerPage(
-              tileLayerBuilder: tileLayerBuilder,
-              showRadius: true,
-            ),
+      builder: heatmapPanel(
+          'pilih-titik-peta',
+          (_) => tileLayerBuilder == null
+              ? const MapPickerPage(showRadius: true)
+              : MapPickerPage(
+                  tileLayerBuilder: tileLayerBuilder,
+                  showRadius: true,
+                )),
     ),
   );
   if (titik != null && context.mounted) {

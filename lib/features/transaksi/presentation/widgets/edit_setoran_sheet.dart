@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
 import 'package:pilah_mobile/core/bases/widgets/bottom_sheet_header.dart';
 import 'package:pilah_mobile/core/utils/avatar_style.dart';
@@ -265,7 +266,7 @@ class _EditSetoranSheetState extends ConsumerState<EditSetoranSheet> {
             ..._form(),
         ],
       ),
-    );
+    ).heatmapLabel('edit-setoran');
   }
 
   List<Widget> _form() => [

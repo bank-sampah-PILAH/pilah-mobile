@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/form_style.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
@@ -179,6 +180,6 @@ class _SaldoMinSheetState extends State<_SaldoMinSheet> {
           ),
         ],
       ),
-    );
+    ).heatmapLabel('saldo-minimum');
   }
 }

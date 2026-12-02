@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_confirm_dialog.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
 import 'package:pilah_mobile/core/bases/widgets/empty_view.dart';
@@ -23,21 +24,26 @@ class NotificationsPage extends StatefulWidget {
 
   static void open(BuildContext context) {
     final network = di<NetworkService>();
+    // Opened with Navigator.push, not through the router, so the page has no
+    // route to compare with the address (as PushedPageSurface does): it is a
+    // panel for the heatmap for as long as it is on screen.
     Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => NotificationsPage(
-              loadPage: (page) async =>
-                  (await network.get('/api/v1/notifications/', queryParams: {
-                'page': page,
-                'page_size': _pageSize,
-              }))
+        builder: heatmapPanel(
+            'notifikasi',
+            (_) => NotificationsPage(
+                  loadPage: (page) async => (await network
+                          .get('/api/v1/notifications/', queryParams: {
+                    'page': page,
+                    'page_size': _pageSize,
+                  }))
                       .data as Map<String, dynamic>,
-              markRead: (id) async {
-                await network.post('/api/v1/notifications/$id/read/');
-              },
-              clear: () async =>
-                  (await network.post('/api/v1/notifications/clear/'))
-                      .data['hidden_count'] as int,
-            )));
+                  markRead: (id) async {
+                    await network.post('/api/v1/notifications/$id/read/');
+                  },
+                  clear: () async =>
+                      (await network.post('/api/v1/notifications/clear/'))
+                          .data['hidden_count'] as int,
+                ))));
   }
 
   @override
