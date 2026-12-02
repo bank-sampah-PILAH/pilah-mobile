@@ -14,6 +14,8 @@ import 'package:pilah_mobile/design/widgets/nasabah_page_app_bar.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
+import 'package:pilah_mobile/features/beranda/analytics/beranda_analytics.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/presentation/widgets/active_membership_scope.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
@@ -88,6 +90,28 @@ class _HomeSessionState extends ConsumerState<_HomeSession>
     if (state == AppLifecycleState.resumed) {
       unawaited(_refresh().catchError((_) {}));
     }
+  }
+
+  /// Opens Tabungan on [membershipId], noting which way in was used.
+  void _openTabungan(
+      BuildContext context, String membershipId, NasabahEntryPoint from) {
+    tabunganOpened(ref.read(analyticsClientProvider), from);
+    context.go(Uri(
+      path: AppLocations.history,
+      queryParameters: {'keanggotaan_id': membershipId},
+    ).toString());
+  }
+
+  /// Opens the schedule calendar, on [date] when one is named.
+  void _openJadwal(BuildContext context, NasabahEntryPoint from,
+      {DateTime? date}) {
+    jadwalCalendarOpened(ref.read(analyticsClientProvider), from);
+    context.go(date == null
+        ? JadwalPage.route
+        : Uri(
+            path: JadwalPage.route,
+            queryParameters: {'date': _scheduleDateParam(date)},
+          ).toString());
   }
 
   Widget _notifications(BuildContext context) => AppTapTarget(
@@ -181,17 +205,16 @@ class _HomeSessionState extends ConsumerState<_HomeSession>
                                   latestActivity: home.activities.isEmpty
                                       ? null
                                       : home.activities.first,
-                                  onOpen: () => context.go(Uri(
-                                    path: AppLocations.history,
-                                    queryParameters: {
-                                      'keanggotaan_id': home.membershipId,
-                                    },
-                                  ).toString()),
+                                  onOpen: () => _openTabungan(
+                                      context,
+                                      home.membershipId,
+                                      NasabahEntryPoint.balanceCard),
                                 ),
                                 const SizedBox(height: 24),
                                 _SectionHeading(
                                   title: 'Jadwal Terdekat',
-                                  onAll: () => context.go(JadwalPage.route),
+                                  onAll: () => _openJadwal(
+                                      context, NasabahEntryPoint.seeAll),
                                 ),
                                 const SizedBox(height: 8),
                                 NasabahResource<JadwalEntity?>(
@@ -221,12 +244,9 @@ class _HomeSessionState extends ConsumerState<_HomeSession>
                                     return InkWell(
                                       borderRadius:
                                           BorderRadius.circular(AppRadius.lg),
-                                      onTap: () => context.go(Uri(
-                                        path: JadwalPage.route,
-                                        queryParameters: {
-                                          'date': _scheduleDateParam(start),
-                                        },
-                                      ).toString()),
+                                      onTap: () => _openJadwal(context,
+                                          NasabahEntryPoint.scheduleCard,
+                                          date: start),
                                       child: _card(
                                         child: Row(children: [
                                           const Icon(
@@ -275,12 +295,10 @@ class _HomeSessionState extends ConsumerState<_HomeSession>
                                 const SizedBox(height: 24),
                                 _SectionHeading(
                                   title: 'Terbaru',
-                                  onAll: () => context.go(Uri(
-                                    path: AppLocations.history,
-                                    queryParameters: {
-                                      'keanggotaan_id': home.membershipId,
-                                    },
-                                  ).toString()),
+                                  onAll: () => _openTabungan(
+                                      context,
+                                      home.membershipId,
+                                      NasabahEntryPoint.seeAll),
                                 ),
                                 const SizedBox(height: 8),
                                 NasabahActivityList(
