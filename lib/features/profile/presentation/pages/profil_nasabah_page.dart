@@ -330,6 +330,19 @@ class _ProfileBodyState extends State<_ProfileBody> {
     if (picked != null) setState(() => _tanggalLahir = picked);
   }
 
+  /// Which parts of the profile differ from what is saved, by name only.
+  Set<ProfileSettingsField> _changedFields(
+          String nama, String noHp, String alamat) =>
+      {
+        if (nama != _identity.name) ProfileSettingsField.name,
+        if (noHp != _identity.noHp) ProfileSettingsField.phone,
+        if (alamat != _identity.alamat) ProfileSettingsField.address,
+        if (_jenisKelamin != _identity.jenisKelamin)
+          ProfileSettingsField.gender,
+        if (!_sameDate(_tanggalLahir, _identity.tanggalLahir))
+          ProfileSettingsField.birthDate,
+      };
+
   Future<void> _save() async {
     setState(() {
       _saving = true;
@@ -338,14 +351,7 @@ class _ProfileBodyState extends State<_ProfileBody> {
     final nama = _namaCtrl.text.trim();
     final noHp = _noHpCtrl.text.trim();
     final alamat = _alamatCtrl.text.trim();
-    final changed = {
-      if (nama != _identity.name) ProfileSettingsField.name,
-      if (noHp != _identity.noHp) ProfileSettingsField.phone,
-      if (alamat != _identity.alamat) ProfileSettingsField.address,
-      if (_jenisKelamin != _identity.jenisKelamin) ProfileSettingsField.gender,
-      if (!_sameDate(_tanggalLahir, _identity.tanggalLahir))
-        ProfileSettingsField.birthDate,
-    };
+    final changed = _changedFields(nama, noHp, alamat);
     final analytics = ProviderScope.containerOf(context, listen: false)
         .read(analyticsClientProvider);
     try {
