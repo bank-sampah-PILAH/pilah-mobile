@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -220,6 +222,119 @@ void main() {
     expect(find.text('Bank Sampah Saya'), findsOneWidget);
     expect(analytics.events.single.name, 'bank_saya_dibuka');
     expect(analytics.events.single.properties, {'sumber': 'jadwal'});
+  });
+
+  group('which days a nasabah looked at, and what they found', () {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final other = today.add(
+      Duration(days: today.weekday == DateTime.sunday ? -1 : 1),
+    );
+
+    List<Map<String, Object>> viewed(FakeAnalyticsClient analytics) => [
+          for (final event in analytics.events)
+            if (event.name == 'jadwal_tanggal_dilihat') event.properties,
+        ];
+
+    Finder dayCell(DateTime date) => find.byKey(
+          ValueKey('jadwal-date-${date.year}-${date.month}-${date.day}'),
+        );
+
+    testWidgets('the day it opens on, and whether one is coming', (
+      tester,
+    ) async {
+      final analytics = FakeAnalyticsClient();
+      await _pumpCustomer(
+        tester,
+        JadwalLoaded(const [], upcomingDates: {other}),
+        analytics: analytics,
+      );
+      await tester.pump();
+
+      expect(viewed(analytics), [
+        {'cara': 'awal', 'ada_hasil': false, 'ada_mendatang': true},
+      ]);
+    });
+
+    testWidgets('a day tapped that has a schedule', (tester) async {
+      final analytics = FakeAnalyticsClient();
+      await _pumpCustomer(
+        tester,
+        JadwalLoaded([
+          _schedule(id: 'today', location: 'Balai', status: 'diterbitkan'),
+        ]),
+        analytics: analytics,
+      );
+      await tester.pump();
+
+      await tester.tap(dayCell(other));
+      await tester.pump();
+      await tester.tap(dayCell(today));
+      await tester.pump();
+
+      expect(viewed(analytics), [
+        {'cara': 'awal', 'ada_hasil': true, 'ada_mendatang': false},
+        {'cara': 'ketuk', 'ada_hasil': false},
+        {'cara': 'ketuk', 'ada_hasil': true},
+      ]);
+    });
+
+    testWidgets('moving by week and by month, and changing the view', (
+      tester,
+    ) async {
+      final analytics = FakeAnalyticsClient();
+      await _pumpCustomer(tester, const JadwalLoaded([]), analytics: analytics);
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Minggu berikutnya'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Tampilkan kalender sebulan'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Bulan berikutnya'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Tampilkan satu minggu'));
+      await tester.pump();
+
+      expect(viewed(analytics).map((event) => event['cara']), [
+        'awal',
+        'minggu',
+        'bulan',
+      ]);
+      expect([
+        for (final event in analytics.events)
+          if (event.name == 'jadwal_tampilan_diubah')
+            event.properties['tampilan'],
+      ], [
+        'bulan',
+        'minggu'
+      ]);
+    });
+
+    testWidgets('a day left before it finished loading is not counted', (
+      tester,
+    ) async {
+      final slow = Completer<void>();
+      final analytics = FakeAnalyticsClient();
+      await _pumpCustomer(
+        tester,
+        const JadwalLoaded([]),
+        analytics: analytics,
+        onLoadJadwal: ({date, bool silent = false, dateTo}) =>
+            date == other ? slow.future : Future<void>.value(),
+      );
+      await tester.pump();
+
+      await tester.tap(dayCell(other));
+      await tester.pump();
+      await tester.tap(dayCell(today));
+      await tester.pump();
+      slow.complete();
+      await tester.pump();
+
+      expect(viewed(analytics).map((event) => event['cara']), [
+        'awal',
+        'ketuk',
+      ]);
+    });
   });
 }
 
