@@ -77,6 +77,11 @@ class _CariBankViewState extends State<CariBankView> {
     });
   }
 
+  Widget _buildHeader() => const Padding(
+        padding: EdgeInsets.all(16),
+        child: AppPageHeader(title: 'Cari Bank Sampah'),
+      );
+
   @override
   Widget build(BuildContext context) {
     final petaTersedia = !TileHealth.instance.buruk;
@@ -85,10 +90,7 @@ class _CariBankViewState extends State<CariBankView> {
         backgroundColor: Colors.white,
         body: Column(
           children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: AppPageHeader(title: 'Cari Bank Sampah'),
-            ),
+            _buildHeader(),
             if (!petaTersedia) const _PetaTidakTersedia(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
