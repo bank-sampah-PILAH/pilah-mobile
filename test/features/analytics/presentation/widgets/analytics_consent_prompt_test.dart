@@ -90,8 +90,17 @@ void main() {
     expect(find.text(_title), findsNothing);
   });
 
-  testWidgets('does not ask a nasabah', (tester) async {
+  testWidgets('asks a nasabah who has not chosen yet', (tester) async {
     role = 'nasabah';
+
+    await openApp(tester);
+
+    expect(find.text(_title), findsOneWidget);
+    expect(find.text('beranda'), findsOneWidget);
+  });
+
+  testWidgets('does not ask a Super Admin', (tester) async {
+    role = 'superadmin';
 
     await openApp(tester);
 
@@ -130,7 +139,7 @@ void main() {
         home: AnalyticsConsentPrompt(
           child: Scaffold(
             body: _WhenAsked(
-              () => auth.setStateForTest(_signedInAs('nasabah')),
+              () => auth.setStateForTest(_signedInAs('superadmin')),
             ),
           ),
         ),

@@ -77,7 +77,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       // The pengurus signs out of being one while the first read is pending.
-      auth.setStateForTest(_signedInAs('nasabah'));
+      auth.setStateForTest(_signedInAs('superadmin'));
       await container.read(analyticsConsentProvider.future);
       store.release();
       await first;
@@ -96,7 +96,7 @@ void main() {
       final agreeing =
           container.read(analyticsConsentProvider.notifier).grant();
       await Future<void>.delayed(Duration.zero);
-      auth.setStateForTest(_signedInAs('nasabah'));
+      auth.setStateForTest(_signedInAs('superadmin'));
       await Future<void>.delayed(Duration.zero);
       store.release();
       await agreeing;
@@ -164,7 +164,19 @@ void main() {
     });
   });
 
-  test('a nasabah is never recorded, even if the device remembers an agreement',
+  test(
+      'a Super Admin is never recorded, even if the device remembers an '
+      'agreement', () async {
+    await AnalyticsConsentStore(storage).grant('u1');
+    auth.setStateForTest(_signedInAs('superadmin'));
+    final container = containerForTest();
+
+    await container.read(analyticsConsentProvider.future);
+
+    expect(client.calls, isNot(contains('start')));
+  });
+
+  test('a nasabah who agreed before is recorded again without being asked',
       () async {
     await AnalyticsConsentStore(storage).grant('u1');
     auth.setStateForTest(_signedInAs('nasabah'));
@@ -172,7 +184,7 @@ void main() {
 
     await container.read(analyticsConsentProvider.future);
 
-    expect(client.calls, isNot(contains('start')));
+    expect(client.calls, ['start']);
   });
 
   test(
@@ -183,7 +195,7 @@ void main() {
     await container.read(analyticsConsentProvider.future);
     expect(client.calls, ['start']);
 
-    auth.setStateForTest(_signedInAs('nasabah'));
+    auth.setStateForTest(_signedInAs('superadmin'));
     await container.read(analyticsConsentProvider.future);
 
     expect(client.calls, ['start', 'stop']);
@@ -212,8 +224,14 @@ void main() {
       expect(await needsPrompt(containerForTest()), isTrue);
     });
 
-    test('a nasabah is never asked', () async {
+    test('a nasabah who has not chosen is asked', () async {
       auth.setStateForTest(_signedInAs('nasabah'));
+
+      expect(await needsPrompt(containerForTest()), isTrue);
+    });
+
+    test('a Super Admin is never asked', () async {
+      auth.setStateForTest(_signedInAs('superadmin'));
 
       expect(await needsPrompt(containerForTest()), isFalse);
     });
@@ -494,9 +512,22 @@ void main() {
       expect(client.registered, isEmpty);
     });
 
-    test('a nasabah is never identified', () async {
+    test('a nasabah who agreed is identified, with their role', () async {
       await AnalyticsConsentStore(storage).grant('u1');
       auth.setStateForTest(_signedInAs('nasabah'));
+      final container = containerForTest();
+
+      await container.read(analyticsConsentProvider.future);
+
+      expect(client.identified, ['u1']);
+      expect(client.registered, [
+        {'peran': 'nasabah'},
+      ]);
+    });
+
+    test('a Super Admin is never identified', () async {
+      await AnalyticsConsentStore(storage).grant('u1');
+      auth.setStateForTest(_signedInAs('superadmin'));
       final container = containerForTest();
 
       await container.read(analyticsConsentProvider.future);
@@ -544,10 +575,10 @@ void main() {
     });
   });
 
-  group('only a pengurus can agree', () {
-    test('a nasabah who reaches the switch is not recorded or identified',
+  group('only a pengurus or a nasabah can agree', () {
+    test('a Super Admin who reaches the switch is not recorded or identified',
         () async {
-      auth.setStateForTest(_signedInAs('nasabah'));
+      auth.setStateForTest(_signedInAs('superadmin'));
       final container = containerForTest();
       await container.read(analyticsConsentProvider.future);
       client.calls.clear();
