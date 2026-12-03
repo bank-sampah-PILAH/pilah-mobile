@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:flutter/material.dart';
 import 'package:pilah_mobile/core/utils/avatar_style.dart';
@@ -63,7 +64,10 @@ class RoleNavigationDrawer extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      HeatmapSurface(name: 'drawer', child: _drawer(context));
+
+  Widget _drawer(BuildContext context) {
     final destinations = RoleDestinations.forRole(
       navigation.role,
       limitedNasabah: navigation.limitedNasabah,

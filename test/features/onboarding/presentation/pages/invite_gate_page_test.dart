@@ -12,18 +12,26 @@ import '../../../../support/stub_api.dart';
 
 const _routes = [
   '/dashboard',
+  '/profile',
   '/register-nasabah',
   '/pending-approval',
   '/register-bank-sampah',
 ];
 
-AuthEntity _user({String? step, String? bankStatus}) => AuthEntity(
+AuthEntity _user({
+  String? step,
+  String? bankStatus,
+  String role = 'pengelola',
+  List<String> roles = const [],
+}) =>
+    AuthEntity(
       id: 'u1',
       name: 'Siti',
       email: 'siti@x.test',
       photoUrl: '',
       token: 't',
-      role: 'pengelola',
+      role: role,
+      roles: roles,
       nextStep: step,
       bankSampahStatus: bankStatus,
     );
@@ -41,8 +49,13 @@ void main() {
 
   tearDown(() => di.unregister<InviteTokenStore>());
 
-  Future<void> open(WidgetTester tester, AuthEntity user) async {
+  Future<void> open(
+    WidgetTester tester,
+    AuthEntity user, {
+    void Function(TestAuthenticationNotifier auth)? onReload,
+  }) async {
     auth = authNotifierIn(Authenticated(authEntity: user));
+    if (onReload != null) auth.onRefreshUser = () => onReload(auth);
     await pumpRouted(
       tester,
       withOnboarding(
@@ -150,6 +163,66 @@ void main() {
 
     expect(find.text('Gagal Bergabung'), findsOneWidget);
     await settleToasts(tester);
+  });
+
+  group('a Nasabah session redeeming an invite (PIL-542)', () {
+    final nasabah = _user(
+      step: 'nasabah_dashboard',
+      role: 'nasabah',
+      roles: const ['nasabah'],
+    );
+
+    testWidgets('lands on the profile and says the account gained a role',
+        (tester) async {
+      store.save('tok-1');
+      api.on('POST', '/api/v1/invites/accept',
+          json: {'next_step': 'nasabah_dashboard', 'nama': 'Bank Melati'});
+
+      await open(tester, nasabah, onReload: (auth) {
+        auth.setStateForTest(Authenticated(
+          authEntity: nasabah.withRoles(const ['nasabah', 'pengelola']),
+        ));
+      });
+
+      expect(find.text('route:/profile'), findsOneWidget);
+      expect(find.text('Role Bertambah'), findsOneWidget);
+      expect(
+        find.text('Akunmu kini punya role tambahan: Pengurus. '
+            'Berhasil bergabung ke Bank Sampah Bank Melati.'),
+        findsOneWidget,
+      );
+      expect(auth.calls, contains('refreshUser'));
+      expect(store.hasToken, isFalse);
+      await settleToasts(tester);
+    });
+
+    testWidgets('reports the join plainly when the reload shows no new role',
+        (tester) async {
+      store.save('tok-1');
+      api.on('POST', '/api/v1/invites/accept',
+          json: {'next_step': 'nasabah_dashboard', 'nama': 'Bank Melati'});
+
+      await open(tester, nasabah);
+
+      expect(find.text('route:/profile'), findsOneWidget);
+      expect(find.text('Berhasil Bergabung'), findsOneWidget);
+      expect(find.text('Role Bertambah'), findsNothing);
+      await settleToasts(tester);
+    });
+
+    testWidgets('a refused invite leaves the Nasabah on its own beranda',
+        (tester) async {
+      store.save('tok-1');
+      api.on('POST', '/api/v1/invites/accept',
+          status: 400, json: {'error': 'Tautan undangan tidak valid'});
+
+      await open(tester, nasabah);
+
+      expect(find.text('route:/dashboard'), findsOneWidget);
+      expect(find.text('Tautan Undangan'), findsOneWidget);
+      expect(auth.calls, isNot(contains('refreshUser')));
+      await settleToasts(tester);
+    });
   });
 
   testWidgets('an unauthenticated visitor with no token still resolves',

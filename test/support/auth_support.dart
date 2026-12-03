@@ -126,6 +126,10 @@ class _NoopAuthenticationUseCases implements AuthenticationUseCases {
       Left(GeneralException(message: 'No test session'));
 
   @override
+  Future<Either<NetworkException, AuthEntity>> selectRole(String role) async =>
+      Left(GeneralException(message: 'Role activation is not configured'));
+
+  @override
   Future<Either<NetworkException, AuthEntity>> postLogin(
           String email, String password) async =>
       Left(GeneralException(message: 'Not configured'));
@@ -152,6 +156,10 @@ class _NoopAuthRepository implements AuthRepository {
   Future<Either<NetworkException, GoogleAuthOutcome>> loginWithGoogle(
           String idToken) async =>
       Left(GeneralException(message: 'Not configured'));
+
+  @override
+  Future<Either<NetworkException, AuthEntity>> selectRole(String role) async =>
+      Left(GeneralException(message: 'Role activation is not configured'));
 
   @override
   Future<Either<NetworkException, AuthEntity>> postLogin(
@@ -219,4 +227,17 @@ Widget withAuthenticationProvider(
         ...overrides,
       ],
       child: child,
+    );
+
+/// An authenticated test account with assigned roles for the login picker.
+AuthEntity account({String role = 'pengelola', List<String>? roles}) =>
+    AuthEntity(
+      id: 'u1',
+      name: 'Ayu',
+      email: 'ayu@example.test',
+      photoUrl: '',
+      token: 'access',
+      role: role,
+      roles: roles ?? const [],
+      nextStep: 'dashboard',
     );

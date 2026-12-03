@@ -9,6 +9,12 @@ import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/widgets/onboarding_flow_layout.dart';
+import 'package:pilah_mobile/core/router/app_locations.dart';
+import 'package:pilah_mobile/core/router/go.dart';
+import 'package:pilah_mobile/design/constants/spacing.dart';
+import 'package:pilah_mobile/design/layout/content_frame.dart';
+import 'package:pilah_mobile/design/widgets/nasabah_page_app_bar.dart';
+import 'package:pilah_mobile/features/authentication/application/role_gain.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/login_page.dart';
@@ -20,7 +26,19 @@ import 'package:pilah_mobile/design/widgets/app_tap_target.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/widgets/onboarding_layout.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/widgets/onboarding_exit.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/widgets/onboarding_form_fields.dart';
+import 'package:pilah_mobile/features/onboarding/presentation/widgets/titik_lokasi_field.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/widgets/onboarding_step_scaffold.dart';
+
+enum RegisterBankSampahMode {
+  /// A step of onboarding: the account's first role, with the stepper and a way
+  /// out that signs the account out.
+  onboarding,
+
+  /// From "Role saya" (PIL-543): a Nasabah who is signed in and onboarded
+  /// registers a bank sampah to become a Pengurus too. A page of the app, with
+  /// no stepper or exit, that ends on the profile.
+  additional,
+}
 
 class RegisterBankSampahScreen extends ConsumerStatefulWidget {
   /// True when the user is re-applying after a previous registration was
@@ -28,9 +46,17 @@ class RegisterBankSampahScreen extends ConsumerStatefulWidget {
   /// itself is identical to a first-time registration.
   final bool isRejectedReapplication;
 
+  final RegisterBankSampahMode mode;
+
+  /// Test seam threaded to the map picker (PIL-326); null = the real OSM
+  /// layer, so widget tests never fetch tiles.
+  final Widget Function()? tileLayerBuilder;
+
   const RegisterBankSampahScreen({
     super.key,
     this.isRejectedReapplication = false,
+    this.mode = RegisterBankSampahMode.onboarding,
+    this.tileLayerBuilder,
   });
 
   static const route = '/register-bank-sampah';
@@ -50,7 +76,14 @@ class _RegisterBankSampahScreenState
   bool _isLoading = false;
   XFile? _selectedImage;
   Uint8List? _selectedImageBytes;
+
+  /// The coordinate section's answer, optional (PIL-326): skipping it leaves
+  /// the bank without coordinates, the same as a legacy bank.
+  TitikLokasiBank? _lokasi;
+
   final ImagePicker _picker = ImagePicker();
+
+  bool get _isAdditional => widget.mode == RegisterBankSampahMode.additional;
 
   @override
   void dispose() {
@@ -78,6 +111,7 @@ class _RegisterBankSampahScreenState
       noHpPic: _phoneController.text.trim(),
       fotoKegiatanBytes: bytes,
       fotoKegiatanFilename: image.name,
+      lokasi: _lokasi,
     );
 
     // Sends the banked profile first when the user came through step one, and
@@ -94,6 +128,8 @@ class _RegisterBankSampahScreenState
       return;
     }
 
+    if (_isAdditional) return _finishAdditional();
+
     // Bank sampah now linked to the user; refresh the cached session so the
     // header reflects the new bank name.
     ref.read(authenticationProvider.notifier).refreshUser();
@@ -104,6 +140,29 @@ class _RegisterBankSampahScreenState
     } else {
       context.go('/pending-approval');
     }
+  }
+
+  /// A Nasabah's registration was accepted. The session stays the Nasabah one,
+  /// whatever `next_step` says, so the pending screen (which only offers a
+  /// logout) is not the place to go: reload the account to see the Pengurus
+  /// role the server added, and show it on the profile.
+  Future<void> _finishAdditional() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final gained = await reloadOwnedRoles(container);
+    if (!mounted) return;
+    context.go(AppLocations.profile);
+    const detail = 'Pendaftaran bank sampahmu menunggu peninjauan Admin PILAH.';
+    if (gained.isNotEmpty) {
+      showRoleGain(gained, detail: detail);
+      return;
+    }
+    AppNotification.afterNavigation(
+      (context) => AppNotification.showSuccess(
+        context,
+        title: 'Pendaftaran Terkirim',
+        message: detail,
+      ),
+    );
   }
 
   void _showError(String message) {
@@ -132,9 +191,15 @@ class _RegisterBankSampahScreenState
     }
   }
 
-  /// The notice shown at the top of the form when re-applying after a rejection.
-  /// The backend does not surface a rejection reason to the pengelola, so the
-  /// copy is the fixed guidance text.
+  /// The coordinate section owns its own state and lookups (PIL-326); this
+  /// screen only keeps the answer for the submit.
+  Widget _buildLokasiField() => TitikLokasiField(
+        alamat: () => _alamatController.text,
+        initial: _lokasi,
+        tileLayerBuilder: widget.tileLayerBuilder,
+        onChanged: (titik) => setState(() => _lokasi = titik),
+      );
+
   Widget _buildRejectionBanner() {
     return Container(
       width: double.infinity,
@@ -180,19 +245,48 @@ class _RegisterBankSampahScreenState
   }
 
   @override
-  Widget build(BuildContext context) {
-    return OnboardingStepScaffold(
-      title: 'Daftarkan Bank Sampah',
-      subtitle:
-          'Lengkapi informasi bank sampah dan unggah foto kegiatan untuk ditinjau Admin PILAH.',
-      onExit: () => confirmExitOnboarding(context),
-      onUnauthenticated: () => context.go(LoginPage.route),
-      progress: widget.isRejectedReapplication
-          ? const SizedBox.shrink()
-          : const OnboardingProgress(currentStep: 2),
-      notice: widget.isRejectedReapplication ? _buildRejectionBanner() : null,
-      formKey: _formKey,
-      formFields: [
+  Widget build(BuildContext context) =>
+      _isAdditional ? _additionalPage(context) : _onboardingStep(context);
+
+  /// PIL-543: a page of the app, reached from "Role saya". Back (the app bar's
+  /// and the system's) simply returns there; there is no stepper and no
+  /// "Keluar", because the account is not mid-onboarding.
+  Widget _additionalPage(BuildContext context) {
+    return Scaffold(
+      appBar: NasabahPageAppBar(
+        title: 'Daftarkan Bank Sampah',
+        showBack: true,
+        onBack: () => Go.backToProfile(context),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: ContentFrame.insetOf(context)
+              .add(const EdgeInsets.all(AppSpacing.lg)),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ..._formFields(),
+                const SizedBox(height: AppSpacing.xl),
+                _submitButton(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _submitButton() => AppButton(
+        label: 'Ajukan Pendaftaran',
+        trailingIcon: Icons.arrow_forward,
+        isLoading: _isLoading,
+        onPressed: _onSubmit,
+      );
+
+  /// The form itself, identical in onboarding and from "Role saya".
+  List<Widget> _formFields() => [
         Text('Informasi bank sampah', style: AppTextStyle.title1),
         const SizedBox(height: 8),
         Text('Semua kolom bertanda * wajib diisi.',
@@ -339,10 +433,24 @@ class _RegisterBankSampahScreenState
             ),
           ),
         ),
+        _buildLokasiField(),
         Text('Pengajuan akan ditinjau oleh Admin PILAH.',
             style: AppTextStyle.small.copyWith(color: AppColors.grey200)),
-      ],
-      footer: const [],
+      ];
+
+  Widget _onboardingStep(BuildContext context) {
+    return OnboardingStepScaffold(
+      title: 'Daftarkan Bank Sampah',
+      subtitle:
+          'Lengkapi informasi bank sampah dan unggah foto kegiatan untuk ditinjau Admin PILAH.',
+      onExit: () => confirmExitOnboarding(context),
+      onUnauthenticated: () => context.go(LoginPage.route),
+      progress: widget.isRejectedReapplication
+          ? const SizedBox.shrink()
+          : const OnboardingProgress(currentStep: 2),
+      notice: widget.isRejectedReapplication ? _buildRejectionBanner() : null,
+      formKey: _formKey,
+      formFields: _formFields(),
       actions: OnboardingActions(
         secondary: AppButton(
           label: 'Kembali',
@@ -355,12 +463,7 @@ class _RegisterBankSampahScreenState
                     isWizardStep: true,
                   ),
         ),
-        primary: AppButton(
-          label: 'Ajukan Pendaftaran',
-          trailingIcon: Icons.arrow_forward,
-          isLoading: _isLoading,
-          onPressed: _onSubmit,
-        ),
+        primary: _submitButton(),
       ),
     );
   }

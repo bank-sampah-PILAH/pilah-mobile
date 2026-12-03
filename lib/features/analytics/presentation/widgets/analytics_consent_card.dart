@@ -8,8 +8,9 @@ import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_consent_provider.dart';
 
-/// Lets a pengurus see, and change, whether the steps they take are noted.
-/// Shown only where it applies: to a pengurus, on a platform that can send.
+/// Lets the user see, and change, whether the steps they take are noted.
+/// Shown only where it applies: to someone who may be recorded, on a platform
+/// that can send.
 class AnalyticsConsentCard extends ConsumerWidget {
   const AnalyticsConsentCard({super.key});
 
@@ -46,7 +47,7 @@ class AnalyticsConsentCard extends ConsumerWidget {
                   'bisa meningkatkannya. Data dikirim ke PostHog, penyedia '
                   'analitik di luar negeri, bersama jenis perangkat, peramban, '
                   'dan perkiraan lokasi dari alamat IP. '
-                  '${recordsScreen ? 'Layar direkam. Data pribadi disamarkan, label tetap aplikasi tetap terlihat.' : 'Isi layar dan alamat halaman tidak dicatat.'}',
+                  '${recordsScreen ? 'Layar direkam. Data pribadi disamarkan, label tetap aplikasi tetap terlihat. Posisi ketukan dan gerakan kursor ikut dicatat.' : 'Isi layar dan alamat halaman tidak dicatat.'}',
                   style: AppTextStyle.small.copyWith(color: AppColors.grey100),
                 ),
               ],

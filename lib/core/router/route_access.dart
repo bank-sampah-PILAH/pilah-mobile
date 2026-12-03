@@ -24,7 +24,8 @@ const _appRoles = <String>{'nasabah', 'pengelola'};
 const _access = <String, Set<String>>{
   '/splash': _anyRole,
   '/login': _anyRole,
-  '/choose-role': _anyRole,
+  '/choose-role': _anyRole, // Onboarding: choose a registration role.
+  '/select-role': _anyRole, // Login: activate an already assigned role.
   '/forgot_password': _anyRole,
   '/invite': _anyRole,
   '/legal': _anyRole,
@@ -58,6 +59,8 @@ const _access = <String, Set<String>>{
   AppLocations.history: {'nasabah'},
   AppLocations.customerBank: {'nasabah'},
   '/approval-bank-sampah': {'nasabah'},
+  '/cari-bank-sampah': {'nasabah'},
+  '/perbandingan-harga': {'nasabah'},
   '/pengumuman': {'nasabah'},
   superadminDashboardLocation: {'superadmin'},
 };

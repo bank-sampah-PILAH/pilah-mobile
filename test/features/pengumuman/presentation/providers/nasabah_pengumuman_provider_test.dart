@@ -5,6 +5,7 @@ import 'package:pilah_mobile/features/pengumuman/presentation/providers/nasabah_
 import 'package:pilah_mobile/features/pengumuman/presentation/states/nasabah_pengumuman_state.dart';
 
 import '../../../../support/stub_api.dart';
+import 'package:pilah_mobile/services/di.dart';
 
 Map<String, dynamic> _row(String id, {bool dibaca = false}) => {
       'id': id,
@@ -37,6 +38,21 @@ void main() {
     notifier = container.read(nasabahPengumumanProvider.notifier);
     addTearDown(subscription.close);
     addTearDown(container.dispose);
+  });
+
+  test('provider resolves its repository from DI', () async {
+    final repository = NasabahPengumumanRepository(api.network);
+    di.registerSingleton<NasabahPengumumanRepository>(repository);
+    final defaultContainer = ProviderContainer();
+    final sub = defaultContainer.listen(nasabahPengumumanProvider, (_, __) {});
+    addTearDown(() async {
+      sub.close();
+      defaultContainer.dispose();
+      await di.unregister<NasabahPengumumanRepository>();
+    });
+
+    expect(defaultContainer.read(nasabahPengumumanProvider.notifier).repository,
+        same(repository));
   });
 
   test('loads page one with read flags from the backend', () async {

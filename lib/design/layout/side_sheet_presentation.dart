@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_confirm_dialog.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
@@ -194,7 +195,9 @@ class _SideSheetRoute<T> extends PageRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) =>
-      PopScope(
+      HeatmapSurface(name: 'side-sheet', child: _panel(context));
+
+  Widget _panel(BuildContext context) => PopScope(
         // Diblokir hanya bila ada penjaga yang akan menjawabnya.
         //
         // Ketika ada, nilainya selalu false dan keputusannya diambil di dalam

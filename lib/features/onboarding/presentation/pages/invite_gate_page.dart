@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/router/app_locations.dart';
 import 'package:pilah_mobile/core/router/auth_routing.dart';
 import 'package:pilah_mobile/core/router/invite_token_store.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
+import 'package:pilah_mobile/features/authentication/application/role_gain.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/features/dashboard/presentation/pages/dashboard_page.dart';
@@ -60,6 +62,7 @@ class _InviteGatePageState extends ConsumerState<InviteGatePage> {
     final store = di<InviteTokenStore>();
     final token = store.token ?? '';
 
+    final container = ProviderScope.containerOf(context, listen: false);
     final authState = ref.read(authenticationProvider);
     final user = authState is Authenticated ? authState.authEntity : null;
     final step = user?.nextStep;
@@ -83,6 +86,14 @@ class _InviteGatePageState extends ConsumerState<InviteGatePage> {
     store.clear();
 
     final acceptance = classifyInviteAcceptance(result: result, error: error);
+
+    // A Nasabah who joins gains the Pengurus role beside its own and stays in
+    // the Nasabah session, so there is no Pengurus dashboard to land on: the
+    // profile shows the new role and the way to switch to it.
+    if (acceptance == InviteAcceptance.joined && user?.role == 'nasabah') {
+      await _landOnProfile(container, result?.bankSampahNama);
+      return;
+    }
 
     if (acceptance == InviteAcceptance.joined) {
       // Refresh the cached user so the dashboard reflects the new association.
@@ -124,6 +135,27 @@ class _InviteGatePageState extends ConsumerState<InviteGatePage> {
       // cached entity still predates the join, and the refresh above is async.
       bankSampahNama: result?.bankSampahNama,
     );
+  }
+
+  /// Reloads the account, then shows the profile with the role it gained. When
+  /// the reload shows no new role (it failed, or the roles were already there)
+  /// the join is still reported, as the plain confirmation.
+  Future<void> _landOnProfile(
+    ProviderContainer container,
+    String? bankSampahNama,
+  ) async {
+    final gained = await reloadOwnedRoles(container);
+    if (!mounted) return;
+    context.go(AppLocations.profile);
+    if (gained.isEmpty) {
+      showInviteAcceptanceNotice(
+        InviteAcceptance.joined,
+        backendMessage: '',
+        bankSampahNama: bankSampahNama,
+      );
+      return;
+    }
+    showRoleGain(gained, detail: '${joinedMessage(bankSampahNama)}.');
   }
 
   @override

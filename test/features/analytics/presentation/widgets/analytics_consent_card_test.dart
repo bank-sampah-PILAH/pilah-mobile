@@ -71,6 +71,9 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(
+        find.textContaining('Posisi ketukan dan gerakan kursor ikut dicatat'),
+        findsOneWidget);
     expect(find.textContaining('semua tulisan'), findsNothing);
     expect(find.textContaining('Isi layar'), findsNothing);
   });
@@ -128,8 +131,17 @@ void main() {
     expect(switchValue(tester), isFalse);
   });
 
-  testWidgets('is not shown to a nasabah', (tester) async {
+  testWidgets('is shown to a nasabah', (tester) async {
     role = 'nasabah';
+
+    await openCard(tester);
+
+    expect(find.byType(Switch), findsOneWidget);
+    expect(find.text('Analitik penggunaan'), findsOneWidget);
+  });
+
+  testWidgets('is not shown to a Super Admin', (tester) async {
+    role = 'superadmin';
 
     await openCard(tester);
 

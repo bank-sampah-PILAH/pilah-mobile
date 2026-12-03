@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/router/pushed_page_surface.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
 import 'package:flutter/material.dart';
@@ -33,7 +34,8 @@ class DraftListPage extends StatelessWidget {
   const DraftListPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const DraftListView();
+  Widget build(BuildContext context) => const DraftListView()
+      .heatmapPushed('daftar-draft', route: DraftListPage.route);
 }
 
 class DraftListView extends ConsumerStatefulWidget {

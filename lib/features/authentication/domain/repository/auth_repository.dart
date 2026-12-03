@@ -3,6 +3,9 @@ import 'package:pilah_mobile/features/authentication/domain/model/auth.dart';
 import 'package:dartz/dartz.dart';
 
 abstract class AuthRepository {
+  /// Activates an assigned role for this device without changing the primary role.
+  Future<Either<NetworkException, AuthEntity>> selectRole(String role);
+
   Future<Either<NetworkException, AuthEntity>> postLogin(
     String email,
     String password,

@@ -34,7 +34,13 @@ void main() {
         // ignore: prefer_const_constructors
         SplashPage(from: from),
       ),
-      extraRoutes: ['/login', '/dashboard', '/pending-approval', '/nasabah'],
+      extraRoutes: [
+        '/login',
+        '/dashboard',
+        '/pending-approval',
+        '/nasabah',
+        '/select-role'
+      ],
     );
     await tester.pump(const Duration(seconds: 1));
     for (final state in then) {
@@ -73,6 +79,31 @@ void main() {
         ]);
 
     expect(find.text('route:/nasabah'), findsOneWidget);
+  });
+
+  testWidgets('a restored multi-role session chooses a role before resuming',
+      (tester) async {
+    await open(tester,
+        initial: AuthenticationInitial(),
+        from: '/nasabah',
+        then: [
+          RoleSelectionRequired(
+            authEntity: const AuthEntity(
+              name: 'Ayu',
+              email: 'ayu@example.test',
+              photoUrl: '',
+              token: 'test-token',
+              role: 'pengelola',
+              roles: ['pengelola', 'nasabah'],
+              nextStep: 'dashboard',
+            ),
+          ),
+          Authenticated(authEntity: testAuth()),
+        ]);
+
+    expect(find.text('route:/select-role'), findsOneWidget);
+    expect(find.text('route:/nasabah'), findsNothing);
+    expect(find.text('route:/dashboard'), findsNothing);
   });
 
   testWidgets('a pending bank sampah lands on the review screen',

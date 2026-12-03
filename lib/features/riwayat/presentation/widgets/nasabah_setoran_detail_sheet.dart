@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/layout/dialog_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:pilah_mobile/core/client/network_exception.dart';
@@ -92,7 +93,7 @@ class _NasabahSetoranDetailSheetState extends State<NasabahSetoranDetailSheet> {
             ),
           ],
         ),
-      );
+      ).heatmapLabel('detail-setoran');
 
   Widget _detailContent(NasabahSetoranDetail detail) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

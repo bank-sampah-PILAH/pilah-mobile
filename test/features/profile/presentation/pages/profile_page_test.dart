@@ -1,9 +1,14 @@
 import 'dart:convert';
+import 'package:pilah_mobile/design/constants/spacing.dart';
+import 'package:pilah_mobile/features/authentication/application/role_switch_coordinator.dart';
+import 'package:pilah_mobile/features/authentication/presentation/providers/role_switch_provider.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surfaces.dart';
 import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/core/analytics/analytics_consent_store.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_consent_provider.dart';
@@ -60,6 +65,7 @@ void main() {
     bool pushed = true,
     List<String> extraRoutes = const [],
     List<Override> extraOverrides = const [],
+    HeatmapSurfaces? surfaces,
   }) async {
     await pumpRouted(
       tester,
@@ -73,13 +79,155 @@ void main() {
           authenticationProvider.overrideWith(() => authNotifier ?? auth),
           ...extraOverrides,
         ],
-        child: app,
+        child: surfaces == null
+            ? app
+            : HeatmapSurfaceScope(surfaces: surfaces, child: app),
       ),
       size: size,
       pushed: pushed,
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+      'single-role staff sees Role saya with the way to register as a Nasabah, '
+      'and no switch action', (tester) async {
+    await openPage(tester);
+    expect(find.text('Role saya'), findsOneWidget);
+    expect(find.text('Daftar sebagai Nasabah'), findsOneWidget);
+    expect(find.text('Jadi Pengurus'), findsNothing);
+    expect(find.text('Pindah Role ke Nasabah'), findsNothing);
+  });
+
+  testWidgets('single-role staff sees it on a wide web window as well',
+      (tester) async {
+    await openPage(tester, size: const Size(1440, 900), isWeb: true);
+    expect(find.text('Role saya'), findsOneWidget);
+    expect(find.text('Daftar sebagai Nasabah'), findsOneWidget);
+  });
+
+  testWidgets('staff with both roles sees Role saya but no role to add',
+      (tester) async {
+    const account = AuthEntity(
+        name: 'Siti',
+        email: 'siti@example.test',
+        photoUrl: '',
+        token: 'old',
+        role: 'pengelola',
+        roles: ['pengelola', 'nasabah']);
+    final coordinator = RoleSwitchCoordinator(
+        readSession: () => account,
+        requestRole: (_) => throw StateError('not used'),
+        persistSession: (_, __) async {},
+        resetRoleState: () {},
+        publishSession: (_) {});
+    await openPage(tester,
+        authNotifier: authNotifierIn(Authenticated(authEntity: account)),
+        extraOverrides: [roleSwitchProvider.overrideWith((_) => coordinator)]);
+    expect(find.text('Role saya'), findsOneWidget);
+    expect(find.text('Daftar sebagai Nasabah'), findsNothing);
+    expect(find.text('Jadi Pengurus'), findsNothing);
+    expect(find.text('Pindah Role ke Nasabah'), findsOneWidget);
+  });
+
+  testWidgets('a superadmin has no Role saya section', (tester) async {
+    await openPage(tester,
+        authNotifier: authNotifierIn(Authenticated(
+            authEntity: testAuth(role: 'superadmin', bank: null))));
+    expect(find.text('Role saya'), findsNothing);
+  });
+
+  testWidgets(
+      'dual-role desktop actions fill two columns below account identity',
+      (tester) async {
+    const account = AuthEntity(
+        name: 'Siti',
+        email: 'siti@example.test',
+        photoUrl: '',
+        token: 'old',
+        role: 'pengelola',
+        roles: ['pengelola', 'nasabah']);
+    final coordinator = RoleSwitchCoordinator(
+        readSession: () => account,
+        requestRole: (_) => throw StateError('not used'),
+        persistSession: (_, __) async {},
+        resetRoleState: () {},
+        publishSession: (_) {});
+    await openPage(tester,
+        size: const Size(1440, 900),
+        isWeb: true,
+        authNotifier: authNotifierIn(Authenticated(authEntity: account)),
+        extraOverrides: [roleSwitchProvider.overrideWith((_) => coordinator)]);
+    final switchAction =
+        find.widgetWithText(AppButton, 'Pindah Role ke Nasabah');
+    final logout = find.widgetWithText(AppButton, 'Keluar dari Aplikasi');
+    expect(logout, findsOneWidget);
+    final switchRect = tester.getRect(switchAction);
+    final logoutRect = tester.getRect(logout);
+    expect(switchRect.top,
+        greaterThan(tester.getBottomLeft(find.text('siti@example.test')).dy));
+    expect(switchRect.top, logoutRect.top);
+    expect(switchRect.width, logoutRect.width);
+    expect(switchRect.width, greaterThan(400));
+    expect(logoutRect.left - switchRect.right, AppSpacing.md);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final web in [true, false]) {
+    testWidgets(
+        'dual-role phone stacks full-width switch above logout (web: $web)',
+        (tester) async {
+      const account = AuthEntity(
+          name: 'Siti',
+          email: 'siti@example.test',
+          photoUrl: '',
+          token: 'old',
+          role: 'pengelola',
+          roles: ['pengelola', 'nasabah']);
+      final coordinator = RoleSwitchCoordinator(
+          readSession: () => account,
+          requestRole: (_) => throw StateError('not used'),
+          persistSession: (_, __) async {},
+          resetRoleState: () {},
+          publishSession: (_) {});
+      await openPage(tester,
+          size: const Size(390, 844),
+          isWeb: web,
+          authNotifier: authNotifierIn(Authenticated(authEntity: account)),
+          extraOverrides: [
+            roleSwitchProvider.overrideWith((_) => coordinator)
+          ]);
+      final switchAction =
+          find.widgetWithText(AppButton, 'Pindah Role ke Nasabah');
+      final logout = find.widgetWithText(AppButton, 'Keluar dari Aplikasi');
+      expect(switchAction, findsOneWidget);
+      expect(logout, findsOneWidget);
+      final switchRect = tester.getRect(switchAction);
+      final logoutRect = tester.getRect(logout);
+      expect(logoutRect.top, greaterThan(switchRect.bottom));
+      expect(switchRect.left, logoutRect.left);
+      expect(switchRect.width, logoutRect.width);
+      expect(switchRect.width, greaterThan(280));
+      expect(switchRect.top,
+          greaterThan(tester.getBottomLeft(find.text('siti@example.test')).dy));
+      expect(logoutRect.bottom,
+          lessThan(tester.getTopLeft(find.text('PROFIL BANK SAMPAH')).dy));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  group('in a heatmap', () {
+    testWidgets('a pengurus profile opened with push is a panel', (
+      tester,
+    ) async {
+      final surfaces = HeatmapSurfaces();
+
+      await openPage(tester, surfaces: surfaces);
+
+      expect(find.byType(AppBackHeader), findsWidgets);
+      expect(surfaces.surface, 'profil');
+    });
+  });
 
   group('recording consent', () {
     late FakeAppStorage storage;
@@ -1002,7 +1150,8 @@ void main() {
       (tester) async {
     await openPage(tester);
 
-    expect(find.text('Pengurus'), findsOneWidget);
+    // The badge under the name and the row in Role saya.
+    expect(find.text('Pengurus'), findsNWidgets(2));
     expect(find.text('Pengelola'), findsNothing);
   });
 
@@ -1071,6 +1220,69 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.requests.length, greaterThan(before));
+  });
+
+  testWidgets('a bank without coordinates shows the unset note, not a map',
+      (tester) async {
+    api.on('GET', '/api/v1/bank-sampah/me',
+        json: bankJson(latitude: null, longitude: null));
+    notifier = buildProfileNotifier(api, picker: picker, cropper: cropper);
+    await openPage(tester);
+
+    expect(find.text('Belum diatur — ketuk untuk memilih di peta'),
+        findsOneWidget);
+    expect(find.byKey(const Key('mini_map_pin')), findsNothing);
+    // No pending pick yet: the button labels itself plain Edit.
+    expect(find.text('Edit'), findsOneWidget);
+  });
+
+  testWidgets('a stored coordinate renders the mini-map and opens the picker',
+      (tester) async {
+    api.on('GET', '/api/v1/bank-sampah/me',
+        json: bankJson(latitude: '-6.362829', longitude: '106.828655'));
+    notifier = buildProfileNotifier(api, picker: picker, cropper: cropper);
+    await openPage(tester);
+
+    expect(find.byKey(const Key('mini_map_pin')), findsOneWidget);
+    // No pending pick: no "unsaved" hint under the map.
+    expect(find.text('Tekan Simpan Pengaturan untuk menerapkan lokasi.'),
+        findsNothing);
+
+    await tester.tap(find.byKey(const Key('edit_lokasi_peta')));
+    await tester.pumpAndSettle();
+
+    // The picker opened; its fields mirror the stored point (PIL-326).
+    expect(find.byKey(const Key('simpan_lokasi')), findsOneWidget);
+    final latField = tester
+        .widget<TextField>(find.byKey(const Key('latitude_field')))
+        .controller!;
+    expect(double.parse(latField.text), closeTo(-6.362829, 0.0001));
+  });
+
+  testWidgets('a picked point updates the map and labels the button unsaved',
+      (tester) async {
+    api.on('GET', '/api/v1/bank-sampah/me',
+        json: bankJson(latitude: '-6.362829', longitude: '106.828655'));
+    notifier = buildProfileNotifier(api, picker: picker, cropper: cropper);
+    await openPage(tester);
+
+    await tester.tap(find.byKey(const Key('edit_lokasi_peta')));
+    await tester.pumpAndSettle();
+
+    // Move the pick somewhere else through the coordinate fields and Simpan.
+    await tester.enterText(
+        find.byKey(const Key('latitude_field')), '-6.900000');
+    await tester.enterText(
+        find.byKey(const Key('longitude_field')), '107.600000');
+    await tester.tap(find.byKey(const Key('simpan_lokasi')));
+    await tester.pumpAndSettle();
+
+    // The pending point wins over the stored one; the button renames and the
+    // apply hint appears.
+    expect(find.byKey(const Key('mini-map--6.9-107.6')), findsOneWidget);
+    expect(find.text('Edit lokasi belum disimpan'), findsOneWidget);
+    expect(find.text('Tekan Simpan Pengaturan untuk menerapkan lokasi.'),
+        findsOneWidget);
   });
 
   testWidgets(

@@ -1,17 +1,101 @@
+import 'dart:async';
+
+import 'package:dartz/dartz.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:pilah_mobile/core/client/network_exception.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/design/layout/app_page_header.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/presentation/pages/approval_bank_sampah_list_page.dart';
 import 'package:pilah_mobile/features/jadwal/domain/entities/jadwal_entity.dart';
+import 'package:pilah_mobile/features/jadwal/domain/entities/jadwal_page_result.dart';
+import 'package:pilah_mobile/features/jadwal/domain/repositories/jadwal_repository.dart';
 import 'package:pilah_mobile/features/jadwal/presentation/states/jadwal_state.dart';
 import 'package:pilah_mobile/features/jadwal/presentation/pages/jadwal_page.dart';
 import 'package:pilah_mobile/features/jadwal/presentation/providers/jadwal_provider.dart';
 import 'package:pilah_mobile/features/jadwal/presentation/widgets/jadwal_calendar.dart';
 import '../../../../support/jadwal_provider_support.dart';
 
+import '../../../../support/fake_analytics_client.dart';
+
+class _JadwalRepository extends Mock implements JadwalRepository {}
+
 void main() {
+  testWidgets('marked day shows no count until its latest agenda resolves', (
+    tester,
+  ) async {
+    final repository = _JadwalRepository();
+    final today = DateTime(2026, 12, 3);
+    final marked = DateTime(2026, 12, 4);
+    const member = 'membership-a';
+    final selected = Completer<Either<NetworkException, JadwalPageResult>>();
+    final refreshed = Completer<Either<NetworkException, JadwalPageResult>>();
+    var loads = 0;
+    registerFallbackValue(today);
+    when(() => repository.getCalendarDates(any(), any(), membershipId: member))
+        .thenAnswer((_) async => Right({marked}));
+    when(() => repository.getJadwal(page: 1, date: today, membershipId: member))
+        .thenAnswer((_) async => const Right(
+            JadwalPageResult(items: [], totalCount: 0, hasMore: false)));
+    when(() =>
+            repository.getJadwal(page: 1, date: marked, membershipId: member))
+        .thenAnswer((_) => (++loads == 1 ? selected : refreshed).future);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        jadwalProvider.overrideWith(() => JadwalNotifier(repository))
+      ],
+      child: MaterialApp(
+        home: JadwalPage(
+            customerMode: true, initialDate: today, membershipId: member),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final marker = find.byKey(const ValueKey('jadwal-marker-2026-12-4'));
+    expect(marker, findsOneWidget);
+    expect(find.text('0 jadwal'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('jadwal-date-2026-12-4')));
+    await tester.pump();
+    expect(find.text('0 jadwal'), findsNothing);
+    expect(find.text('Belum ada jadwal kegiatan'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(marker, findsOneWidget);
+
+    final refresh =
+        tester.widget<RefreshIndicator>(find.byType(RefreshIndicator));
+    final pendingRefresh = refresh.onRefresh();
+    final result = Right<NetworkException, JadwalPageResult>(JadwalPageResult(
+      items: [
+        JadwalEntity(
+          id: 'marked',
+          bankSampahId: 'bank-a',
+          jenisKegiatan: 'penimbangan',
+          mulaiPada: marked.add(const Duration(hours: 9)),
+          selesaiPada: marked.add(const Duration(hours: 11)),
+          lokasi: 'Balai Sintetis',
+          status: 'diterbitkan',
+        ),
+      ],
+      totalCount: 1,
+      hasMore: false,
+    ));
+    selected.complete(result);
+    await tester.pump();
+    expect(find.text('0 jadwal'), findsNothing);
+    expect(find.text('Balai Sintetis'), findsNothing);
+    expect(marker, findsOneWidget);
+
+    refreshed.complete(result);
+    await pendingRefresh;
+    await tester.pumpAndSettle();
+    expect(find.text('1 jadwal'), findsOneWidget);
+    expect(find.text('Balai Sintetis'), findsOneWidget);
+    expect(marker, findsOneWidget);
+  });
+
   testWidgets('wide customer agenda reuses the web header and side calendar',
       (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
@@ -78,6 +162,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Detail Jadwal'), findsOneWidget);
     expect(find.text('Ubah Jadwal'), findsNothing);
+  });
+
+  testWidgets('customer sees a spinner, not the empty state, while loading',
+      (tester) async {
+    await _pumpCustomer(tester, const JadwalLoaded([], isLoading: true));
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Belum ada jadwal kegiatan'), findsNothing);
   });
 
   testWidgets('customer pull-to-refresh reloads visible calendar dates', (
@@ -200,10 +292,12 @@ void main() {
 
   testWidgets('the locked screen leads to the banks the nasabah does have',
       (tester) async {
+    final analytics = FakeAnalyticsClient();
     await _pumpCustomer(
       tester,
       const JadwalLocked('Keanggotaan dan bank sampah harus aktif.'),
       membershipId: 'membership-a',
+      analytics: analytics,
     );
 
     await tester.tap(find.text('Bank sampah saya'));
@@ -213,6 +307,121 @@ void main() {
     // the button has to actually go there rather than just say so.
     expect(_lastLocation, ApprovalBankSampahListPage.route);
     expect(find.text('Bank Sampah Saya'), findsOneWidget);
+    expect(analytics.events.single.name, 'bank_saya_dibuka');
+    expect(analytics.events.single.properties, {'sumber': 'jadwal'});
+  });
+
+  group('which days a nasabah looked at, and what they found', () {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final other = today.add(
+      Duration(days: today.weekday == DateTime.sunday ? -1 : 1),
+    );
+
+    List<Map<String, Object>> viewed(FakeAnalyticsClient analytics) => [
+          for (final event in analytics.events)
+            if (event.name == 'jadwal_tanggal_dilihat') event.properties,
+        ];
+
+    Finder dayCell(DateTime date) => find.byKey(
+          ValueKey('jadwal-date-${date.year}-${date.month}-${date.day}'),
+        );
+
+    testWidgets('the day it opens on, and whether one is coming', (
+      tester,
+    ) async {
+      final analytics = FakeAnalyticsClient();
+      await _pumpCustomer(
+        tester,
+        JadwalLoaded(const [], upcomingDates: {other}),
+        analytics: analytics,
+      );
+      await tester.pump();
+
+      expect(viewed(analytics), [
+        {'cara': 'awal', 'ada_hasil': false, 'ada_mendatang': true},
+      ]);
+    });
+
+    testWidgets('a day tapped that has a schedule', (tester) async {
+      final analytics = FakeAnalyticsClient();
+      await _pumpCustomer(
+        tester,
+        JadwalLoaded([
+          _schedule(id: 'today', location: 'Balai', status: 'diterbitkan'),
+        ]),
+        analytics: analytics,
+      );
+      await tester.pump();
+
+      await tester.tap(dayCell(other));
+      await tester.pump();
+      await tester.tap(dayCell(today));
+      await tester.pump();
+
+      expect(viewed(analytics), [
+        {'cara': 'awal', 'ada_hasil': true, 'ada_mendatang': false},
+        {'cara': 'ketuk', 'ada_hasil': false},
+        {'cara': 'ketuk', 'ada_hasil': true},
+      ]);
+    });
+
+    testWidgets('moving by week and by month, and changing the view', (
+      tester,
+    ) async {
+      final analytics = FakeAnalyticsClient();
+      await _pumpCustomer(tester, const JadwalLoaded([]), analytics: analytics);
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Minggu berikutnya'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Tampilkan kalender sebulan'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Bulan berikutnya'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Tampilkan satu minggu'));
+      await tester.pump();
+
+      expect(viewed(analytics).map((event) => event['cara']), [
+        'awal',
+        'minggu',
+        'bulan',
+      ]);
+      expect([
+        for (final event in analytics.events)
+          if (event.name == 'jadwal_tampilan_diubah')
+            event.properties['tampilan'],
+      ], [
+        'bulan',
+        'minggu'
+      ]);
+    });
+
+    testWidgets('a day left before it finished loading is not counted', (
+      tester,
+    ) async {
+      final slow = Completer<void>();
+      final analytics = FakeAnalyticsClient();
+      await _pumpCustomer(
+        tester,
+        const JadwalLoaded([]),
+        analytics: analytics,
+        onLoadJadwal: ({date, bool silent = false, dateTo}) =>
+            date == other ? slow.future : Future<void>.value(),
+      );
+      await tester.pump();
+
+      await tester.tap(dayCell(other));
+      await tester.pump();
+      await tester.tap(dayCell(today));
+      await tester.pump();
+      slow.complete();
+      await tester.pump();
+
+      expect(viewed(analytics).map((event) => event['cara']), [
+        'awal',
+        'ketuk',
+      ]);
+    });
   });
 }
 
@@ -233,6 +442,7 @@ Future<TestJadwalNotifier> _pumpCustomer(
     required DateTime endDate,
   })? onLoadCalendarDates,
   String? membershipId,
+  FakeAnalyticsClient? analytics,
 }) async {
   final notifier = TestJadwalNotifier(
     repository: UnusedJadwalRepository(),
@@ -263,7 +473,11 @@ Future<TestJadwalNotifier> _pumpCustomer(
   addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [jadwalProvider.overrideWith(() => notifier)],
+      overrides: [
+        jadwalProvider.overrideWith(() => notifier),
+        if (analytics != null)
+          analyticsClientProvider.overrideWithValue(analytics),
+      ],
       child: MaterialApp.router(routerConfig: router),
     ),
   );

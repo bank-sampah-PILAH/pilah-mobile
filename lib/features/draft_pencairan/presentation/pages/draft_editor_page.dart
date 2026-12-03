@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
+import 'package:pilah_mobile/core/router/pushed_page_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
 import 'package:pilah_mobile/core/router/app_locations.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
@@ -56,7 +58,7 @@ class DraftEditorPage extends StatelessWidget {
         ),
       ],
       child: _DraftEditorInitializer(args: args),
-    );
+    ).heatmapPushed('editor-draft', route: DraftEditorPage.route);
   }
 }
 
@@ -137,7 +139,8 @@ class _DraftEditorViewState extends ConsumerState<DraftEditorView> {
 
     if (berkas == ExportBerkas.pdf) {
       await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => DraftPdfPreviewPage(file: file),
+        builder: heatmapPanel(
+            'pratinjau-draft', (_) => DraftPdfPreviewPage(file: file)),
       ));
       return;
     }

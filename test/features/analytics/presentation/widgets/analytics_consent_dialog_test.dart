@@ -36,14 +36,18 @@ void main() {
         find.text('Bantu kami meningkatkan pengalaman Anda'), findsOneWidget);
     expect(
         find.textContaining(
-            'Kami mencatat langkah yang Anda lakukan di PILAH, misalnya saat '
-            'setoran disimpan'),
+            'Kami mencatat langkah yang Anda lakukan di PILAH, misalnya layar '
+            'yang Anda buka dan tombol yang Anda tekan'),
         findsOneWidget);
     expect(
         find.textContaining(
-            'Kami tidak merekam layar, dan tidak mencatat nama nasabah, '
-            'saldo, foto, email, atau nomor telepon'),
+            'Kami tidak merekam layar, dan tidak mencatat nama, saldo, foto, '
+            'email, atau nomor telepon'),
         findsOneWidget);
+    // One text for every role: it must not speak of the reader's own data as
+    // somebody else's.
+    expect(find.textContaining('nama nasabah'), findsNothing);
+    expect(find.textContaining('setoran disimpan'), findsNothing);
     expect(find.textContaining('mengubah pilihan kapan saja di Profil'),
         findsOneWidget);
     expect(find.text('Setuju'), findsOneWidget);
@@ -71,9 +75,12 @@ void main() {
 
     expect(find.textContaining('Kami juga merekam layar'), findsOneWidget);
     expect(
-      find.textContaining('nomor telepon disamarkan sehingga tidak terlihat'),
+      find.textContaining(
+          'Nama, saldo, alamat, foto, email, dan nomor telepon disamarkan '
+          'sehingga tidak terlihat'),
       findsOneWidget,
     );
+    expect(find.textContaining('Nama nasabah'), findsNothing);
     expect(find.textContaining('Kami tidak merekam layar'), findsNothing);
   });
 
@@ -106,7 +113,8 @@ void main() {
 
   testWidgets(
       'where the screen is recorded, says the site address and its files are '
-      'part of the recording while the page route is not sent', (tester) async {
+      'part of the recording while the page is named by its pattern only',
+      (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -123,7 +131,8 @@ void main() {
     await tester.tap(find.text('buka'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Rute halaman tidak dikirim'), findsOneWidget);
+    expect(find.textContaining('Halaman hanya disebut dengan pola rutenya'),
+        findsOneWidget);
     expect(find.textContaining('Di web, alamat situs dan berkas bawaannya'),
         findsOneWidget);
     expect(find.textContaining('Alamat halaman tidak dikirim'), findsNothing);
@@ -208,5 +217,31 @@ void main() {
 
     expect(find.textContaining('Data hanya dilihat tim PILAH'), findsNothing);
     expect(find.textContaining('jadwal dibuat'), findsNothing);
+  });
+
+  testWidgets(
+      'where the screen is recorded, says where taps are noted and that the '
+      'page is named by its route pattern, not its address', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  showAnalyticsConsentDialog(context, recordsScreen: true),
+              child: const Text('buka'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('buka'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('posisi ketukan dan gerakan kursor'),
+        findsOneWidget);
+    expect(find.textContaining('tanpa angka atau nama sebenarnya'),
+        findsOneWidget);
+    expect(find.textContaining('Rute halaman tidak dikirim'), findsNothing);
   });
 }

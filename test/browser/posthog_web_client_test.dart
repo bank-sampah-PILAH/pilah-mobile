@@ -4,6 +4,10 @@ library;
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_mirror_canvas.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_url_sanitizer.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/posthog_web_heatmap.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/scroll_position_source.dart';
 import 'package:pilah_mobile/core/analytics/posthog_web_client.dart';
 import 'package:pilah_mobile/core/errors/web_exception_event_scrubber.dart';
 import 'package:test/test.dart';
@@ -51,11 +55,13 @@ List<Map<Object?, Object?>> _registered() {
       : (all as List<Object?>).map((e) => e as Map<Object?, Object?>).toList();
 }
 
-PosthogWebClient _client({String? environment}) => PosthogWebClient(
+PosthogWebClient _client({String? environment, String appVersion = ''}) =>
+    PosthogWebClient(
       apiKey: 'phc_test_key',
       host: 'https://us.i.posthog.com',
       libraryUrl: _fakeLibraryUrl,
       environment: environment,
+      appVersion: appVersion,
     );
 
 void main() {
@@ -71,6 +77,8 @@ void main() {
       ..delete('__initCalls'.toJS)
       ..delete('__initArgs'.toJS)
       ..delete('__optInOptions'.toJS)
+      ..delete('__toolbarState'.toJS)
+      ..delete(toolbarLaunchStateKey.toJS)
       ..delete('__emptyLibraryLoaded'.toJS);
   });
 
@@ -272,6 +280,32 @@ void main() {
     expect(all.last['environment'], 'staging');
     expect(all.last['platform'], 'web');
     expect(all.last['kelas_layar'], isIn(['ponsel', 'tablet', 'desktop']));
+  });
+
+  test('the library is told which version of the app is running', () async {
+    final client = _client(appVersion: '2.2.0+11-abc1234');
+
+    await client.start();
+
+    expect(_registered().single['versi_app'], '2.2.0+11-abc1234');
+  });
+
+  test('a version made of digits only is not mistaken for a phone number',
+      () async {
+    // The version ends in a commit hash, which is sometimes digits only.
+    final client = _client(appVersion: '2.2.0+11-1234567');
+
+    await client.start();
+
+    expect(_registered().single['versi_app'], '2.2.0+11-1234567');
+  });
+
+  test('a build that was not given a version tells none', () async {
+    final client = _client();
+
+    await client.start();
+
+    expect(_registered().single.keys, isNot(contains('versi_app')));
   });
 
   test('without an environment only the platform and screen size are told',
@@ -755,4 +789,158 @@ void main() {
     expect(PosthogWebClient.screenClassFor(1023.9), 'tablet');
     expect(PosthogWebClient.screenClassFor(5000), 'desktop');
   });
+
+  group('heatmaps', () {
+    PosthogWebClient withHeatmap() {
+      final heatmap = PosthogWebHeatmap(
+        scroll: _FixedScroll(),
+        urls: HeatmapUrlSanitizer(const ['/nasabah/:id']),
+      );
+      // A launch link starts the canvas copy and sets its opt-in flag, which
+      // lives in the browser's storage. Browser test files run one after the
+      // other in the same browser, so neither may be left behind for them.
+      addTearDown(() {
+        heatmap.dispose();
+        web.window.localStorage.removeItem(HeatmapMirrorCanvas.optInKey);
+      });
+      return PosthogWebClient(
+        apiKey: 'phc_test_key',
+        host: 'https://us.i.posthog.com',
+        libraryUrl: _fakeLibraryUrl,
+        heatmap: heatmap,
+      );
+    }
+
+    JSObject initOptions() => globalContext
+        .getProperty<JSObject>('__initArgs'.toJS)
+        .getProperty<JSObject>(1.toJS);
+
+    test('are switched on only when the app can say where its page is scrolled',
+        () async {
+      await withHeatmap().start();
+
+      final options = initOptions().dartify()! as Map<Object?, Object?>;
+      expect(options['enable_heatmaps'], isTrue);
+    });
+
+    test('the library reads the scroll position of the app', () async {
+      await withHeatmap().start();
+
+      final manager = globalContext
+          .getProperty<JSObject>('posthog'.toJS)
+          .getProperty<JSObject>('scrollManager'.toJS);
+      expect(manager.callMethod<JSNumber>('scrollY'.toJS).toDartDouble, 480);
+    });
+
+    test('a heatmap event is sent under its route pattern, an error as before',
+        () async {
+      await withHeatmap().start();
+      final beforeSend =
+          initOptions().getProperty<JSFunction>('before_send'.toJS);
+
+      final heatmap = beforeSend.callAsFunction(
+          null,
+          {
+            'event': r'$$heatmap',
+            'properties': {
+              r'$heatmap_data': {
+                'https://app.example.com/#/nasabah/77': [
+                  {'x': 1, 'y': 2, 'type': 'click'},
+                ],
+              },
+            },
+          }.jsify())! as JSObject;
+      final error = beforeSend.callAsFunction(
+          null,
+          {
+            'event': r'$exception',
+            'properties': {
+              r'$exception_list': [
+                {'type': 'StateError', 'value': 'Budi Santoso'},
+              ],
+            },
+          }.jsify())! as JSObject;
+
+      expect(
+        ((heatmap.dartify()! as Map)['properties'] as Map)[r'$heatmap_data'],
+        {
+          'https://app.example.com/#/nasabah/:id': [
+            {'x': 1, 'y': 2, 'type': 'click'},
+          ],
+        },
+      );
+      expect(
+        (((error.dartify()! as Map)['properties'] as Map)[r'$exception_list']
+                as List)
+            .single,
+        {'type': 'StateError', 'value': 'StateError'},
+      );
+    });
+
+    test('clicks on a screen the app does not know are not sent at all',
+        () async {
+      await withHeatmap().start();
+      final beforeSend =
+          initOptions().getProperty<JSFunction>('before_send'.toJS);
+
+      final sent = beforeSend.callAsFunction(
+          null,
+          {
+            'event': r'$$heatmap',
+            'properties': {
+              r'$heatmap_data': {
+                'https://app.example.com/#/rahasia/budi': [
+                  {'x': 1, 'y': 2, 'type': 'click'},
+                ],
+              },
+            },
+          }.jsify());
+
+      expect(sent, isNull);
+    });
+
+    test('the toolbar gets back the login it left the page for', () async {
+      final originalAddress = web.window.location.href;
+      addTearDown(() {
+        web.window.localStorage.removeItem(toolbarVerifierKey);
+        globalContext.delete(toolbarLoginReturnKey.toJS);
+        web.window.history.replaceState(null, '', originalAddress);
+      });
+      web.window.localStorage.setItem(toolbarVerifierKey, '{}');
+      web.window.history.replaceState(null, '', '#/dashboard');
+      globalContext.setProperty(
+        toolbarLoginReturnKey.toJS,
+        'code:abc,client_id:def,team_id:1,project_id:2'.toJS,
+      );
+
+      await withHeatmap().start();
+
+      expect(
+        web.window.location.hash,
+        '#/dashboard?__posthog_toolbar='
+        'code:abc,client_id:def,team_id:1,project_id:2',
+      );
+    });
+
+    test('a launch link opens the toolbar once the library is up', () async {
+      const login = {'token': 'phc_test_key', 'action': 'ph_authorize'};
+      globalContext.setProperty(toolbarLaunchStateKey.toJS, login.jsify());
+
+      await withHeatmap().start();
+
+      expect(_libraryCalls(), contains('loadToolbar'));
+      expect(
+        globalContext.getProperty<JSAny?>('__toolbarState'.toJS).dartify(),
+        login,
+      );
+    });
+  });
+}
+
+class _FixedScroll implements ScrollPositionSource {
+  @override
+  double get tapOffset => 120;
+
+  @override
+  double get liveOffset => 480;
 }

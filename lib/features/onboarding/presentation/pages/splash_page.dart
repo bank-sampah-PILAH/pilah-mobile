@@ -11,6 +11,7 @@ import 'package:pilah_mobile/services/di.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/login_page.dart';
+import 'package:pilah_mobile/features/authentication/presentation/pages/active_role_selection_page.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 
@@ -65,6 +66,9 @@ class _SplashPageState extends ConsumerState<SplashPage> {
         ),
         from: widget.from,
       ));
+    } else if (state is RoleSelectionRequired) {
+      _navigated = true;
+      context.go(ActiveRoleSelectionPage.route);
     } else if (state is Unauthenticated || state is AuthenticationFailure) {
       _navigated = true;
       context.go(LoginPage.route);

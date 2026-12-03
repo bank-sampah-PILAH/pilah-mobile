@@ -175,11 +175,42 @@ void main() {
     test('an ineligible role keeps its own route while invite is pending', () {
       expect(
         locationForAuthStep(
+          'superadmin_dashboard',
+          hasPendingInvite: true,
+          role: 'superadmin',
+        ),
+        '/superadmin-dashboard',
+      );
+    });
+
+    test('an onboarded nasabah redeems the invite to add the Pengurus role',
+        () {
+      expect(
+        locationForAuthStep(
           'nasabah_dashboard',
           hasPendingInvite: true,
           role: 'nasabah',
         ),
-        '/dashboard',
+        '/invite-processing',
+      );
+    });
+
+    test('a nasabah still mid-onboarding finishes that first', () {
+      expect(
+        locationForAuthStep(
+          'register_nasabah',
+          hasPendingInvite: true,
+          role: 'nasabah',
+        ),
+        '/register-nasabah',
+      );
+      expect(
+        locationForAuthStep(
+          'complete_profile',
+          hasPendingInvite: true,
+          role: 'nasabah',
+        ),
+        '/complete-profile',
       );
     });
 
@@ -218,17 +249,34 @@ void main() {
         isNull,
       );
       expect(
-        pendingInviteLocation('nasabah_dashboard', role: 'nasabah'),
+        pendingInviteLocation('register_nasabah', role: 'nasabah'),
+        isNull,
+      );
+      expect(
+        pendingInviteLocation('complete_profile', role: 'nasabah'),
         isNull,
       );
       expect(pendingInviteLocation('dashboard', role: null), isNull);
+    });
+
+    test('lets an onboarded nasabah spend the token (PIL-542)', () {
+      expect(
+        pendingInviteLocation('nasabah_dashboard', role: 'nasabah'),
+        '/invite-processing',
+      );
     });
   });
 
   group('sessionRestoreRedirect', () {
     test('sends a protected path to the splash until the session is checked',
         () {
-      for (final path in ['/dashboard', '/nasabah', '/profile', '/laporan']) {
+      for (final path in [
+        '/dashboard',
+        '/nasabah',
+        '/profile',
+        '/laporan',
+        '/select-role'
+      ]) {
         expect(
           sessionRestoreRedirect(sessionChecked: false, path: path),
           '/splash?from=${Uri.encodeComponent(path)}',

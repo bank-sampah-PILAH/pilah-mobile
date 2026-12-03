@@ -4,6 +4,9 @@ import '../../../../core/client/network_exception.dart';
 import '../model/auth.dart';
 
 abstract class AuthenticationUseCases {
+  /// Activates an assigned role for this device without changing the primary role.
+  Future<Either<NetworkException, AuthEntity>> selectRole(String role);
+
   Future<Either<NetworkException, AuthEntity>> postLogin(
     String email,
     String password,

@@ -140,5 +140,44 @@ void main() {
           .single as Map;
       expect(entry['value'], 'StateError');
     });
+
+    test('a failed server call is filed as ServerError with its status', () {
+      final out = scrubWebExceptionEvent({
+        'event': r'$exception',
+        'properties': {
+          'http_status': 503,
+          r'$exception_list': [
+            {'type': 'DioException', 'value': _message},
+          ],
+        },
+      }.jsify())! as JSObject;
+
+      final dart = out.dartify()! as Map;
+      final entry = ((dart['properties']! as Map)[r'$exception_list']! as List)
+          .single as Map;
+      expect(entry['type'], 'ServerError 503');
+      expect(entry['value'], 'HTTP 503');
+      for (final personal in _personal) {
+        expect(dart.toString(), isNot(contains(personal)));
+      }
+    });
+
+    test('an error whose status is not a server answer keeps its type', () {
+      final out = scrubWebExceptionEvent({
+        'event': r'$exception',
+        'properties': {
+          'http_status': _message,
+          r'$exception_list': [
+            {'type': 'DioException', 'value': _message},
+          ],
+        },
+      }.jsify())! as JSObject;
+
+      final entry = (((out.dartify()! as Map)['properties']!
+              as Map)[r'$exception_list']! as List)
+          .single as Map;
+      expect(entry['type'], 'DioException');
+      expect(entry['value'], 'DioException');
+    });
   });
 }

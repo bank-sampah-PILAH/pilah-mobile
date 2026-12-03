@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/design/layout/dialog_surface.dart';
 import 'package:flutter/material.dart';
@@ -6,9 +7,11 @@ import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/core/bases/widgets/bottom_sheet_header.dart';
 import 'package:pilah_mobile/core/bases/widgets/custom_status_badge.dart';
 import 'package:pilah_mobile/core/bases/widgets/custom_search_field.dart';
+import 'package:pilah_mobile/features/cari_bank/presentation/pages/bandingkan_bank_page.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
+import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/features/onboarding/domain/entities/onboarding_entities.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/providers/onboarding_provider.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
@@ -38,6 +41,46 @@ class _PilihBankSampahBottomSheetState
   _LoadState _loadState = _LoadState.loading;
   String? _errorMessage;
   List<BankSampahDirectoryEntity> _banks = const [];
+  String? _comparisonMessage;
+
+  List<BankSampahDirectoryEntity> get _eligibleBanks =>
+      _banks.where((bank) => !widget.joinedBanks.containsKey(bank.id)).toList();
+
+  Future<void> _compare() async {
+    final eligible = _eligibleBanks;
+    final selected = await Navigator.of(context, rootNavigator: true)
+        .push<BankSampahDirectoryEntity>(MaterialPageRoute(
+      builder: heatmapPanel(
+        'bandingkan-bank-sampah',
+        (_) => BandingkanBankPage(eligibleBanks: eligible),
+      ),
+    ));
+    if (!mounted || selected == null) return;
+    setState(() => _loadState = _LoadState.loading);
+    final (:result, :error) =
+        await ref.read(onboardingProvider.notifier).loadBankSampahDirectory();
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _loadState = _LoadState.error;
+        _errorMessage = error.displayMessage;
+      });
+      return;
+    }
+    final banks = result ?? const <BankSampahDirectoryEntity>[];
+    final matches = banks.where((bank) =>
+        bank.id == selected.id && !widget.joinedBanks.containsKey(bank.id));
+    if (matches.isNotEmpty) {
+      Navigator.of(context).pop(matches.first);
+      return;
+    }
+    setState(() {
+      _banks = banks;
+      _loadState = _LoadState.loaded;
+      _comparisonMessage =
+          'Bank tersebut tidak lagi tersedia. Silakan pilih bank lain.';
+    });
+  }
 
   @override
   void initState() {
@@ -93,11 +136,29 @@ class _PilihBankSampahBottomSheetState
               onChanged: (value) => setState(() => _searchQuery = value),
             ),
             const SizedBox(height: 16),
+            if (_loadState == _LoadState.loaded) ...[
+              AppButton(
+                label: 'Bandingkan Bank Sampah',
+                variant: AppButtonVariant.outlined,
+                size: AppButtonSize.compact,
+                expand: false,
+                onPressed: _eligibleBanks.length >= 2 ? _compare : null,
+                icon: Icons.compare_arrows,
+              ),
+              if (_eligibleBanks.length < 2)
+                const Text(
+                    'Perbandingan membutuhkan setidaknya dua bank yang tersedia. Periksa daftar bank atau coba lagi nanti.',
+                    style: TextStyle(color: AppColors.inkSoft)),
+              if (_comparisonMessage != null)
+                Text(_comparisonMessage!,
+                    style: const TextStyle(color: AppColors.inkSoft)),
+              const SizedBox(height: 12),
+            ],
             Expanded(child: _buildBody()),
           ],
         ),
       ),
-    );
+    ).heatmapLabel('pilih-bank-sampah');
   }
 
   Widget _buildBody() {
@@ -135,7 +196,11 @@ class _PilihBankSampahBottomSheetState
     final filtered = query.isEmpty
         ? _banks
         : _banks
-            .where((bank) => bank.nama.toLowerCase().contains(query))
+            .where(
+              (bank) =>
+                  bank.nama.toLowerCase().contains(query) ||
+                  bank.kota.toLowerCase().contains(query),
+            )
             .toList();
 
     if (filtered.isEmpty) {

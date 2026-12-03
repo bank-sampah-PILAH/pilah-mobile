@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/layout/side_sheet_presentation.dart';
 import 'package:pilah_mobile/design/widgets/app_panel_header.dart';
@@ -70,7 +71,7 @@ Page<void> setoranSideSheetPage(LocalKey pageKey) => SideSheetPage<void>(
             Navigator.of(sheetContext).pop();
           },
         ),
-      ),
+      ).heatmapLabel('setoran-baru'),
     );
 
 /// Deklarasi route panel setoran.

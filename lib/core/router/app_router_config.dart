@@ -1,4 +1,7 @@
 import 'package:pilah_mobile/features/beranda/presentation/pages/beranda_nasabah_page.dart';
+import 'package:pilah_mobile/features/cari_bank/presentation/pages/bank_sampah_detail_page.dart';
+import 'package:pilah_mobile/features/cari_bank/presentation/pages/cari_bank_page.dart';
+import 'package:pilah_mobile/features/perbandingan_harga/presentation/pages/perbandingan_harga_page.dart';
 import 'package:pilah_mobile/core/router/app_locations.dart';
 import 'package:pilah_mobile/features/beranda/presentation/pages/nasabah_bank_page.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/domain/entities/nasabah_membership_entity.dart';
@@ -10,6 +13,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/router/route_patterns.dart';
 import 'package:pilah_mobile/core/router/auth_routing.dart';
 import 'package:pilah_mobile/core/router/invite_token_store.dart';
 import 'package:pilah_mobile/core/router/locked_routes.dart';
@@ -22,6 +26,7 @@ import 'package:pilah_mobile/services/di.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/forgot_password_page.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/login_page.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/role_selection_page.dart';
+import 'package:pilah_mobile/features/authentication/presentation/pages/active_role_selection_page.dart';
 import 'package:pilah_mobile/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:pilah_mobile/features/harga/domain/entities/harga_entity.dart';
 import 'package:pilah_mobile/features/harga/presentation/pages/harga_page.dart';
@@ -69,6 +74,19 @@ class AppRouterConfig {
   static void notifyAuthStateChanged() =>
       _authStateChanges.notifyAuthStateChanged();
 
+  static void _captureInviteToken(GoRouterState state) {
+    final path = state.uri.path;
+    String? inviteToken;
+    if (path == '/invite') {
+      inviteToken = state.uri.queryParameters['token'];
+    } else if (path.startsWith('/invite/')) {
+      inviteToken = state.pathParameters['token'];
+    }
+    if (inviteToken != null) {
+      di<InviteTokenStore>().save(inviteToken);
+    }
+  }
+
   static final GoRouter _router = GoRouter(
     refreshListenable: _authStateChanges,
     initialLocation: SplashPage.route,
@@ -115,14 +133,22 @@ class AppRouterConfig {
       );
       if (signedOut != null) return signedOut;
 
-      String? inviteToken;
-      if (path == '/invite') {
-        inviteToken = state.uri.queryParameters['token'];
-      } else if (path.startsWith('/invite/')) {
-        inviteToken = state.pathParameters['token'];
+      _captureInviteToken(state);
+
+      final accountState = ProviderScope.containerOf(context, listen: false)
+          .read(authenticationProvider);
+      if (accountState is RoleSelectionRequired) {
+        return path == ActiveRoleSelectionPage.route
+            ? null
+            : ActiveRoleSelectionPage.route;
       }
-      if (inviteToken != null) {
-        di<InviteTokenStore>().save(inviteToken);
+      if (path == ActiveRoleSelectionPage.route &&
+          accountState is Authenticated) {
+        return locationForAuthStep(
+          accountState.authEntity.nextStep,
+          role: accountState.authEntity.role,
+          hasPendingInvite: di<InviteTokenStore>().hasToken,
+        );
       }
 
       final store = di<InviteTokenStore>();
@@ -166,6 +192,10 @@ class AppRouterConfig {
         path: LoginPage.route,
         name: LoginPage.route,
         builder: (context, state) => const LoginPage(),
+      ),
+      GoRoute(
+        path: ActiveRoleSelectionPage.route,
+        builder: (context, state) => const ActiveRoleSelectionPage(),
       ),
       GoRoute(
         path: RoleSelectionPage.route,
@@ -217,6 +247,28 @@ class AppRouterConfig {
       // Both pages take their pencairan as extra, which a refreshed web tab
       // or a pasted link doesn't carry; those go back to the laporan, where
       // the pencairan is picked from the activity list.
+      GoRoute(
+        path: BankSampahDetailPage.route,
+        name: BankSampahDetailPage.route,
+        builder: (context, state) => BankSampahDetailPage(
+          bankSampahId: state.extra! as String,
+        ),
+      ),
+      // PIL-309: reached via the detail page's "Bandingkan Harga"; the seed
+      // (jenis id + asal bank) travels as an extra record.
+      GoRoute(
+        path: PerbandinganHargaPage.route,
+        name: PerbandinganHargaPage.route,
+        builder: (context, state) {
+          final seed = state.extra! as PerbandinganSeed;
+          return PerbandinganHargaPage(
+            jenisSampahId: seed.jenisSampahId,
+            bankAsalId: seed.bankAsalId,
+            bankAsalNama: seed.bankAsalNama,
+            layananAsal: seed.layananAsal,
+          );
+        },
+      ),
       GoRoute(
         path: EditPencairanPage.route,
         name: EditPencairanPage.route,
@@ -280,7 +332,17 @@ class AppRouterConfig {
               .read(authenticationProvider);
           final isRejected = authState is Authenticated &&
               authState.authEntity.bankSampahStatus == 'rejected';
-          return RegisterBankSampahScreen(isRejectedReapplication: isRejected);
+          // A Nasabah session never onboards a bank sampah: it is here from
+          // Role saya to become a Pengurus as well (PIL-543), so the form is
+          // a page of the app rather than a step that ends in a logout.
+          final addsRole = authState is Authenticated &&
+              authState.authEntity.role == 'nasabah';
+          return RegisterBankSampahScreen(
+            isRejectedReapplication: isRejected,
+            mode: addsRole
+                ? RegisterBankSampahMode.additional
+                : RegisterBankSampahMode.onboarding,
+          );
         },
       ),
       GoRoute(
@@ -479,12 +541,24 @@ class AppRouterConfig {
                 name: ProfilePage.route,
                 builder: (_, __) => const ProfilePage()),
           ]),
+          // Branch 8 — Cari Bank Sampah: nasabah's bottom-nav tab (replaces
+          // the old Beranda button entry).
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: CariBankPage.route,
+                name: CariBankPage.route,
+                builder: (_, __) => const CariBankPage()),
+          ]),
         ],
       ),
     ],
   );
 
   static GoRouter getRouter() => _router;
+
+  /// The route patterns of every screen, such as `/nasabah/:id`.
+  static List<String> routePatterns() =>
+      routePatternsOf(_router.configuration.routes);
 
   /// The route pattern of the screen showing now, such as `/nasabah/:id`, or
   /// null before the router has a page.

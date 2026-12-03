@@ -71,14 +71,34 @@ void main() {
       );
     });
 
-    test('discards a token a non-pengelola role cannot spend', () {
+    test('points an onboarded nasabah at the gate and keeps the token', () {
+      di<InviteTokenStore>().save('invite-token-abc');
+
+      expect(
+        resolvePendingInvite(step: 'nasabah_dashboard', role: 'nasabah'),
+        '/invite-processing',
+        reason: 'POST /invites/accept takes a Nasabah session (PIL-542)',
+      );
+      expect(di<InviteTokenStore>().hasToken, isTrue);
+    });
+
+    test('discards a token a nasabah still mid-onboarding cannot spend', () {
+      for (final step in ['register_nasabah', 'complete_profile']) {
+        di<InviteTokenStore>().save('invite-token-abc');
+
+        expect(resolvePendingInvite(step: step, role: 'nasabah'), isNull);
+        expect(di<InviteTokenStore>().hasToken, isFalse, reason: step);
+      }
+    });
+
+    test('discards a token a role that cannot redeem has no use for', () {
       for (final role in ['superadmin', 'nasabah']) {
         di<InviteTokenStore>().save('invite-token-abc');
 
         expect(
           resolvePendingInvite(step: 'dashboard', role: role),
           isNull,
-          reason: '$role cannot redeem a bank invite',
+          reason: '$role has no invite to redeem at this step',
         );
         expect(
           di<InviteTokenStore>().hasToken,

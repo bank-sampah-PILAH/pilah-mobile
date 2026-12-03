@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/widgets/bank_membership_panel.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/analytics/bank_saya_analytics.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/jadwal/analytics/jadwal_analytics.dart';
@@ -23,7 +28,6 @@ import 'package:pilah_mobile/design/layout/master_detail_layout.dart';
 import 'package:pilah_mobile/design/constants/form_style.dart';
 import 'package:pilah_mobile/design/widgets/app_field_label.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_page_app_bar.dart';
-import 'package:pilah_mobile/features/bank_sampah_approval/presentation/pages/approval_bank_sampah_list_page.dart';
 import 'package:pilah_mobile/features/jadwal/domain/entities/jadwal_entity.dart';
 import 'package:pilah_mobile/features/jadwal/domain/entities/jadwal_status.dart';
 import 'package:pilah_mobile/features/jadwal/presentation/providers/jadwal_provider.dart';
@@ -113,8 +117,10 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       setState(() => _askedForOwn = true);
-      _loadAgenda(_selectedDate);
-      ref.read(jadwalProvider.notifier).loadUpcomingDates();
+      final agenda = _loadAgenda(_selectedDate);
+      final upcoming = ref.read(jadwalProvider.notifier).loadUpcomingDates();
+      unawaited(_noteDayViewed(Future.wait([agenda, upcoming]), _selectedDate,
+          ScheduleDayReach.opened));
       _loadCalendarDatesFor(_selectedDate);
     });
   }
@@ -203,18 +209,49 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
     ]);
   }
 
-  void _selectDate(DateTime date) {
+  /// Notes the day a nasabah got to see, once its schedules are in. A day left
+  /// before they arrived was not looked at.
+  Future<void> _noteDayViewed(
+      Future<void> loading, DateTime date, ScheduleDayReach reach) async {
+    if (!widget.customerMode) return;
+    await loading;
+    if (!mounted || !DateUtils.isSameDay(date, _selectedDate)) return;
+    final loaded = ref.read(jadwalProvider);
+    if (loaded is! JadwalLoaded || loaded.isLoading) return;
+    scheduleDayViewed(
+      ref.read(analyticsClientProvider),
+      reach,
+      hasSchedules: _publishedOn(loaded, date).isNotEmpty,
+      hasUpcoming: reach == ScheduleDayReach.opened
+          ? loaded.upcomingDates.any((day) => !DateUtils.isSameDay(day, date))
+          : null,
+    );
+  }
+
+  /// What a nasabah is shown for [date].
+  Iterable<JadwalEntity> _publishedOn(JadwalLoaded loaded, DateTime date) =>
+      loaded.items.where(
+        (item) =>
+            item.status == 'diterbitkan' &&
+            DateUtils.isSameDay(item.mulaiPada.toLocal(), date),
+      );
+
+  void _selectDate(DateTime date, [ScheduleDayReach? reach]) {
     final selectedDate = DateUtils.dateOnly(date);
     if (DateUtils.isSameDay(selectedDate, _selectedDate)) return;
     setState(() => _selectedDate = selectedDate);
-    _loadAgenda(selectedDate);
+    final agenda = _loadAgenda(selectedDate);
+    if (reach != null) {
+      unawaited(_noteDayViewed(agenda, selectedDate, reach));
+    }
     final month = DateTime(selectedDate.year, selectedDate.month);
     if (_markerMonth != month) _loadCalendarDatesFor(selectedDate);
   }
 
   void _navigateCalendar(int direction, {bool wholeMonth = false}) {
     if (!wholeMonth && !_isMonthExpanded) {
-      _selectDate(_selectedDate.add(Duration(days: direction * 7)));
+      _selectDate(_selectedDate.add(Duration(days: direction * 7)),
+          ScheduleDayReach.week);
       return;
     }
 
@@ -224,7 +261,8 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
     );
     final lastDay = DateTime(firstOfMonth.year, firstOfMonth.month + 1, 0).day;
     final day = _selectedDate.day > lastDay ? lastDay : _selectedDate.day;
-    _selectDate(DateTime(firstOfMonth.year, firstOfMonth.month, day));
+    _selectDate(DateTime(firstOfMonth.year, firstOfMonth.month, day),
+        ScheduleDayReach.month);
   }
 
   void _openForm([JadwalEntity? initial]) {
@@ -384,13 +422,7 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
 
   Widget _buildLoadedAgenda(JadwalLoaded loadedState) {
     final visibleItems = widget.customerMode
-        ? loadedState.items
-            .where(
-              (item) =>
-                  item.status == 'diterbitkan' &&
-                  DateUtils.isSameDay(item.mulaiPada.toLocal(), _selectedDate),
-            )
-            .toList()
+        ? _publishedOn(loadedState, _selectedDate)
         : loadedState.items;
     final items = List<JadwalEntity>.of(visibleItems)
       ..sort((a, b) => a.mulaiPada.compareTo(b.mulaiPada));
@@ -452,14 +484,15 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
                 ),
               ),
             ),
-            Text(
-              '${loadedState.totalCount} jadwal',
-              style: const TextStyle(
-                color: AppColors.grey100,
-                fontSize: AppFontSize.sm,
-                fontWeight: AppFontWeight.medium,
+            if (!loadedState.isLoading)
+              Text(
+                '${loadedState.totalCount} jadwal',
+                style: const TextStyle(
+                  color: AppColors.grey100,
+                  fontSize: AppFontSize.sm,
+                  fontWeight: AppFontWeight.medium,
+                ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -557,12 +590,19 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
         scheduledDates: loadedState.scheduledDates,
         isMonthExpanded: sideBySide || _isMonthExpanded,
         showToggle: !sideBySide,
-        onSelectDate: _selectDate,
+        onSelectDate: (date) => _selectDate(date, ScheduleDayReach.tapped),
         onNavigate: (direction) =>
             _navigateCalendar(direction, wholeMonth: sideBySide),
-        onToggleMonth: () =>
-            setState(() => _isMonthExpanded = !_isMonthExpanded),
+        onToggleMonth: _toggleMonth,
       );
+
+  void _toggleMonth() {
+    setState(() => _isMonthExpanded = !_isMonthExpanded);
+    if (widget.customerMode) {
+      scheduleCalendarViewChanged(ref.read(analyticsClientProvider),
+          month: _isMonthExpanded);
+    }
+  }
 
   List<Widget> _agendaHeader(JadwalLoaded loadedState) => [
         AppPageHeader(
@@ -821,8 +861,8 @@ class _LockedMessage extends StatelessWidget {
                   label: 'Bank sampah saya',
                   variant: AppButtonVariant.text,
                   icon: Icons.fact_check_outlined,
-                  onPressed: () =>
-                      context.push(ApprovalBankSampahListPage.route),
+                  onPressed: () => showBankMembershipPanel(context,
+                      from: MyBanksEntryPoint.schedule),
                 ),
             ],
           ),
@@ -1452,7 +1492,7 @@ class _JadwalFormState extends ConsumerState<_JadwalForm> {
           ),
         ),
       ),
-    );
+    ).heatmapLabel('form-jadwal');
   }
 }
 

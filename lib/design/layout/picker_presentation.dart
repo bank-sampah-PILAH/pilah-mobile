@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 
 import 'layout_breakpoint.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 
 /// Wadah yang dipakai sebuah picker modal pada lebar jendela tertentu.
 ///
@@ -91,48 +92,53 @@ Future<T?> showAdaptivePicker<T>({
         useRootNavigator: true,
         isScrollControlled: true,
         backgroundColor: Colors.transparent,
-        builder: (sheetContext) => Padding(
-          // Papan tik mendorong sheet ke atas alih-alih menutupi kolom cari.
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-          ),
-          child: Container(
-            height: size.height * PickerPresentation.heightFactor,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius:
-                  BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-            ),
-            padding: padding,
-            child: builder(sheetContext, presentation),
-          ),
-        ),
+        builder: heatmapPanel(
+            'picker',
+            (sheetContext) => Padding(
+                  // Papan tik mendorong sheet ke atas alih-alih menutupi kolom cari.
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+                  ),
+                  child: Container(
+                    height: size.height * PickerPresentation.heightFactor,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(AppRadius.xl)),
+                    ),
+                    padding: padding,
+                    child: builder(sheetContext, presentation),
+                  ),
+                )),
       );
 
     case PickerPresentation.dialog:
       return showDialog<T>(
         context: context,
         useRootNavigator: true,
-        builder: (dialogContext) => Dialog(
-          backgroundColor: Colors.white,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(AppRadius.xl)),
-          ),
-          // Ukuran eksplisit, bukan sekadar batas: Dialog memberi anaknya
-          // constraint longgar, dan isi picker memakai Expanded yang menuntut
-          // tinggi yang terbatas.
-          child: SizedBox(
-            width: PickerPresentation.dialogWidth,
-            height: math.min(
-              size.height * PickerPresentation.heightFactor,
-              PickerPresentation.dialogMaxHeight,
-            ),
-            child: Padding(
-              padding: padding,
-              child: builder(dialogContext, presentation),
-            ),
-          ),
-        ),
+        builder: heatmapPanel(
+            'picker',
+            (dialogContext) => Dialog(
+                  backgroundColor: Colors.white,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.all(Radius.circular(AppRadius.xl)),
+                  ),
+                  // Ukuran eksplisit, bukan sekadar batas: Dialog memberi anaknya
+                  // constraint longgar, dan isi picker memakai Expanded yang menuntut
+                  // tinggi yang terbatas.
+                  child: SizedBox(
+                    width: PickerPresentation.dialogWidth,
+                    height: math.min(
+                      size.height * PickerPresentation.heightFactor,
+                      PickerPresentation.dialogMaxHeight,
+                    ),
+                    child: Padding(
+                      padding: padding,
+                      child: builder(dialogContext, presentation),
+                    ),
+                  ),
+                )),
       );
   }
 }
@@ -169,28 +175,30 @@ Future<T?> showAdaptiveConfirmation<T>({
         isDismissible: dismissible,
         enableDrag: dismissible,
         backgroundColor: Colors.transparent,
-        builder: (sheetContext) => Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius:
-                BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-          ),
-          padding: padding,
-          // Di bawah bilah sistem pada ponsel bernavigasi gestur.
-          //
-          // PopScope selain isDismissible dan enableDrag: keduanya hanya
-          // mencegah tekan di luar dan geser. Tombol kembali Android
-          // mem-pop route sheet tanpa melewatinya, jadi konfirmasi yang
-          // menuntut sebuah pilihan tertutup diam-diam, persis seperti jalur
-          // dialog yang sudah dijaga di bawah.
-          child: PopScope(
-            canPop: dismissible,
-            child: SafeArea(
-              top: false,
-              child: builder(sheetContext, presentation),
-            ),
-          ),
-        ),
+        builder: heatmapPanel(
+            'confirmation',
+            (sheetContext) => Container(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(AppRadius.xl)),
+                  ),
+                  padding: padding,
+                  // Di bawah bilah sistem pada ponsel bernavigasi gestur.
+                  //
+                  // PopScope selain isDismissible dan enableDrag: keduanya hanya
+                  // mencegah tekan di luar dan geser. Tombol kembali Android
+                  // mem-pop route sheet tanpa melewatinya, jadi konfirmasi yang
+                  // menuntut sebuah pilihan tertutup diam-diam, persis seperti jalur
+                  // dialog yang sudah dijaga di bawah.
+                  child: PopScope(
+                    canPop: dismissible,
+                    child: SafeArea(
+                      top: false,
+                      child: builder(sheetContext, presentation),
+                    ),
+                  ),
+                )),
       );
 
     case PickerPresentation.dialog:
@@ -198,24 +206,27 @@ Future<T?> showAdaptiveConfirmation<T>({
         context: context,
         useRootNavigator: true,
         barrierDismissible: dismissible,
-        builder: (dialogContext) => PopScope(
-          canPop: dismissible,
-          child: Dialog(
-            backgroundColor: Colors.white,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(AppRadius.xl)),
-            ),
-            // Lebar tetap, tinggi mengikuti isi: tidak ada daftar yang bergulir
-            // di sini, jadi memaksakan tinggi hanya menambah ruang kosong.
-            child: SizedBox(
-              width: PickerPresentation.dialogWidth,
-              child: Padding(
-                padding: padding,
-                child: builder(dialogContext, presentation),
-              ),
-            ),
-          ),
-        ),
+        builder: heatmapPanel(
+            'confirmation',
+            (dialogContext) => PopScope(
+                  canPop: dismissible,
+                  child: Dialog(
+                    backgroundColor: Colors.white,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.all(Radius.circular(AppRadius.xl)),
+                    ),
+                    // Lebar tetap, tinggi mengikuti isi: tidak ada daftar yang bergulir
+                    // di sini, jadi memaksakan tinggi hanya menambah ruang kosong.
+                    child: SizedBox(
+                      width: PickerPresentation.dialogWidth,
+                      child: Padding(
+                        padding: padding,
+                        child: builder(dialogContext, presentation),
+                      ),
+                    ),
+                  ),
+                )),
       );
   }
 }

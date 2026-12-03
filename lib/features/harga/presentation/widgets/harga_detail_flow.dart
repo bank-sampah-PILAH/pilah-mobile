@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/layout/dialog_surface.dart';
 import 'package:flutter/material.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
@@ -89,7 +90,8 @@ class _HargaDetailFlowState extends State<HargaDetailFlow> {
         body,
       ],
     );
-    return widget.embedded ? column : AppSheetContainer(child: column);
+    return (widget.embedded ? column : AppSheetContainer(child: column))
+        .heatmapLabel('detail-harga');
   }
 
   Widget _content() => RiwayatHargaContent(

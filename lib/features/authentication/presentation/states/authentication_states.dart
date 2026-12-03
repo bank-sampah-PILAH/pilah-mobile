@@ -30,6 +30,21 @@ class Authenticated extends AuthenticationStates {
   List<Object?> get props => [authEntity];
 }
 
+class RoleSelectionRequired extends AuthenticationStates {
+  final AuthEntity authEntity;
+  final bool isSubmitting;
+  final String? message;
+
+  RoleSelectionRequired({
+    required this.authEntity,
+    this.isSubmitting = false,
+    this.message,
+  });
+
+  @override
+  List<Object?> get props => [authEntity, isSubmitting, message];
+}
+
 class GoogleRegistrationPending extends AuthenticationStates {
   final GoogleRegistrationRequired registration;
 

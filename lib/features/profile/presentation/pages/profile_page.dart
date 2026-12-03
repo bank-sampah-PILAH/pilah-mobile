@@ -1,3 +1,7 @@
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
+import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
+import 'package:pilah_mobile/features/profile/presentation/widgets/my_roles_section.dart';
+import 'package:pilah_mobile/core/router/pushed_page_surface.dart';
 import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'dart:async';
 
@@ -7,6 +11,9 @@ import 'package:pilah_mobile/design/constants/form_style.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/widgets/app_back_header.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
+import 'package:pilah_mobile/features/map/presentation/pages/map_picker_page.dart';
+import 'package:pilah_mobile/features/map/presentation/widgets/location_service.dart';
+import 'package:pilah_mobile/features/map/presentation/widgets/mini_lokasi_map.dart';
 import 'package:pilah_mobile/features/profile/presentation/pages/profil_nasabah_page.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -15,6 +22,7 @@ import 'package:intl/intl.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_refresh_indicator.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_confirm_dialog.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
@@ -54,7 +62,10 @@ class ProfilePage extends ConsumerWidget {
 
   // Profile state is app-scoped; loading starts in _ProfileView after login.
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) =>
+      _page(context, ref).heatmapPushed('profil', route: ProfilePage.route);
+
+  Widget _page(BuildContext context, WidgetRef ref) {
     final state = ref.watch(authenticationProvider);
     final role = state is Authenticated ? state.authEntity.role : null;
     if (role == 'nasabah') return ProfilNasabahPage(isWeb: isWeb ?? kIsWeb);
@@ -69,7 +80,7 @@ class ProfilePage extends ConsumerWidget {
   }
 }
 
-enum _TeamAction { makePrimary, remove }
+enum _TeamAction { makePrimary, demote, transfer, remove }
 
 class _ProfileView extends ConsumerStatefulWidget {
   const _ProfileView({required this.isWeb});
@@ -93,6 +104,9 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
   bool _bankSeeded = false;
   // Covers the whole save (bank profile then WA template) — see _onSaveSettings.
   bool _isSavingSettings = false;
+  // A point picked on the map since the last save. Held here rather than in the
+  // cubit: like a form field it belongs to this screen until the user saves.
+  Lokasi? _pendingLokasi;
   Timer? _inviteCountdownTimer;
   Timer? _inviteExpiryTimer;
   String? _expiredInviteUrl;
@@ -164,7 +178,11 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
       },
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(profileProvider.notifier).load(silent: true);
+      if (mounted) {
+        ref
+            .read(profileProvider.notifier)
+            .load(silent: true, syncSession: true);
+      }
     });
     for (final c in [
       _waController,
@@ -288,6 +306,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
       nama: _namaBankController.text.trim(),
       alamat: _alamatBankController.text.trim(),
       noHpPic: _hpBankController.text.trim(),
+      lokasi: _pendingLokasi,
     );
     if (!mounted) return;
     if (bankErr != null) {
@@ -295,6 +314,8 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
       _snack(bankErr.displayMessage, error: true);
       return;
     }
+    // The save is in; the coordinate row falls back to the stored entity.
+    _pendingLokasi = null;
 
     // Writes whatever the field shows, which is the point of a WYSIWYG editor —
     // an emptied field is a deliberate "drop my custom template", and the
@@ -356,10 +377,53 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
     final confirmed = await showAppConfirmDialog(
       context,
       title: 'Jadikan $name Pengurus Utama?',
-      message: 'Anda akan menjadi pengurus biasa dan tidak bisa lagi membuat '
-          'tautan undangan atau mengelola pengurus lain. Hanya $name yang '
-          'bisa mengembalikan jabatan ini.',
+      message: '$name dapat mengelola pengurus dan undangan. Anda tetap '
+          'menjadi Pengurus Utama.',
       confirmLabel: 'Ya, Jadikan',
+    );
+    if (!confirmed || !mounted) return;
+
+    final error =
+        await ref.read(profileProvider.notifier).promotePrimary(member.id);
+    if (!mounted) return;
+    if (error != null) {
+      _snack(error.displayMessage, error: true);
+      return;
+    }
+    _snack('$name menjadi Pengurus Utama');
+  }
+
+  Future<void> _onDemotePrimary(TeamMember member) async {
+    final name = _displayName(member);
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Ubah $name menjadi Pengurus?',
+      message: '$name tidak lagi dapat mengelola pengurus atau undangan, '
+          'tetapi tetap menjadi anggota tim bank sampah ini.',
+      confirmLabel: 'Ya, Ubah',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    final error =
+        await ref.read(profileProvider.notifier).demotePrimary(member.id);
+    if (!mounted) return;
+    if (error != null) {
+      _snack(error.displayMessage, error: true);
+      return;
+    }
+    _snack('$name menjadi Pengurus');
+  }
+
+  Future<void> _onTransferPrimary(TeamMember member) async {
+    final name = _displayName(member);
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Serahkan jabatan kepada $name?',
+      message: 'Anda akan menjadi pengurus biasa dan tidak bisa lagi membuat '
+          'tautan undangan atau mengelola pengurus lain. Pengurus Utama '
+          'dapat menunjuk Anda kembali.',
+      confirmLabel: 'Ya, Serahkan',
     );
     if (!confirmed || !mounted) return;
 
@@ -472,8 +536,9 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
           AppButton(
             label: 'Coba Lagi',
             variant: AppButtonVariant.outlinedOnDark,
-            onPressed: () =>
-                ref.read(profileProvider.notifier).load(silent: true),
+            onPressed: () => ref
+                .read(profileProvider.notifier)
+                .load(silent: true, syncSession: true),
           ),
         ],
       );
@@ -744,7 +809,8 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
               label: 'Coba Lagi',
               variant: AppButtonVariant.outlined,
               expand: false,
-              onPressed: () => ref.read(profileProvider.notifier).load(),
+              onPressed: () =>
+                  ref.read(profileProvider.notifier).load(syncSession: true),
             ),
           ],
         ),
@@ -819,30 +885,58 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
             borderRadius: BorderRadius.circular(AppRadius.lg),
             border: Border.all(color: AppColors.border),
           ),
-          child: compactWeb
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    identity,
-                    const SizedBox(height: AppSpacing.md),
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: logoutButton,
-                    ),
-                  ],
-                )
-              : Row(
-                  children: [
-                    Expanded(child: identity),
-                    if (_webShell) ...[
-                      const SizedBox(width: AppSpacing.lg),
-                      logoutButton,
-                    ],
-                  ],
-                ),
+          child: RoleSwitcher.isAvailableFor(auth)
+              ? _buildRoleAccountContent(identity, constraints.maxWidth)
+              : _buildSingleRoleAccountContent(
+                  identity, logoutButton, compactWeb),
         );
       },
     );
+  }
+
+  Widget _buildRoleAccountContent(Widget identity, double width) {
+    final logout = _buildLogoutButton();
+    final actions = width >= LayoutBreakpoint.mediumMinWidth
+        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Expanded(child: ConnectedRoleSwitcher()),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(child: logout),
+          ])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const ConnectedRoleSwitcher(),
+            const SizedBox(height: AppSpacing.md),
+            logout,
+          ]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      identity,
+      const SizedBox(height: AppSpacing.lg),
+      actions,
+    ]);
+  }
+
+  Widget _buildSingleRoleAccountContent(
+      Widget identity, Widget logoutButton, bool compactWeb) {
+    return compactWeb
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              identity,
+              const SizedBox(height: AppSpacing.md),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: logoutButton,
+              ),
+            ],
+          )
+        : Row(
+            children: [
+              Expanded(child: identity),
+              if (_webShell) ...[
+                const SizedBox(width: AppSpacing.lg),
+                logoutButton,
+              ],
+            ],
+          );
   }
 
   /// Keluar di aplikasi, di paling bawah isi halaman: aksi akun yang jarang
@@ -905,6 +999,8 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
                   iconColor: AppColors.inkSoft,
                   validator: _validateNomorHpPic,
                 ),
+                const SizedBox(height: 24),
+                _buildLokasiRow(state),
               ],
             ),
           ),
@@ -919,8 +1015,9 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
         final whatsappTemplate = _buildWhatsappTemplate(state);
 
         return AppRefreshIndicator(
-          onRefresh: () =>
-              ref.read(profileProvider.notifier).load(silent: true),
+          onRefresh: () => ref
+              .read(profileProvider.notifier)
+              .load(silent: true, syncSession: true),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: ContentFrame.insetOf(context).add(EdgeInsets.fromLTRB(
@@ -934,6 +1031,10 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     accountCard,
+                    if (MyRolesSection.appliesTo(auth)) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      const MyRolesSection(),
+                    ],
                     const SizedBox(height: AppSpacing.md),
                     const LegalInformationButton(),
                     const SizedBox(height: 32),
@@ -956,7 +1057,7 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
                       const SizedBox(height: 32),
                       const AnalyticsConsentCard(),
                     ],
-                    if (!_webShell) ...[
+                    if (!_webShell && !RoleSwitcher.isAvailableFor(auth)) ...[
                       const SizedBox(height: 32),
                       _buildLogoutButton(),
                     ],
@@ -968,6 +1069,125 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
         );
       },
     );
+  }
+
+  /// The bank's map location (PIL-326): what is saved on the record, plus the
+  /// control that opens the picker.
+  ///
+  /// A picked-but-unsaved point wins over the stored one — same rule as
+  /// [_buildLogoPicker], so "what will this be" answers immediately. Saving
+  /// applies it (see [_onSaveSettings]) and the row falls back to the entity.
+  Widget _buildLokasiRow(ProfileState state) {
+    final pending = _pendingLokasi;
+    final stored = state.bankSampah?.lokasi;
+    final lokasi = pending ?? stored;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'LOKASI DI PETA',
+          style: AppTextStyle.extraSmall.copyWith(
+            color: AppColors.grey100,
+            fontWeight: AppFontWeight.bold,
+            letterSpacing: 0.5,
+          ),
+        ),
+        const SizedBox(height: 8),
+        // Mini-map (Marketplace-style): a small real map with the pin on it;
+        // tapping anywhere opens the full picker. Coordinates live in the
+        // picker, not on this form.
+        GestureDetector(
+          key: const Key('pilih_lokasi_peta'),
+          onTap: _openMapPicker,
+          // The map's own recognizers never lose a tap to the wrapper in the
+          // arena; IgnorePointer routes every touch straight to this onTap.
+          child: IgnorePointer(
+            child: lokasi == null
+                ? Container(
+                    height: 140,
+                    decoration: BoxDecoration(
+                      color: AppColors.grey100,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: AppColors.grey100),
+                    ),
+                    alignment: Alignment.center,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.map_outlined,
+                          size: 28,
+                          color: AppColors.greenDark,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Belum diatur — ketuk untuk memilih di peta',
+                          style: AppTextStyle.extraSmall.copyWith(
+                            color: AppColors.grey100,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    child: MiniLokasiMap(
+                      titik: LatLng(lokasi.latitude, lokasi.longitude),
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        // Explicit Edit button — some platform channel plumbing inside the
+        // map keeps winning the gesture arena, so the tap goes to a button.
+        SizedBox(
+          width: double.infinity,
+          child: AppButton(
+            key: const Key('edit_lokasi_peta'),
+            label: pending != null ? 'Edit lokasi belum disimpan' : 'Edit',
+            variant: AppButtonVariant.outlined,
+            size: AppButtonSize.compact,
+            trailingIcon: Icons.edit_location_alt_outlined,
+            onPressed: _openMapPicker,
+          ),
+        ),
+        if (pending != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Tekan Simpan Pengaturan untuk menerapkan lokasi.',
+              style: AppTextStyle.extraSmall.copyWith(color: AppColors.grey100),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Opens the picker seeded from the point that will currently be saved, so
+  /// opening it to tweak a pending pick does not start from the default center.
+  Future<void> _openMapPicker() async {
+    final bank = ref.read(profileProvider).bankSampah?.lokasi;
+    final initial = _pendingLokasi ?? bank;
+    final picked = await Navigator.of(context, rootNavigator: true)
+        .push<({double latitude, double longitude, double radiusKm})>(
+      MaterialPageRoute(
+        builder: heatmapPanel(
+            'pilih-titik-peta',
+            (_) => MapPickerPage(
+                  initialCenter: initial == null
+                      ? null
+                      : LatLng(initial.latitude, initial.longitude),
+                )),
+      ),
+    );
+    if (picked != null && mounted) {
+      // The picker always returns the cari-bank trio; a stored bank
+      // coordinate is just the pair.
+      setState(
+        () => _pendingLokasi =
+            (latitude: picked.latitude, longitude: picked.longitude),
+      );
+    }
   }
 
   String? _validateNamaBank(String? value) =>
@@ -1106,7 +1326,9 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
     final isPengelolaUtama = team.any((m) => m.isCurrentUser && m.isPrimary);
 
     return AppRefreshIndicator(
-      onRefresh: () => ref.read(profileProvider.notifier).load(silent: true),
+      onRefresh: () => ref
+          .read(profileProvider.notifier)
+          .load(silent: true, syncSession: true),
       // A Builder, so the inset comes from the frame below the page body.
       child: Builder(
         builder: (context) => SingleChildScrollView(
@@ -1328,12 +1550,24 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
               enabled: !busy,
               onSelected: (action) => switch (action) {
                 _TeamAction.makePrimary => _onMakePrimary(member),
+                _TeamAction.demote => _onDemotePrimary(member),
+                _TeamAction.transfer => _onTransferPrimary(member),
                 _TeamAction.remove => _onRemoveMember(member),
               },
               itemBuilder: (_) => [
+                if (!member.isPrimary) ...[
+                  const PopupMenuItem(
+                    value: _TeamAction.makePrimary,
+                    child: Text('Jadikan Pengurus Utama'),
+                  ),
+                ] else
+                  const PopupMenuItem(
+                    value: _TeamAction.demote,
+                    child: Text('Jadikan Pengurus'),
+                  ),
                 const PopupMenuItem(
-                  value: _TeamAction.makePrimary,
-                  child: Text('Jadikan Pengurus Utama'),
+                  value: _TeamAction.transfer,
+                  child: Text('Serahkan jabatan'),
                 ),
                 const PopupMenuItem(
                   value: _TeamAction.remove,
