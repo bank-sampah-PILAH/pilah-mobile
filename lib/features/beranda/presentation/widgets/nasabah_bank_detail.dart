@@ -1,3 +1,6 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/analytics/bank_saya_analytics.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:pilah_mobile/design/constants/nasabah_style.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
@@ -79,7 +82,7 @@ class NasabahBankDetail extends StatelessWidget {
                           tooltip: 'Hubungi PIC',
                           icon: const Icon(Icons.call,
                               color: NasabahStyle.emerald),
-                          onPressed: () => _call(bank.phone),
+                          onPressed: () => _call(context, bank.phone),
                         ),
                 ),
               ],
@@ -88,7 +91,9 @@ class NasabahBankDetail extends StatelessWidget {
         ],
       );
 
-  static Future<void> _call(String phone) async {
+  static Future<void> _call(BuildContext context, String phone) async {
+    bankContactCalled(ProviderScope.containerOf(context, listen: false)
+        .read(analyticsClientProvider));
     final uri = Uri(scheme: 'tel', path: phone);
     try {
       await launchUrl(uri);

@@ -7,6 +7,8 @@ import 'package:pilah_mobile/services/di.dart';
 import '../../../../support/cari_bank_support.dart';
 import '../../../../support/pump_app.dart';
 import '../../../../support/stub_api.dart';
+import '../../../../support/analytics_scope.dart';
+import '../../../../support/fake_analytics_client.dart';
 
 const _detail = '/api/v1/bank-sampah/b1';
 
@@ -139,6 +141,7 @@ void main() {
 
   testWidgets('Bandingkan Harga pushes the comparison page with the seed',
       (tester) async {
+    final analytics = FakeAnalyticsClient();
     api.on(
       'GET',
       _detail,
@@ -151,6 +154,7 @@ void main() {
       extraRoutes: [
         '/perbandingan-harga',
       ],
+      providerScopeBuilder: (app) => withAnalytics(app, client: analytics),
       size: const Size(600, 1200),
     );
     await tester.pumpAndSettle();
@@ -164,5 +168,8 @@ void main() {
       findsOneWidget,
       reason: 'the seed push landed on the registered extra route',
     );
+    // That it was opened, not which bank or price.
+    expect(analytics.events.single.name, 'perbandingan_dibuka');
+    expect(analytics.events.single.properties, {'sumber': 'detail_bank'});
   });
 }

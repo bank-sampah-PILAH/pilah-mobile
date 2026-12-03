@@ -90,8 +90,17 @@ void main() {
     expect(find.text(_title), findsNothing);
   });
 
-  testWidgets('does not ask a nasabah', (tester) async {
+  testWidgets('asks a nasabah who has not chosen yet', (tester) async {
     role = 'nasabah';
+
+    await openApp(tester);
+
+    expect(find.text(_title), findsOneWidget);
+    expect(find.text('beranda'), findsOneWidget);
+  });
+
+  testWidgets('does not ask a Super Admin', (tester) async {
+    role = 'superadmin';
 
     await openApp(tester);
 
@@ -105,6 +114,40 @@ void main() {
     await openApp(tester);
 
     expect(find.text(_title), findsNothing);
+  });
+
+  testWidgets('comes up again after somebody else signed in', (tester) async {
+    // What was read while signed out is stale by the time the signed-in area
+    // is built again; reading it then must not rebuild providers mid-build.
+    final auth = TestAuthenticationNotifier(initialState: Unauthenticated());
+    final container = ProviderContainer(overrides: [
+      authenticationProvider.overrideWith(() => auth),
+      analyticsClientProvider.overrideWithValue(client),
+      analyticsConsentStoreProvider
+          .overrideWithValue(AnalyticsConsentStore(storage)),
+    ]);
+    addTearDown(container.dispose);
+    Widget app({required bool signedInArea}) => UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: signedInArea
+                ? const AnalyticsConsentPrompt(
+                    child: Scaffold(body: Text('beranda')),
+                  )
+                : const SizedBox(),
+          ),
+        );
+    await tester.pumpWidget(app(signedInArea: true));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(app(signedInArea: false));
+
+    auth.setStateForTest(_signedInAs('nasabah'));
+    await tester.pumpWidget(app(signedInArea: true));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(_title), findsOneWidget);
   });
 
   testWidgets('does not ask where nothing can record', (tester) async {
@@ -130,7 +173,7 @@ void main() {
         home: AnalyticsConsentPrompt(
           child: Scaffold(
             body: _WhenAsked(
-              () => auth.setStateForTest(_signedInAs('nasabah')),
+              () => auth.setStateForTest(_signedInAs('superadmin')),
             ),
           ),
         ),

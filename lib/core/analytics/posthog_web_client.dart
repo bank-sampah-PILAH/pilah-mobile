@@ -24,6 +24,7 @@ class PosthogWebClient implements AnalyticsClient {
     this.environment,
     this.recordScreen = false,
     this.heatmap,
+    this.appVersion = const String.fromEnvironment('APP_VERSION'),
     String? libraryUrl,
     this.loadTimeout = const Duration(seconds: 15),
   }) : libraryUrl = libraryUrl ?? _libraryUrlFor(host);
@@ -34,6 +35,11 @@ class PosthogWebClient implements AnalyticsClient {
   /// `staging` or `production`: both share one PostHog project, so every event
   /// says which one it came from.
   final String? environment;
+
+  /// The version the app was built as (`--dart-define=APP_VERSION=...`), so
+  /// results from before and after a change can be told apart. Empty for a
+  /// build that was not given one.
+  final String appVersion;
 
   /// Whether the library also records the screen. Flutter draws everything on
   /// one canvas, so the recording is a picture of it: it is only safe together
@@ -216,11 +222,16 @@ class PosthogWebClient implements AnalyticsClient {
   void _registerContext(JSObject posthog) {
     posthog.callMethod(
       'register'.toJS,
-      AnalyticsProps.sanitize({
-        'platform': 'web',
-        'environment': environment,
-        'kelas_layar': _screenClass(),
-      }).jsify(),
+      {
+        ...AnalyticsProps.sanitize({
+          'platform': 'web',
+          'environment': environment,
+          'kelas_layar': _screenClass(),
+        }),
+        // Written by the build, not by anyone using it, and not sanitized: a
+        // commit hash made of digits would pass for a phone number.
+        if (appVersion.isNotEmpty) 'versi_app': appVersion,
+      }.jsify(),
     );
   }
 
