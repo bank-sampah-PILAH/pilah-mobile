@@ -4,7 +4,10 @@ import 'package:pilah_mobile/design/widgets/nasabah_card.dart';
 import 'package:pilah_mobile/features/authentication/application/role_switch_coordinator.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/role_switch_provider.dart';
 
+import 'package:pilah_mobile/core/analytics/analytics_consent_store.dart';
 import 'package:pilah_mobile/core/client/app_environment.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_consent_provider.dart';
 import 'package:pilah_mobile/features/beranda/data/nasabah_repository.dart';
 import 'package:pilah_mobile/preview/preview_nasabah_repository.dart';
 import 'package:flutter/material.dart';
@@ -21,6 +24,8 @@ import 'package:pilah_mobile/services/di.dart';
 import 'package:pilah_mobile/features/profile/presentation/providers/profile_provider.dart';
 import '../../../../support/approved_membership.dart';
 import '../../../../support/auth_support.dart';
+import '../../../../support/fake_analytics_client.dart';
+import '../../../../support/fake_app_storage.dart';
 import '../../../../support/profile_support.dart';
 
 class _Environment extends Mock implements AppEnvironment {}
@@ -54,6 +59,8 @@ void main() {
     TestAuthenticationNotifier? authNotifier,
     NasabahRepository? repository,
     RoleSwitchCoordinator? coordinator,
+    FakeAnalyticsClient? analytics,
+    FakeAppStorage? storage,
   }) async {
     final auth = authNotifier ??
         authNotifierIn(Authenticated(
@@ -92,6 +99,11 @@ void main() {
         authenticationProvider.overrideWith(() => auth),
         // The shell watches the profile for its logo; no data source here.
         profileProvider.overrideWith(SilentProfileNotifier.new),
+        if (analytics != null) ...[
+          analyticsClientProvider.overrideWithValue(analytics),
+          analyticsConsentStoreProvider.overrideWithValue(
+              AnalyticsConsentStore(storage ?? FakeAppStorage())),
+        ],
       ],
       child: MaterialApp.router(routerConfig: router),
     ));
@@ -243,6 +255,39 @@ void main() {
           membershipActive: false);
       expect(find.text('Updated API name'), findsOneWidget);
       expect(find.text('Old session name'), findsNothing);
+    });
+
+    testWidgets('customer can change the analytics choice from Profil',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final storage = FakeAppStorage();
+      // Already answered, so the dialog does not come up over the profile.
+      await AnalyticsConsentStore(storage).deny('nasabah-226');
+      final analytics = FakeAnalyticsClient();
+
+      await openProfile(tester, analytics: analytics, storage: storage);
+      expect(find.text('Analitik penggunaan'), findsOneWidget);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+
+      expect(analytics.calls, contains('start'));
+    });
+
+    testWidgets('profile has no analytics switch where nothing can record',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await openProfile(tester,
+          analytics: FakeAnalyticsClient(isAvailable: false));
+
+      expect(find.text('Informasi Pribadi'), findsOneWidget);
+      expect(find.text('Analitik penggunaan'), findsNothing);
     });
 
     testWidgets('role nasabah tidak dilabeli Pengelola', (tester) async {

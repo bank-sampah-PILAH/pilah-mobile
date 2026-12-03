@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pilah_mobile/design/constants/nasabah_style.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
+import 'package:pilah_mobile/features/transaksi/analytics/riwayat_analytics.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_page_app_bar.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
@@ -130,7 +132,8 @@ class _NasabahHistoryScreenState extends ConsumerState<NasabahHistoryScreen> {
                             child: DefaultTabController(
                               length: 2,
                               initialIndex: widget.initialPencairan ? 1 : 0,
-                              child: Column(
+                              child: _NoteTabChanges(
+                                  child: Column(
                                 children: [
                                   Container(
                                     margin: const EdgeInsets.fromLTRB(
@@ -193,7 +196,7 @@ class _NasabahHistoryScreenState extends ConsumerState<NasabahHistoryScreen> {
                                     ),
                                   ),
                                 ],
-                              ),
+                              )),
                             ),
                           ),
                         ],
@@ -205,4 +208,50 @@ class _NasabahHistoryScreenState extends ConsumerState<NasabahHistoryScreen> {
       ),
     );
   }
+}
+
+/// Notes a move between the Setoran and Pencairan tabs, by tap or by swipe.
+class _NoteTabChanges extends ConsumerStatefulWidget {
+  const _NoteTabChanges({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_NoteTabChanges> createState() => _NoteTabChangesState();
+}
+
+class _NoteTabChangesState extends ConsumerState<_NoteTabChanges> {
+  TabController? _tabs;
+  late int _shown;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tabs = DefaultTabController.of(context);
+    if (identical(tabs, _tabs)) return;
+    _tabs?.removeListener(_onChange);
+    _tabs = tabs..addListener(_onChange);
+    _shown = tabs.index;
+  }
+
+  void _onChange() {
+    final tabs = _tabs!;
+    // The controller also speaks while the tabs are still moving.
+    if (tabs.indexIsChanging || tabs.index == _shown) return;
+    _shown = tabs.index;
+    riwayatFilterChanged(
+      ref.read(analyticsClientProvider),
+      RiwayatFilterKind.tipe,
+      value: _shown == 0 ? 'setoran' : 'pencairan',
+    );
+  }
+
+  @override
+  void dispose() {
+    _tabs?.removeListener(_onChange);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

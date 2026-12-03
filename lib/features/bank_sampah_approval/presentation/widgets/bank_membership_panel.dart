@@ -1,3 +1,5 @@
+import 'package:pilah_mobile/features/bank_sampah_approval/analytics/bank_saya_analytics.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -37,8 +39,13 @@ import 'package:pilah_mobile/features/onboarding/presentation/pages/register_nas
 
 Future<void> showBankMembershipPanel(
   BuildContext context, {
+  required MyBanksEntryPoint from,
   bool scrollToHistory = false,
 }) async {
+  myBanksOpened(
+      ProviderScope.containerOf(context, listen: false)
+          .read(analyticsClientProvider),
+      from);
   await context.push<void>(Uri(
     path: ApprovalBankSampahListPage.route,
     queryParameters: scrollToHistory ? {'tab': 'history'} : null,
@@ -132,10 +139,15 @@ class _BankMembershipPanelState extends ConsumerState<BankMembershipPanel>
   Future<void> _apply() async {
     if (_applying || !_ownsCurrentSession()) return;
     setState(() => _applying = true);
+    final analytics = ref.read(analyticsClientProvider);
+    bankApplicationStarted(analytics, ApplicationSource.myBanks);
     try {
       final applied = await context.push<bool>(
         RegisterNasabahScreen.additionalRoute,
       );
+      if (applied == true) {
+        bankApplicationSent(analytics, ApplicationSource.myBanks);
+      }
       if (applied == true && mounted && _ownsCurrentSession()) {
         _tabController.animateTo(1);
         await _reload(silent: true);
@@ -477,6 +489,8 @@ class _MakeMembershipActiveButtonState
       });
       return;
     }
+    activeBankChanged(
+        ref.read(analyticsClientProvider), ActiveBankSource.myBanks);
     widget.onSuccess();
   }
 
@@ -641,7 +655,8 @@ class BankMembershipHomeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppTappableCard(
         outlined: true,
-        onTap: () => showBankMembershipPanel(context),
+        onTap: () =>
+            showBankMembershipPanel(context, from: MyBanksEntryPoint.homeCard),
         child: Row(children: [
           const Icon(Icons.account_balance_outlined,
               color: AppColors.greenDark),

@@ -8,6 +8,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:pilah_mobile/core/client/network_service.dart';
 import 'package:pilah_mobile/core/client/network_exception.dart';
 import 'package:pilah_mobile/core/router/app_locations.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/authentication/domain/model/auth.dart';
 
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
@@ -21,6 +22,7 @@ import 'package:pilah_mobile/features/bank_sampah_approval/presentation/states/n
 import 'package:pilah_mobile/features/beranda/data/nasabah_repository.dart';
 import 'package:pilah_mobile/features/beranda/presentation/pages/beranda_nasabah_page.dart';
 import 'package:pilah_mobile/features/beranda/presentation/widgets/nasabah_resource.dart';
+import 'package:pilah_mobile/features/jadwal/domain/entities/jadwal_entity.dart';
 import 'package:pilah_mobile/features/jadwal/domain/entities/jadwal_page_result.dart';
 import 'package:pilah_mobile/features/jadwal/domain/repositories/jadwal_repository.dart';
 import 'package:pilah_mobile/preview/preview_nasabah_repository.dart';
@@ -29,6 +31,7 @@ import 'package:pilah_mobile/services/di.dart';
 import '../../../support/active_membership_support.dart';
 import '../../../support/nasabah_approval_support.dart';
 import '../../../support/auth_support.dart';
+import '../../../support/fake_analytics_client.dart';
 import '../../../support/stub_api.dart';
 
 class _JadwalRepository extends Mock implements JadwalRepository {}
@@ -56,6 +59,12 @@ class _HomeRepository extends PreviewNasabahRepository {
       activities,
     );
   }
+}
+
+class _FailingHomeRepository extends PreviewNasabahRepository {
+  @override
+  Future<NasabahHome> home({String? membershipId}) async =>
+      throw const NasabahApiException('offline');
 }
 
 void main() {
@@ -99,6 +108,7 @@ void main() {
         const {},
     MemoryAppStorage? storage,
     List<NasabahMembershipEntity>? memberships,
+    FakeAnalyticsClient? analytics,
   }) async {
     di.registerSingleton<NasabahRepository>(repository);
     final router = GoRouter(initialLocation: '/beranda', routes: [
@@ -123,6 +133,8 @@ void main() {
       auth,
       MaterialApp.router(routerConfig: router),
       overrides: [
+        if (analytics != null)
+          analyticsClientProvider.overrideWithValue(analytics),
         // Without storage nothing is remembered, which is what every other
         // test here assumes.
         activeMembershipSelectionProvider.overrideWithValue(
@@ -340,6 +352,105 @@ void main() {
     expect(find.text('riwayat membership-1'), findsOneWidget);
   });
 
+  group('which way a nasabah opened Tabungan or Jadwal is noted', () {
+    /// What was captured, as `name sumber`.
+    List<String> captured(FakeAnalyticsClient analytics) => [
+          for (final event in analytics.events)
+            if (event.name != 'beranda_dimuat')
+              '${event.name} ${event.properties['sumber']}',
+        ];
+
+    Future<void> backHome(WidgetTester tester, String shown) async {
+      GoRouter.of(tester.element(find.textContaining(shown))).go('/beranda');
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('through the balance card', (tester) async {
+      final analytics = FakeAnalyticsClient();
+      await pumpHome(tester, _HomeRepository(null, const []),
+          analytics: analytics);
+
+      await tester.tap(find.text('SALDO DI BANK SAMPAH MELATI'));
+      await tester.pumpAndSettle();
+
+      expect(captured(analytics), ['tabungan_dibuka kartu_saldo']);
+    });
+
+    testWidgets('through each Semua link', (tester) async {
+      final analytics = FakeAnalyticsClient();
+      await pumpHome(tester, _HomeRepository(null, const []),
+          analytics: analytics);
+
+      await tester.tap(find.widgetWithText(TextButton, 'Semua').first);
+      await tester.pumpAndSettle();
+      await backHome(tester, 'halaman jadwal');
+      await tester.ensureVisible(find.widgetWithText(TextButton, 'Semua').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Semua').last);
+      await tester.pumpAndSettle();
+
+      expect(captured(analytics), [
+        'kalender_jadwal_dibuka lihat_semua',
+        'tabungan_dibuka lihat_semua',
+      ]);
+    });
+
+    testWidgets('through the nearest schedule card', (tester) async {
+      final start = DateTime.now().add(const Duration(days: 1));
+      when(() => jadwal.getJadwal(
+          page: 1,
+          date: null,
+          membershipId: any(named: 'membershipId'))).thenAnswer(
+        (_) async => Right(JadwalPageResult(items: [
+          JadwalEntity(
+            id: 'j1',
+            bankSampahId: 'b1',
+            jenisKegiatan: 'Penimbangan',
+            mulaiPada: start,
+            selesaiPada: start.add(const Duration(hours: 2)),
+            lokasi: 'Balai Warga',
+            status: 'diterbitkan',
+          ),
+        ], totalCount: 1, hasMore: false)),
+      );
+      final analytics = FakeAnalyticsClient();
+      await pumpHome(tester, _HomeRepository(null, const []),
+          analytics: analytics);
+
+      await tester.ensureVisible(find.text('Penimbangan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Penimbangan'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('halaman jadwal'), findsOneWidget);
+      expect(captured(analytics), ['kalender_jadwal_dibuka kartu_beranda']);
+    });
+  });
+
+  testWidgets('opening Bank sampah saya from Beranda is noted', (tester) async {
+    final analytics = FakeAnalyticsClient();
+    await pumpHome(
+      tester,
+      _HomeRepository(null, const []),
+      memberships: [membershipRow('membership-a')],
+      analytics: analytics,
+      extraRoutes: {
+        ApprovalBankSampahListPage.route: (_, __) =>
+            const Scaffold(body: Text('daftar bank')),
+      },
+    );
+
+    await tester.tap(find.text('Bank sampah saya'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('daftar bank'), findsOneWidget);
+    final opened = analytics.events
+        .where((event) => event.name != 'beranda_dimuat')
+        .single;
+    expect(opened.name, 'bank_saya_dibuka');
+    expect(opened.properties, {'sumber': 'kartu_beranda'});
+  });
+
   testWidgets('Bank sampah saya replaces the standalone bank action',
       (tester) async {
     await pumpHome(
@@ -364,6 +475,54 @@ void main() {
     await pumpHome(tester, _HomeRepository(null, const []));
 
     expect(find.text('offline'), findsOneWidget);
+  });
+
+  group('how long the home took is noted once', () {
+    List<Map<String, Object>> loads(FakeAnalyticsClient analytics) => [
+          for (final event in analytics.events)
+            if (event.name == 'beranda_dimuat') event.properties,
+        ];
+
+    testWidgets('with nothing failed, and not again on a reload',
+        (tester) async {
+      final analytics = FakeAnalyticsClient();
+      await pumpHome(tester, _HomeRepository(null, const []),
+          analytics: analytics);
+
+      expect(loads(analytics), [
+        {'durasi_muat_detik': 0, 'jumlah_bagian_gagal': 0},
+      ]);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(loads(analytics), hasLength(1));
+    });
+
+    testWidgets('with the schedule counted as failed', (tester) async {
+      when(() => jadwal.getJadwal(
+          page: 1,
+          date: null,
+          membershipId: any(named: 'membershipId'))).thenAnswer(
+        (_) async => Left(GeneralException(message: 'offline')),
+      );
+      final analytics = FakeAnalyticsClient();
+      await pumpHome(tester, _HomeRepository(null, const []),
+          analytics: analytics);
+
+      expect(loads(analytics), [
+        {'durasi_muat_detik': 0, 'jumlah_bagian_gagal': 1},
+      ]);
+    });
+
+    testWidgets('with the home itself failed', (tester) async {
+      final analytics = FakeAnalyticsClient();
+      await pumpHome(tester, _FailingHomeRepository(), analytics: analytics);
+
+      expect(loads(analytics), [
+        {'durasi_muat_detik': 0, 'jumlah_bagian_gagal': 1},
+      ]);
+    });
   });
 
   testWidgets('the home draws no Pengumuman section', (tester) async {

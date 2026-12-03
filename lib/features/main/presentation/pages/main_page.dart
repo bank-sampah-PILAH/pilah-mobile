@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/core/router/app_locations.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/analytics/presentation/widgets/analytics_consent_prompt.dart';
+import 'package:pilah_mobile/features/beranda/analytics/beranda_analytics.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/login_page.dart';
@@ -26,6 +28,8 @@ import 'package:pilah_mobile/features/transaksi/presentation/widgets/setoran_sid
 
 /// Indeks branch profil staff di `StatefulShellRoute`, di luar lima destinasi.
 const _profileBranch = 7;
+const _scheduleBranch = 4;
+const _savingsBranch = 5;
 
 class MainPage extends ConsumerWidget {
   const MainPage({
@@ -276,9 +280,23 @@ class _ShellContent extends ConsumerWidget {
         if (role == 'nasabah' && branches[index] == 0) {
           ref.read(nasabahApprovalProvider.notifier).load(silent: true);
         }
+        // Choosing the destination already shown is not opening it.
+        if (role == 'nasabah' && index != selected) {
+          _noteOpened(ref, branches[index]);
+        }
         navigationShell.goBranch(branches[index],
             initialLocation: index == selected);
       };
+
+  /// Tabungan and Jadwal are also opened from Beranda, so the way in is said.
+  void _noteOpened(WidgetRef ref, int branch) {
+    final client = ref.read(analyticsClientProvider);
+    if (branch == _savingsBranch) {
+      tabunganOpened(client, NasabahEntryPoint.navigation);
+    } else if (branch == _scheduleBranch) {
+      jadwalCalendarOpened(client, NasabahEntryPoint.navigation);
+    }
+  }
 
   Widget _bottomBar(
     Widget body,

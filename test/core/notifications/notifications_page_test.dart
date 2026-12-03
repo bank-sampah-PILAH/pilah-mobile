@@ -8,6 +8,8 @@ import 'package:pilah_mobile/services/di.dart';
 
 import '../../support/stub_api.dart';
 import '../../support/pump_app.dart';
+import '../../support/analytics_scope.dart';
+import '../../support/fake_analytics_client.dart';
 
 Map<String, dynamic> notificationPage(
   List<dynamic> results, {
@@ -307,6 +309,95 @@ void main() {
     expect(find.text('Bersihkan'), findsOneWidget);
   });
 
+  testWidgets('opens where there is no provider scope, noting nothing',
+      (tester) async {
+    final api = StubApi();
+    api.on('GET', '/api/v1/notifications/', json: notificationPage([]));
+    di.registerSingleton<NetworkService>(api.network);
+    addTearDown(() => di.unregister<NetworkService>());
+
+    await tester.pumpWidget(MaterialApp(
+        home: Builder(
+            builder: (context) => TextButton(
+                onPressed: () => NotificationsPage.open(context),
+                child: const Text('Open')))));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Belum ada notifikasi.'), findsOneWidget);
+  });
+
+  group('how the list is gone through is noted, never what it says', () {
+    late FakeAnalyticsClient analytics;
+    setUp(() => analytics = FakeAnalyticsClient());
+
+    Map<String, dynamic> item(int id) => {
+          'id': id,
+          'title': 'Judul $id',
+          'body': 'Isi $id.',
+          'read_at': null,
+        };
+
+    Future<void> openList(
+      WidgetTester tester, {
+      Future<int> Function()? clear,
+    }) async {
+      await tester.pumpWidget(withAnalytics(
+          MaterialApp(
+              home: NotificationsPage(
+            loadPage: (page) async => page == 1
+                ? notificationPage([item(7), item(8)], next: '?page=2')
+                : notificationPage([item(9)]),
+            markRead: (_) async {},
+            clear: clear ?? () async => 2,
+          )),
+          client: analytics));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> clearAll(WidgetTester tester) async {
+      await tester.tap(find.text('Bersihkan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bersihkan').last);
+      await pumpToast(tester);
+      await settleToasts(tester);
+    }
+
+    testWidgets('the list shown, a row opened and more asked for',
+        (tester) async {
+      await openList(tester);
+      await tester.tap(find.text('Judul 8'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Muat Lagi'));
+      await tester.pumpAndSettle();
+
+      expect([for (final event in analytics.events) event.name],
+          ['jelajah_dimulai', 'jelajah_item_dibuka', 'jelajah_dimuat_lagi']);
+      expect(analytics.events.map((event) => event.properties['area']).toSet(),
+          {'notifikasi'});
+      expect(analytics.events.first.properties['jumlah_hasil_kelas'], '1_5');
+      expect(analytics.events[1].properties['posisi_hasil_kelas'], '2_3');
+      expect(analytics.events.last.properties['halaman_ke'], 2);
+    });
+
+    testWidgets('clearing the list, and whether it worked', (tester) async {
+      await openList(tester);
+      await clearAll(tester);
+
+      expect(analytics.events.last.name, 'notifikasi_dibersihkan');
+      expect(analytics.events.last.properties, {'berhasil': true});
+    });
+
+    testWidgets('a clearing that failed', (tester) async {
+      await openList(tester, clear: () async => throw StateError('offline'));
+      await clearAll(tester);
+
+      expect(analytics.events.last.name, 'notifikasi_dibersihkan');
+      expect(analytics.events.last.properties, {'berhasil': false});
+    });
+  });
+
   testWidgets('opens the notification history endpoint', (tester) async {
     final api = StubApi();
     api.on('GET', '/api/v1/notifications/',
@@ -323,13 +414,19 @@ void main() {
     di.registerSingleton<NetworkService>(api.network);
     addTearDown(() => di.unregister<NetworkService>());
 
-    await tester.pumpWidget(MaterialApp(
-        home: Builder(
-            builder: (context) => TextButton(
-                onPressed: () => NotificationsPage.open(context),
-                child: const Text('Open')))));
+    final analytics = FakeAnalyticsClient();
+    await tester.pumpWidget(withAnalytics(
+        MaterialApp(
+            home: Builder(
+                builder: (context) => TextButton(
+                    onPressed: () => NotificationsPage.open(context),
+                    child: const Text('Open')))),
+        client: analytics));
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
+    // That the list was opened, and by which way, never what it says.
+    expect(analytics.events.first.name, 'notifikasi_dibuka');
+    expect(analytics.events.first.properties, {'via': 'lonceng'});
 
     expect(find.text('Jadwal baru'), findsOneWidget);
     expect(api.requests.first.query, {'page': '1', 'page_size': '20'});

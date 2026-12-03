@@ -48,6 +48,13 @@ class CariBankLoaded extends CariBankState {
   /// baris retry di ujung daftar memakai pesan ini.
   final String? loadMoreError;
 
+  /// Which first page these rows grew from: it goes up with every one that
+  /// lands, so a reload can be told from a page added.
+  final int muatan;
+
+  /// How many pages are in [items].
+  final int halaman;
+
   const CariBankLoaded({
     required this.items,
     required this.hasMore,
@@ -56,6 +63,8 @@ class CariBankLoaded extends CariBankState {
     required this.searchQuery,
     this.dalamRadiusKm,
     this.loadMoreError,
+    this.muatan = 0,
+    this.halaman = 1,
   });
 
   @override
@@ -67,5 +76,7 @@ class CariBankLoaded extends CariBankState {
         searchQuery,
         dalamRadiusKm,
         loadMoreError,
+        muatan,
+        halaman,
       ];
 }

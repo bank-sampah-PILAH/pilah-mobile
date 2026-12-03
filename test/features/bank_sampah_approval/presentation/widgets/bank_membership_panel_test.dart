@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,8 @@ import '../../../../support/active_membership_support.dart';
 import '../../../../support/auth_support.dart';
 import '../../../../support/nasabah_approval_support.dart';
 
+import '../../../../support/fake_analytics_client.dart';
+
 const _owner = AuthEntity(
   id: 'nasabah-1',
   name: 'Siti',
@@ -44,6 +47,7 @@ void main() {
     Size size = const Size(390, 844),
     TestNasabahApprovalNotifier? approval,
     AuthEntity owner = _owner,
+    FakeAnalyticsClient? analytics,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -53,6 +57,8 @@ void main() {
       initialState: Authenticated(authEntity: owner),
     );
     final container = ProviderContainer(overrides: [
+      if (analytics != null)
+        analyticsClientProvider.overrideWithValue(analytics),
       authenticationProvider.overrideWith(() => auth),
       activeMembershipSelectionProvider.overrideWithValue(
         ActiveMembershipSelection(storage),
@@ -490,6 +496,50 @@ void main() {
     await expectLater(detail.reload(), throwsStateError);
     await tester.pumpAndSettle();
     expect(find.text('Sesi berubah. Tutup dan masuk kembali.'), findsOneWidget);
+  });
+
+  testWidgets('making a bank active is noted', (tester) async {
+    final analytics = FakeAnalyticsClient();
+    await pumpPage(
+      tester,
+      analytics: analytics,
+      memberships: [bankA, bankB],
+      storage: MemoryAppStorage()
+        ..values['active_membership_id:nasabah-1'] = bankA.id,
+    );
+
+    await tester.tap(find.text('Bank B'));
+    await tester.pumpAndSettle();
+    expect(analytics.events, isEmpty);
+    await tester.tap(find.text('Jadikan bank aktif'));
+    await tester.pumpAndSettle();
+
+    expect(analytics.events.single.name, 'bank_aktif_diganti');
+    expect(analytics.events.single.properties, {'sumber': 'bank_saya'});
+  });
+
+  testWidgets('starting and sending an application is noted', (tester) async {
+    final analytics = FakeAnalyticsClient();
+    await pumpPage(
+      tester,
+      analytics: analytics,
+      history: true,
+      memberships: [bankA],
+      storage: MemoryAppStorage()
+        ..values['active_membership_id:nasabah-1'] = bankA.id,
+    );
+
+    await tester.tap(find.text('Ajukan bank baru'));
+    await tester.pumpAndSettle();
+    expect(analytics.events.single.name, 'pengajuan_bank_dimulai');
+    await tester.tap(find.text('Kirim pengajuan'));
+    await tester.pumpAndSettle();
+
+    expect([for (final event in analytics.events) event.name],
+        ['pengajuan_bank_dimulai', 'pengajuan_bank_dikirim']);
+    for (final event in analytics.events) {
+      expect(event.properties, {'sumber': 'bank_saya'});
+    }
   });
 
   testWidgets('successful additional application returns to history',

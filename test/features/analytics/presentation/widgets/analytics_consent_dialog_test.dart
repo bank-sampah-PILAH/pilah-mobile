@@ -36,14 +36,18 @@ void main() {
         find.text('Bantu kami meningkatkan pengalaman Anda'), findsOneWidget);
     expect(
         find.textContaining(
-            'Kami mencatat langkah yang Anda lakukan di PILAH, misalnya saat '
-            'setoran disimpan'),
+            'Kami mencatat langkah yang Anda lakukan di PILAH, misalnya layar '
+            'yang Anda buka dan tombol yang Anda tekan'),
         findsOneWidget);
     expect(
         find.textContaining(
-            'Kami tidak merekam layar, dan tidak mencatat nama nasabah, '
-            'saldo, foto, email, atau nomor telepon'),
+            'Kami tidak merekam layar, dan tidak mencatat nama, saldo, foto, '
+            'email, atau nomor telepon'),
         findsOneWidget);
+    // One text for every role: it must not speak of the reader's own data as
+    // somebody else's.
+    expect(find.textContaining('nama nasabah'), findsNothing);
+    expect(find.textContaining('setoran disimpan'), findsNothing);
     expect(find.textContaining('mengubah pilihan kapan saja di Profil'),
         findsOneWidget);
     expect(find.text('Setuju'), findsOneWidget);
@@ -71,9 +75,12 @@ void main() {
 
     expect(find.textContaining('Kami juga merekam layar'), findsOneWidget);
     expect(
-      find.textContaining('nomor telepon disamarkan sehingga tidak terlihat'),
+      find.textContaining(
+          'Nama, saldo, alamat, foto, email, dan nomor telepon disamarkan '
+          'sehingga tidak terlihat'),
       findsOneWidget,
     );
+    expect(find.textContaining('Nama nasabah'), findsNothing);
     expect(find.textContaining('Kami tidak merekam layar'), findsNothing);
   });
 

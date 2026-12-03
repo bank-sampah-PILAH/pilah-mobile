@@ -5,11 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:pilah_mobile/core/client/network_exception.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/riwayat/domain/entities/riwayat_entities.dart';
 import 'package:pilah_mobile/features/riwayat/domain/repositories/riwayat_repository.dart';
 import 'package:pilah_mobile/features/riwayat/domain/use_cases/riwayat_use_cases.dart';
 import 'package:pilah_mobile/features/riwayat/presentation/providers/riwayat_history_provider.dart';
 import 'package:pilah_mobile/features/riwayat/presentation/pages/riwayat_nasabah_page.dart';
+
+import '../../support/fake_analytics_client.dart';
 
 class TestRiwayatRepository extends Mock implements RiwayatRepository {}
 
@@ -19,10 +22,13 @@ Future<void> host(
   TestRiwayatRepository repo, {
   List<NasabahActivity> initial = const [],
   bool hasNext = false,
+  FakeAnalyticsClient? analytics,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        if (analytics != null)
+          analyticsClientProvider.overrideWithValue(analytics),
         riwayatHistoryProvider.overrideWith(
           () => RiwayatHistoryNotifier(
             GetRiwayatHistoryUseCase(repo),
@@ -161,6 +167,60 @@ void main() {
     expect(find.text('Plastik PET'), findsOneWidget);
     expect(find.text('1 kg'), findsOneWidget);
     expect(find.text('Setoran rutin'), findsOneWidget);
+  });
+
+  testWidgets('opening a setoran is noted, with no word of what is in it',
+      (tester) async {
+    final repo = TestRiwayatRepository();
+    when(() => repo.history(any(), page: any(named: 'page'))).thenAnswer(
+      (_) async => Right(RiwayatHistory([row('a', '12500.00')], false)),
+    );
+    when(() => repo.setoranDetail(any(), any())).thenAnswer(
+      (_) async => Left(NetworkException(message: 'offline')),
+    );
+    final analytics = FakeAnalyticsClient();
+    await host(tester, repo, analytics: analytics);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Setoran'));
+    await tester.pumpAndSettle();
+
+    final opened = analytics.events
+        .singleWhere((event) => event.name == 'riwayat_detail_dibuka');
+    expect(opened.properties, {'jenis_aktivitas': 'setoran'});
+  });
+
+  testWidgets('the list is followed from first page to the row opened',
+      (tester) async {
+    final repo = TestRiwayatRepository();
+    when(() => repo.history(any(), page: 1)).thenAnswer((_) async => Right(
+        RiwayatHistory([row('a', '1000.00'), row('b', '2000.00')], true)));
+    when(() => repo.history(any(), page: 2)).thenAnswer(
+        (_) async => Right(RiwayatHistory([row('c', '3000.00')], false)));
+    when(() => repo.setoranDetail(any(), any())).thenAnswer(
+      (_) async => Left(NetworkException(message: 'offline')),
+    );
+    final analytics = FakeAnalyticsClient();
+    await host(tester, repo, analytics: analytics);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Muat Lagi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('3.000'));
+    await tester.pumpAndSettle();
+
+    final list = [
+      for (final event in analytics.events)
+        if (event.name.startsWith('jelajah_')) event
+    ];
+    expect([for (final event in list) event.name],
+        ['jelajah_dimulai', 'jelajah_dimuat_lagi', 'jelajah_item_dibuka']);
+    expect(list.first.properties['area'], 'riwayat_setoran');
+    expect(list.first.properties['jumlah_hasil_kelas'], '1_5');
+    expect(list[1].properties['halaman_ke'], 2);
+    expect(list.last.properties['posisi_hasil_kelas'], '2_3');
+    expect(
+        {for (final event in list) event.properties['alur_id']}, hasLength(1));
   });
 
   testWidgets('pulling down reloads the first page', (tester) async {

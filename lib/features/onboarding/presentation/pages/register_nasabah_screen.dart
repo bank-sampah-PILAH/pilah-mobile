@@ -16,7 +16,9 @@ import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/layout/content_frame.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_page_app_bar.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/analytics/bank_saya_analytics.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/login_page.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/presentation/providers/nasabah_approval_provider.dart';
 import 'package:pilah_mobile/features/onboarding/domain/entities/onboarding_entities.dart';
@@ -94,10 +96,24 @@ class _RegisterNasabahScreenState extends ConsumerState<RegisterNasabahScreen> {
   /// how a second membership is made, so it is never locked.
   bool get _isLocked => !_isAdditional && _memberships.isNotEmpty;
 
+  /// Only the application a nasabah makes from inside the app is followed: the
+  /// onboarding step is watched in person, and a pengurus is not the subject.
+  ApplicationFormTracking? _tracking;
+
   @override
   void initState() {
     super.initState();
-    if (!_asPengurus) _loadMemberships();
+    if (_asPengurus) return;
+    if (_isAdditional) {
+      _tracking = ApplicationFormTracking(ref.read(analyticsClientProvider));
+    }
+    _loadMemberships();
+  }
+
+  @override
+  void dispose() {
+    _tracking?.closed(bankChosen: _selectedBank != null);
+    super.dispose();
   }
 
   Future<void> _loadMemberships() async {
@@ -155,12 +171,18 @@ class _RegisterNasabahScreenState extends ConsumerState<RegisterNasabahScreen> {
   Future<void> _applyToAnotherBank() async {
     setState(() => _showBankError = _selectedBank == null);
     final bank = _selectedBank;
-    if (bank == null) return;
+    if (bank == null) {
+      _tracking?.noBankChosen();
+      return;
+    }
 
+    final tracking = _tracking;
+    tracking?.sending();
     setState(() => _isLoading = true);
     final (:result, :error) = await ref
         .read(onboardingProvider.notifier)
         .registerNasabah(RegisterNasabahRequest(bankSampahId: bank.id));
+    error == null ? tracking?.sent() : tracking?.refused();
     if (!mounted) return;
     setState(() => _isLoading = false);
 
