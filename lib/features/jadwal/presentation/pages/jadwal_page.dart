@@ -484,14 +484,15 @@ class _JadwalPageState extends ConsumerState<JadwalPage> {
                 ),
               ),
             ),
-            Text(
-              '${loadedState.totalCount} jadwal',
-              style: const TextStyle(
-                color: AppColors.grey100,
-                fontSize: AppFontSize.sm,
-                fontWeight: AppFontWeight.medium,
+            if (!loadedState.isLoading)
+              Text(
+                '${loadedState.totalCount} jadwal',
+                style: const TextStyle(
+                  color: AppColors.grey100,
+                  fontSize: AppFontSize.sm,
+                  fontWeight: AppFontWeight.medium,
+                ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: 12),

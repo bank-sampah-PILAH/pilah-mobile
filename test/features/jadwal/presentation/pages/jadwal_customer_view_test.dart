@@ -1,13 +1,18 @@
 import 'dart:async';
 
+import 'package:dartz/dartz.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:pilah_mobile/core/client/network_exception.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/design/layout/app_page_header.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/presentation/pages/approval_bank_sampah_list_page.dart';
 import 'package:pilah_mobile/features/jadwal/domain/entities/jadwal_entity.dart';
+import 'package:pilah_mobile/features/jadwal/domain/entities/jadwal_page_result.dart';
+import 'package:pilah_mobile/features/jadwal/domain/repositories/jadwal_repository.dart';
 import 'package:pilah_mobile/features/jadwal/presentation/states/jadwal_state.dart';
 import 'package:pilah_mobile/features/jadwal/presentation/pages/jadwal_page.dart';
 import 'package:pilah_mobile/features/jadwal/presentation/providers/jadwal_provider.dart';
@@ -16,7 +21,81 @@ import '../../../../support/jadwal_provider_support.dart';
 
 import '../../../../support/fake_analytics_client.dart';
 
+class _JadwalRepository extends Mock implements JadwalRepository {}
+
 void main() {
+  testWidgets('marked day shows no count until its latest agenda resolves', (
+    tester,
+  ) async {
+    final repository = _JadwalRepository();
+    final today = DateTime(2026, 12, 3);
+    final marked = DateTime(2026, 12, 4);
+    const member = 'membership-a';
+    final selected = Completer<Either<NetworkException, JadwalPageResult>>();
+    final refreshed = Completer<Either<NetworkException, JadwalPageResult>>();
+    var loads = 0;
+    registerFallbackValue(today);
+    when(() => repository.getCalendarDates(any(), any(), membershipId: member))
+        .thenAnswer((_) async => Right({marked}));
+    when(() => repository.getJadwal(page: 1, date: today, membershipId: member))
+        .thenAnswer((_) async => const Right(
+            JadwalPageResult(items: [], totalCount: 0, hasMore: false)));
+    when(() =>
+            repository.getJadwal(page: 1, date: marked, membershipId: member))
+        .thenAnswer((_) => (++loads == 1 ? selected : refreshed).future);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        jadwalProvider.overrideWith(() => JadwalNotifier(repository))
+      ],
+      child: MaterialApp(
+        home: JadwalPage(
+            customerMode: true, initialDate: today, membershipId: member),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final marker = find.byKey(const ValueKey('jadwal-marker-2026-12-4'));
+    expect(marker, findsOneWidget);
+    expect(find.text('0 jadwal'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('jadwal-date-2026-12-4')));
+    await tester.pump();
+    expect(find.text('0 jadwal'), findsNothing);
+    expect(find.text('Belum ada jadwal kegiatan'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(marker, findsOneWidget);
+
+    final refresh =
+        tester.widget<RefreshIndicator>(find.byType(RefreshIndicator));
+    final pendingRefresh = refresh.onRefresh();
+    final result = Right<NetworkException, JadwalPageResult>(JadwalPageResult(
+      items: [
+        JadwalEntity(
+          id: 'marked',
+          bankSampahId: 'bank-a',
+          jenisKegiatan: 'penimbangan',
+          mulaiPada: marked.add(const Duration(hours: 9)),
+          selesaiPada: marked.add(const Duration(hours: 11)),
+          lokasi: 'Balai Sintetis',
+          status: 'diterbitkan',
+        ),
+      ],
+      totalCount: 1,
+      hasMore: false,
+    ));
+    selected.complete(result);
+    await tester.pump();
+    expect(find.text('0 jadwal'), findsNothing);
+    expect(find.text('Balai Sintetis'), findsNothing);
+    expect(marker, findsOneWidget);
+
+    refreshed.complete(result);
+    await pendingRefresh;
+    await tester.pumpAndSettle();
+    expect(find.text('1 jadwal'), findsOneWidget);
+    expect(find.text('Balai Sintetis'), findsOneWidget);
+    expect(marker, findsOneWidget);
+  });
+
   testWidgets('wide customer agenda reuses the web header and side calendar',
       (tester) async {
     tester.view.physicalSize = const Size(1440, 900);
