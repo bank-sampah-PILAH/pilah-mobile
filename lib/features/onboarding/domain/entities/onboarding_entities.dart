@@ -99,6 +99,9 @@ class BankSampahDirectoryEntity {
   final String alamat;
   final String kota;
 
+  /// Older servers omit the flag because their directory only returned active banks.
+  final bool isActive;
+
   /// Parsed when the bank has coordinates (PIL-326); null otherwise. A bank
   /// without a location always lists, it just cannot appear on the map.
   final ({double latitude, double longitude})? lokasi;
@@ -114,6 +117,7 @@ class BankSampahDirectoryEntity {
     required this.nama,
     required this.alamat,
     required this.kota,
+    this.isActive = true,
     this.lokasi,
     required this.fotoLogo,
     this.jarakKm,
@@ -126,6 +130,7 @@ class BankSampahDirectoryEntity {
         nama: json['nama']?.toString() ?? '',
         alamat: (json['alamat'] as String?) ?? '',
         kota: (json['kota'] as String?) ?? '',
+        isActive: json['is_active'] as bool? ?? true,
         lokasi: parseLokasi(json['latitude'], json['longitude']),
         fotoLogo: (json['foto_logo'] as String?) ?? '',
         jarakKm: (json['jarak_km'] as String?),
