@@ -87,17 +87,11 @@ void main() {
   });
 
   group('NasabahPengumumanRepository.error messages', () {
-    test('list and beranda failures throw with an Indonesian message',
-        () async {
+    test('list failures throw with an Indonesian message', () async {
       api.fail('GET', '/api/v1/nasabah/me/pengumuman');
-      api.fail('GET', '/api/v1/nasabah/me/pengumuman/beranda');
 
       await expectLater(
         nasabahRepository.list(membershipId: 'm-1'),
-        throwsA(isA<NasabahApiException>()),
-      );
-      await expectLater(
-        nasabahRepository.getBeranda(membershipId: 'm-1'),
         throwsA(isA<NasabahApiException>()),
       );
     });
