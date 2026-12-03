@@ -222,7 +222,9 @@ class _PetaBankViewState extends State<PetaBankView> {
   @override
   Widget build(BuildContext context) {
     final kelompok = kelompokkanBank(widget.banks, _zoom);
-    return FlutterMap(
+    // Drawn around where the user is, so no part of it goes into a recording.
+    return HideInReplay(
+        child: FlutterMap(
       mapController: _controller,
       options: MapOptions(
         initialCameraFit: _points.isEmpty
@@ -279,7 +281,7 @@ class _PetaBankViewState extends State<PetaBankView> {
           ],
         ),
       ],
-    );
+    ));
   }
 }
 

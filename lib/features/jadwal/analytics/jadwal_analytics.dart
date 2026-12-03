@@ -126,3 +126,38 @@ void jadwalStatusChanged(
       'aksi': action,
       'status_sebelumnya': statusBefore,
     });
+
+/// How the day on screen was reached in the calendar a nasabah reads.
+enum ScheduleDayReach {
+  opened('awal'),
+  tapped('ketuk'),
+  week('minggu'),
+  month('bulan');
+
+  const ScheduleDayReach(this.wire);
+
+  /// The fixed name that is sent.
+  final String wire;
+}
+
+/// A nasabah got to see the agenda of a day. Which day is never sent, only how
+/// they got there and whether it had anything. [hasUpcoming] is told for the
+/// day the calendar opened on: an empty day with a schedule still ahead is the
+/// one that reads as "there is no schedule".
+void scheduleDayViewed(
+  AnalyticsClient client,
+  ScheduleDayReach reach, {
+  required bool hasSchedules,
+  bool? hasUpcoming,
+}) =>
+    client.capture('jadwal_tanggal_dilihat', {
+      'cara': reach.wire,
+      'ada_hasil': hasSchedules,
+      'ada_mendatang': hasUpcoming,
+    });
+
+/// The calendar was switched between one week and the whole month.
+void scheduleCalendarViewChanged(AnalyticsClient client,
+        {required bool month}) =>
+    client.capture(
+        'jadwal_tampilan_diubah', {'tampilan': month ? 'bulan' : 'minggu'});

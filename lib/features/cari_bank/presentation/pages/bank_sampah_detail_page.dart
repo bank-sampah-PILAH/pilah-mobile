@@ -1,3 +1,6 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:pilah_mobile/features/perbandingan_harga/analytics/perbandingan_analytics.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
@@ -181,14 +184,19 @@ class _IsiDetail extends StatelessWidget {
             child: AppButton(
               key: const Key('detail_bank_bandingkan_harga'),
               label: 'Bandingkan Harga',
-              onPressed: () => Navigator.of(context, rootNavigator: true).push(
-                MaterialPageRoute<void>(
-                  builder: heatmapPanel(
-                    'bandingkan-bank-sampah',
-                    (_) => BandingkanBankPage(initialBank: detail),
+              onPressed: () {
+                comparisonOpened(
+                    ProviderScope.containerOf(context, listen: false)
+                        .read(analyticsClientProvider));
+                Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute<void>(
+                    builder: heatmapPanel(
+                      'bandingkan-bank-sampah',
+                      (_) => BandingkanBankPage(initialBank: detail),
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
         if (detail.isActive && detail.layanan.isNotEmpty)

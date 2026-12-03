@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pilah_mobile/core/client/network_exception.dart';
 import 'package:pilah_mobile/design/constants/nasabah_style.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/beranda/data/nasabah_repository.dart';
@@ -26,6 +27,7 @@ import 'package:pilah_mobile/features/bank_sampah_approval/presentation/states/n
 
 import '../../support/active_membership_support.dart';
 import '../../support/auth_support.dart';
+import '../../support/fake_analytics_client.dart';
 import '../../support/nasabah_approval_support.dart';
 import '../../support/pencairan_support.dart';
 import '../../support/stub_api.dart';
@@ -116,6 +118,7 @@ void main() {
     String? membershipId = 'm1',
     MemoryAppStorage? storage,
     List<NasabahMembershipEntity>? memberships,
+    FakeAnalyticsClient? analytics,
   }) async {
     riwayatRepository = historyRepository ?? _RiwayatRepository();
     di.registerSingleton<NasabahRepository>(repo);
@@ -129,6 +132,8 @@ void main() {
     });
     await tester.pumpWidget(ProviderScope(
       overrides: [
+        if (analytics != null)
+          analyticsClientProvider.overrideWithValue(analytics),
         authenticationProvider.overrideWith(
           () => authNotifierIn(
               Authenticated(authEntity: testAuth(role: 'nasabah'))),
@@ -255,6 +260,29 @@ void main() {
 
     expect(repository.balanceRequests, 2);
     expect(find.text('Rp 494.000'), findsOneWidget);
+  });
+
+  testWidgets('changing between Setoran and Pencairan is noted',
+      (tester) async {
+    final analytics = FakeAnalyticsClient();
+    await pumpScreen(tester, _Repository(), analytics: analytics);
+    bool isTabChange(({String name, Map<String, Object> properties}) event) =>
+        event.name == 'riwayat_filter_diubah';
+    expect(analytics.events.where(isTabChange), isEmpty);
+
+    await tester.tap(find.widgetWithText(Tab, 'Pencairan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Tab, 'Setoran'));
+    await tester.pumpAndSettle();
+
+    expect([
+      for (final event in analytics.events.where(isTabChange))
+        '${event.name} ${event.properties['jenis_filter']} '
+            '${event.properties['nilai_kelas']}'
+    ], [
+      'riwayat_filter_diubah tipe pencairan',
+      'riwayat_filter_diubah tipe setoran',
+    ]);
   });
 
   testWidgets('opening a setoran loads its detail for this membership',

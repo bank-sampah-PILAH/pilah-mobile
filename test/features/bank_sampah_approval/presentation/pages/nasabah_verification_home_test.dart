@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +19,8 @@ import '../../../../support/active_membership_support.dart';
 import '../../../../support/auth_support.dart';
 import '../../../../support/nasabah_approval_support.dart';
 
+import '../../../../support/fake_analytics_client.dart';
+
 NasabahMembershipEntity _membership(MembershipStatus status) =>
     NasabahMembershipEntity(
       id: 'membership-${status.name}',
@@ -34,6 +37,7 @@ void main() {
     WidgetTester tester,
     NasabahApprovalState state, {
     String name = 'Siti',
+    FakeAnalyticsClient? analytics,
   }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -92,6 +96,8 @@ void main() {
       auth,
       MaterialApp.router(routerConfig: router),
       overrides: [
+        if (analytics != null)
+          analyticsClientProvider.overrideWithValue(analytics),
         nasabahApprovalProvider.overrideWith(() => notifier),
         activeMembershipSelectionProvider.overrideWithValue(
           ActiveMembershipSelection(storage),
@@ -156,6 +162,36 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(notifier.loadCalls, [false]);
+  });
+
+  testWidgets('opening Bank sampah saya while waiting is noted',
+      (tester) async {
+    final analytics = FakeAnalyticsClient();
+    await pumpHome(
+      tester,
+      NasabahApprovalLoaded([_membership(MembershipStatus.pending)]),
+      analytics: analytics,
+    );
+
+    await tester.tap(find.text('Bank sampah saya'));
+    await tester.pumpAndSettle();
+
+    expect(analytics.events.single.name, 'bank_saya_dibuka');
+    expect(
+        analytics.events.single.properties, {'sumber': 'menunggu_verifikasi'});
+  });
+
+  testWidgets('starting a first application is noted', (tester) async {
+    final analytics = FakeAnalyticsClient();
+    await pumpHome(tester, const NasabahApprovalLoaded([]),
+        analytics: analytics);
+
+    await tester.tap(find.text('Ajukan keanggotaan'));
+    await tester.pumpAndSettle();
+
+    expect(analytics.events.single.name, 'pengajuan_bank_dimulai');
+    expect(
+        analytics.events.single.properties, {'sumber': 'menunggu_verifikasi'});
   });
 
   testWidgets('with no membership it offers to apply for one', (tester) async {

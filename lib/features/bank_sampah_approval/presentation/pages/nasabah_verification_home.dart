@@ -1,3 +1,5 @@
+import 'package:pilah_mobile/features/bank_sampah_approval/analytics/bank_saya_analytics.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -26,7 +28,8 @@ class NasabahVerificationHome extends ConsumerWidget {
   Future<void> _openHistory(BuildContext context, WidgetRef ref) async {
     final auth = ref.read(authenticationProvider);
     if (auth is! Authenticated) return;
-    await showBankMembershipPanel(context, scrollToHistory: true);
+    await showBankMembershipPanel(context,
+        from: MyBanksEntryPoint.awaitingApproval, scrollToHistory: true);
     if (context.mounted) {
       await ref.read(nasabahApprovalProvider.notifier).load(silent: true);
     }
@@ -91,7 +94,11 @@ class NasabahVerificationHome extends ConsumerWidget {
                     title: 'Belum ada pengajuan',
                     message: 'Pilih bank sampah untuk mulai menabung.',
                     action: 'Ajukan keanggotaan',
-                    onPressed: () => context.push(RegisterNasabahScreen.route),
+                    onPressed: () {
+                      bankApplicationStarted(ref.read(analyticsClientProvider),
+                          ApplicationSource.awaitingApproval);
+                      context.push(RegisterNasabahScreen.route);
+                    },
                   )
                 else ...[
                   _StatusCard(membership: membership),

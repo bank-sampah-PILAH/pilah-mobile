@@ -55,11 +55,13 @@ List<Map<Object?, Object?>> _registered() {
       : (all as List<Object?>).map((e) => e as Map<Object?, Object?>).toList();
 }
 
-PosthogWebClient _client({String? environment}) => PosthogWebClient(
+PosthogWebClient _client({String? environment, String appVersion = ''}) =>
+    PosthogWebClient(
       apiKey: 'phc_test_key',
       host: 'https://us.i.posthog.com',
       libraryUrl: _fakeLibraryUrl,
       environment: environment,
+      appVersion: appVersion,
     );
 
 void main() {
@@ -278,6 +280,32 @@ void main() {
     expect(all.last['environment'], 'staging');
     expect(all.last['platform'], 'web');
     expect(all.last['kelas_layar'], isIn(['ponsel', 'tablet', 'desktop']));
+  });
+
+  test('the library is told which version of the app is running', () async {
+    final client = _client(appVersion: '2.2.0+11-abc1234');
+
+    await client.start();
+
+    expect(_registered().single['versi_app'], '2.2.0+11-abc1234');
+  });
+
+  test('a version made of digits only is not mistaken for a phone number',
+      () async {
+    // The version ends in a commit hash, which is sometimes digits only.
+    final client = _client(appVersion: '2.2.0+11-1234567');
+
+    await client.start();
+
+    expect(_registered().single['versi_app'], '2.2.0+11-1234567');
+  });
+
+  test('a build that was not given a version tells none', () async {
+    final client = _client();
+
+    await client.start();
+
+    expect(_registered().single.keys, isNot(contains('versi_app')));
   });
 
   test('without an environment only the platform and screen size are told',

@@ -24,8 +24,16 @@ void main() {
   test('every field has its own fixed name', () {
     profileSettingsSaved(client, ProfileSettingsField.values.toSet());
 
-    expect(client.events.single.properties['bidang_diubah'],
-        ['nama_bank', 'alamat', 'nomor_hp', 'logo', 'template_wa']);
+    expect(client.events.single.properties['bidang_diubah'], [
+      'nama_bank',
+      'alamat',
+      'nomor_hp',
+      'logo',
+      'template_wa',
+      'nama',
+      'jenis_kelamin',
+      'tanggal_lahir',
+    ]);
   });
 
   test('copying the invite link says whether it worked, and nothing more', () {

@@ -1,14 +1,15 @@
 # Usage analytics
 
 PILAH sends a small number of events to PostHog so the team can see where
-pengurus slow down, give up, or run into errors. **The screen is recorded on
+pengurus and nasabah slow down, give up, or run into errors. **The screen is recorded on
 Android, iOS and the web, with personal data hidden and only the fixed labels of
-the app readable** (see "Screen recording" below). Events say *what* a pengurus did (which step, how long, how many, what went
+the app readable** (see "Screen recording" below). Events say *what* a user did (which step, how long, how many, what went
 wrong), never *who* they are or what was on their screen.
 
-Nothing is sent until a pengurus has agreed in the consent dialog, and nothing
-is sent for a nasabah or a signed-out user. A pengurus can withdraw in Profil.
-Login, registration and onboarding are not recorded.
+Nothing is sent until a pengurus or a nasabah has agreed in the consent dialog,
+and nothing is sent for a Super Admin or a signed-out user. Both roles see the
+same text, and both can withdraw in Profil. Login, registration and onboarding
+are not recorded.
 
 ## Sending an event
 
@@ -80,7 +81,7 @@ are described below.
 ## Screen recording (Android, iOS and web)
 
 The mobile apps also record the screen (PIL-473), so the team can open the
-session of a pengurus who got stuck and see what went wrong. The recording is
+session of a user who got stuck and see what went wrong. The recording is
 masked: `maskAllTexts` and `maskAllImages` are on, so every text, icon and image
 is a black block, except what is revealed on purpose (below). No name, balance,
 address, photo, email or phone number can be read in it. Do not turn those off.
@@ -92,15 +93,17 @@ step it is: field captions (`AppFieldLabel`), page and sheet titles
 (`AppPageHeader`, `BottomSheetHeader`) and button labels (`AppButton`). They are
 wrapped in `RevealInReplay` (`lib/core/analytics/replay_masks.dart`). Before you
 reveal anything else, or pass a dynamic value to one of these widgets, check it
-can never hold what a pengurus typed or what the server sent (a name, an
+can never hold what a user typed or what the server sent (a name, an
 address, an amount, a note). The charts of the dashboard are drawn on a canvas
 that the masks do not reach, so they are wrapped in `HideInReplay`; do the same
 for anything new that draws figures itself.
 
-- It starts and stops together with analytics: after the pengurus agrees, never
-  for a nasabah or a Super Admin, and not after they withdraw.
+- It starts and stops together with analytics: after the user agrees, never
+  for a Super Admin, and not after they withdraw. The maps that can show where
+  the device is (the bank search map and the map picker) are wrapped in
+  `HideInReplay`.
 - Agreements given before recording existed are not honoured for it: the
-  pengurus is asked again with the new text (`AnalyticsConsentStore.read(screen:
+  user is asked again with the new text (`AnalyticsConsentStore.read(screen:
   true)`). A refusal stays a refusal.
 - The web records too, as pictures of Flutter's one canvas. A DOM mask cannot
   reach text drawn on a canvas, so the plugin walks the widget tree and sends
@@ -125,10 +128,10 @@ for anything new that draws figures itself.
 
 ## Heatmaps (web)
 
-The web client also records where pengurus click and move the pointer, so the
+The web client also records where users click and move the pointer, so the
 team can see which buttons are used and which are missed (the click, rageclick
 and mouse-movement heatmaps of PostHog). Like the screen recording it starts
-after the pengurus agrees and stops when they withdraw, and it is on in every
+after the user agrees and stops when they withdraw, and it is on in every
 environment: `enable_heatmaps` is true whenever the recording client is used.
 
 What is sent is one `$$heatmap` event every few seconds with a list of points
@@ -227,7 +230,7 @@ heatmap on Android or iOS (PostHog has none there).
 
 ## Who an event belongs to
 
-After a pengurus agrees, analytics is told their **id from the backend**
+After a user agrees, analytics is told their **id from the backend**
 (`AuthEntity.id`), never a name, email address or phone number, and their role.
 Every event after that belongs to that id, which is what lets funnels and
 retention count people instead of clicks. Withdrawing, or signing out, forgets
@@ -239,7 +242,7 @@ or `desktop`, from the screen width). Filter by `environment` in every insight.
 
 **This id is personal data.** We can link it to a real person through our own
 database, so it is pseudonymous, not anonymous. Treat it that way: it is sent
-only with the pengurus's consent, nothing else that names them is sent with it,
+only with the user's consent, nothing else that names them is sent with it,
 and the privacy policy must say what is noted, why, who processes it (PostHog,
 servers in the US), how long it is kept, and how to refuse or withdraw. Whether
 this meets UU PDP, including sending data abroad, has not been checked by a
@@ -247,17 +250,84 @@ lawyer.
 
 ### Deleting one person's analytics data
 
-When a pengurus asks for their data to be deleted:
+When a user asks for their data to be deleted:
 
 1. Find their id: it is the user id the backend holds for their account, so the
    person who handles the request looks it up there.
 2. In PostHog, open **Persons**, search for that id, open the person and choose
    **Delete person** (delete their events too).
-3. Record the request and the date, and tell the pengurus it is done.
+3. Record the request and the date, and tell the user it is done.
 
 PostHog keeps no name or email for them, so the id is the only way to find the
 person. Withdrawing consent in Profil stops new events at once but does not
 delete earlier ones; that needs the steps above.
+
+## Two roles in one project
+
+Pengurus and nasabah share the project, many screen names (`dashboard`,
+`jadwal`, `profile`) and several events (`app_dibuka`, `$screen`, search and
+validation events). **Filter every insight by `peran`**, the event property, not
+a person property: an account with both roles is one person. When such an
+account switches role, `peran` is registered again at once. HogQL insights only
+follow the dashboard filters when their query uses `{filters}`.
+
+On the web every event also carries `versi_app` (the build's `APP_VERSION`), to
+compare before and after a change. The Android SDK sends `$app_version` itself.
+
+Heatmaps are filed under route patterns, so on the shared routes the clicks of
+both roles land on one heatmap.
+
+## Nasabah events
+
+Besides `app_dibuka` and `$screen`, which every user sends. Names starting with
+`nasabah_` are what a pengurus does *to* a nasabah, so a nasabah's own events
+do not use that prefix. Pages opened with `push` (bank detail, price comparison,
+"Bank sampah saya") are not seen by `$screen`; their events are how they show.
+
+| Event | Properties | Sent when |
+|---|---|---|
+| `beranda_dimuat` | `durasi_muat_detik`, `jumlah_bagian_gagal` | the first load of the home ends |
+| `tabungan_dibuka` | `sumber`: `kartu_saldo`, `lihat_semua`, `navigasi` | Tabungan is opened |
+| `kalender_jadwal_dibuka` | `sumber`: `kartu_beranda`, `lihat_semua`, `navigasi` | Jadwal is opened |
+| `jadwal_tanggal_dilihat` | `cara`: `awal`, `ketuk`, `minggu`, `bulan`; `ada_hasil`; `ada_mendatang` (`awal` only) | the agenda of a day comes on screen |
+| `jadwal_tampilan_diubah` | `tampilan`: `minggu`, `bulan` | the calendar is expanded or collapsed |
+| `riwayat_filter_diubah` | `jenis_filter=tipe`, `nilai_kelas` | Setoran/Pencairan tab changes |
+| `riwayat_detail_dibuka` | `jenis_aktivitas` | a setoran or payout detail is opened |
+| `riwayat_diekspor` | `format=pdf`, `berhasil` | the report is prepared |
+| `laporan_diunduh` | `format` | Unduh is pressed on the report |
+| `bank_saya_dibuka` | `sumber` | "Bank sampah saya" is opened |
+| `bank_pic_dihubungi` | `sumber` | the bank's call button is pressed |
+| `bank_aktif_diganti` | `sumber` | another bank is made active |
+| `pengajuan_bank_dimulai`, `pengajuan_bank_dikirim` | `sumber` | the application form is opened, and closes as sent |
+| `pengajuan_bank_gagal` | `alasan`: `bank_belum_dipilih`, `ditolak_server`; `durasi_detik` | Send does not go through |
+| `pengajuan_bank_dibatalkan` | `langkah_terakhir`: `belum_pilih`, `sudah_pilih`; `durasi_detik` | the form is left unsent |
+| `perbandingan_dibuka` | `sumber` | a price comparison is opened |
+| `perbandingan_bank_ditambah` | `jumlah_dipilih` | a bank is added to it |
+| `notifikasi_dibuka` | `via`: `lonceng`, `push` | the notification list is opened (any role) |
+| `notifikasi_dibersihkan` | `berhasil` | clearing the list is confirmed (any role) |
+| `profil_ubah_dimulai` | | Ubah profil is opened |
+| `profil_ubah_gagal` | `http_status` when the server answered, `durasi_detik` | a save fails |
+| `profil_ubah_dibatalkan` | `durasi_detik`, `jumlah_bidang_diubah` | the edit is given up, by Batal or by leaving |
+| `profil_pengaturan_disimpan` | `bidang_diubah` | the profile is saved (field names only) |
+
+A first application, from the waiting screen, is only seen being started.
+
+### Lists
+
+`BrowseAnalytics` follows a visit to a list that grows. Every first page starts
+a new `alur_id`; `area` is `riwayat_setoran`, `riwayat_pencairan`,
+`cari_bank` or `notifikasi` (any role; opening a row means marking it read).
+
+| Event | Properties |
+|---|---|
+| `jelajah_dimulai` | `jumlah_hasil_kelas` of the first page (history) or of all matches (bank search) |
+| `jelajah_dimuat_lagi` | `halaman_ke` |
+| `jelajah_item_dibuka` | `posisi_hasil_kelas`, `durasi_detik` since the first page, `halaman_ke` |
+
+Read them per `alur_id`: a visit with no `jelajah_item_dibuka` opened nothing.
+The bank search also sends the `pencarian_*` events (`area = cari_bank`); filter
+the pengurus search insights by `area` as well as `peran`. Not followed yet:
+the search boxes in "Bank sampah saya" and in the price comparison.
 
 ## Reading the results
 
