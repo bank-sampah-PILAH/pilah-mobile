@@ -9,7 +9,12 @@
 /// stays under its own type.
 ({String type, String value})? serverErrorNaming(Object? httpStatus) {
   // The browser hands a number over as a double, so 500.0 is the same status.
-  if (httpStatus is! num || httpStatus != httpStatus.toInt()) return null;
+  // `toInt()` throws on NaN and infinity, and a before_send hook must not throw.
+  if (httpStatus is! num ||
+      !httpStatus.isFinite ||
+      httpStatus != httpStatus.toInt()) {
+    return null;
+  }
   final status = httpStatus.toInt();
   if (status < 500 || status > 599) return null;
   return (type: 'ServerError $status', value: 'HTTP $status');
