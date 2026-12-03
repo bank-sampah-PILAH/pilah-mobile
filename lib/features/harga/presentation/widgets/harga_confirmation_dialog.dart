@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/widgets/app_dialog.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
@@ -65,6 +66,6 @@ class HargaConfirmationDialog extends StatelessWidget {
       destructive: !isActivating,
       onConfirm: () => Navigator.of(context).pop(true),
       onCancel: () => Navigator.of(context).pop(false),
-    );
+    ).heatmapLabel('konfirmasi-harga');
   }
 }

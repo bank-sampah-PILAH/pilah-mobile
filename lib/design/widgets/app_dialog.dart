@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
@@ -41,7 +42,10 @@ class AppDialog extends StatelessWidget {
   final bool showCancelAction;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      HeatmapSurface(name: 'dialog', child: _dialog(context));
+
+  Widget _dialog(BuildContext context) {
     return AlertDialog(
       title: Text(title, style: AppTextStyle.title1),
       content: content ??
@@ -118,7 +122,10 @@ class AppIconDialog extends StatelessWidget {
   final bool isLoading;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      HeatmapSurface(name: 'dialog', child: _dialog(context));
+
+  Widget _dialog(BuildContext context) {
     return Dialog(
       // 16 from the edge rather than the stock 40: on a 360 dp phone the two
       // answers then have room for "Ya, Nonaktifkan" at full size.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/form_style.dart';
@@ -95,7 +96,7 @@ class _BatalkanSetoranDialogState extends ConsumerState<BatalkanSetoranDialog> {
     return PopScope(
       canPop: !_saving,
       child: _dialog(context),
-    );
+    ).heatmapLabel('batalkan-setoran');
   }
 
   Widget _dialog(BuildContext context) {

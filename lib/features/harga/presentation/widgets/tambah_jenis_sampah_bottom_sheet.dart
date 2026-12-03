@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/bottom_sheet_header.dart';
 import 'package:pilah_mobile/design/widgets/app_sheet_container.dart';
 import 'package:pilah_mobile/features/harga/domain/entities/harga_entity.dart';
@@ -39,6 +40,6 @@ class TambahJenisSampahBottomSheet extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ).heatmapLabel('tambah-jenis-sampah');
   }
 }

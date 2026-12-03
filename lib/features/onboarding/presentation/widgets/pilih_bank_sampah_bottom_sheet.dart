@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/design/layout/dialog_surface.dart';
 import 'package:flutter/material.dart';
@@ -97,7 +98,7 @@ class _PilihBankSampahBottomSheetState
           ],
         ),
       ),
-    );
+    ).heatmapLabel('pilih-bank-sampah');
   }
 
   Widget _buildBody() {

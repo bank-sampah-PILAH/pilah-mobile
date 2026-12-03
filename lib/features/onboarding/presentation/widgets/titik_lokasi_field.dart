@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
 import 'package:pilah_mobile/core/client/network_exception.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
@@ -87,9 +88,11 @@ class _TitikLokasiFieldState extends State<TitikLokasiField> {
     final picked = await Navigator.of(context, rootNavigator: true)
         .push<({double latitude, double longitude, double radiusKm})>(
       MaterialPageRoute(
-        builder: (_) => widget.tileLayerBuilder == null
-            ? const MapPickerPage()
-            : MapPickerPage(tileLayerBuilder: widget.tileLayerBuilder!),
+        builder: heatmapPanel(
+            'pilih-titik-peta',
+            (_) => widget.tileLayerBuilder == null
+                ? const MapPickerPage()
+                : MapPickerPage(tileLayerBuilder: widget.tileLayerBuilder!)),
       ),
     );
     if (picked == null || !mounted) return;

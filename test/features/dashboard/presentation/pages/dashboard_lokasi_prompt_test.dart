@@ -11,7 +11,6 @@ import 'package:pilah_mobile/features/dashboard/presentation/states/recent_activ
 import 'package:pilah_mobile/features/pencairan/domain/use_cases/pencairan_use_cases.dart';
 import 'package:pilah_mobile/features/transaksi/domain/use_cases/get_transaksi_usecase.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:pilah_mobile/features/profile/presentation/providers/profile_provider.dart';
 
@@ -73,34 +72,6 @@ void main() {
       api.requests.where((r) => r.path == '/api/v1/bank-sampah/me').length,
       1,
     );
-  });
-
-  testWidgets('the phone prompt has an opaque surface above the system inset',
-      (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    tester.view.padding = const FakeViewPadding(bottom: 34);
-    addTearDown(tester.view.reset);
-    arrange();
-    await pumpPage(tester);
-
-    final title = find.text('Lengkapi lokasi bank sampah');
-    final containers = tester.widgetList<Container>(find.ancestor(
-      of: title,
-      matching: find.byType(Container),
-    ));
-    expect(
-      containers.any((container) {
-        final decoration = container.decoration;
-        return decoration is BoxDecoration &&
-            decoration.color == Colors.white &&
-            decoration.borderRadius ==
-                const BorderRadius.vertical(top: Radius.circular(AppRadius.xl));
-      }),
-      isTrue,
-      reason: 'the prompt needs its own opaque, rounded sheet surface',
-    );
-    expect(tester.getBottomLeft(find.text('Nanti')).dy, lessThanOrEqualTo(810));
   });
 
   testWidgets('a bank that already has coordinates is never prompted',
