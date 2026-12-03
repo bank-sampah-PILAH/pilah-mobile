@@ -85,6 +85,14 @@ void main() {
     expect(find.text('Ubah Jadwal'), findsNothing);
   });
 
+  testWidgets('customer sees a spinner, not the empty state, while loading',
+      (tester) async {
+    await _pumpCustomer(tester, const JadwalLoaded([], isLoading: true));
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Belum ada jadwal kegiatan'), findsNothing);
+  });
+
   testWidgets('customer pull-to-refresh reloads visible calendar dates', (
     tester,
   ) async {

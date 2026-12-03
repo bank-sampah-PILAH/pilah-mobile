@@ -424,6 +424,29 @@ void main() {
     expect(api.last.query['radius_km'], '5.0');
   });
 
+  testWidgets('a keyword search in location mode says it covers all regions',
+      (tester) async {
+    final location = di<LocationService>() as _FakeLocationService;
+    when(() => location.currentLocation())
+        .thenAnswer((_) async => (latitude: -6.362829, longitude: 106.828655));
+    api.on('GET', _directory, json: bankSampahPage([bankRow('b1', 'Bank A')]));
+
+    await pump(tester);
+    await tester.pump(CariBankCubit.jedaPencarian);
+    await tester.pumpAndSettle();
+    expect(find.text('Pencarian mencakup semua wilayah'), findsNothing);
+
+    await tester.enterText(
+        find.byKey(const Key('cari_bank_kata_kunci')), 'Bank');
+    await tester.pump(CariBankCubit.jedaPencarian);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pencarian mencakup semua wilayah'), findsOneWidget);
+    // A keyword overrides the radius: the request drops the location trio.
+    expect(api.last.query['q'], 'Bank');
+    expect(api.last.query['radius_km'], isNull);
+  });
+
   testWidgets('distance chip renders meters under a kilometer, km over',
       (tester) async {
     api.on(

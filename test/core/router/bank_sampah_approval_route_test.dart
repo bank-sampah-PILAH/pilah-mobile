@@ -67,8 +67,6 @@ void main() {
     // The beranda page resolves the pengumuman section from the service
     // locator, so the stub API behind it needs the same registration.
     final pengumumanApi = StubApi();
-    pengumumanApi.on('GET', '/api/v1/nasabah/me/pengumuman/beranda',
-        json: {'items': [], 'unread_count': 0});
     di.registerSingleton<NasabahPengumumanRepository>(
         NasabahPengumumanRepository(pengumumanApi.network));
     addTearDown(() => di.unregister<NasabahPengumumanRepository>());

@@ -63,8 +63,6 @@ void main() {
     di.registerSingleton<InviteTokenStore>(InviteTokenStore());
     di.registerSingleton<NasabahRepository>(PreviewNasabahRepository());
     final pengumumanApi = StubApi();
-    pengumumanApi.on('GET', '/api/v1/nasabah/me/pengumuman/beranda',
-        json: {'items': [], 'unread_count': 0});
     di.registerSingleton<NasabahPengumumanRepository>(
         NasabahPengumumanRepository(pengumumanApi.network));
   });

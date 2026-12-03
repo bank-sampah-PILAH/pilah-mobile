@@ -50,7 +50,9 @@ void main() {
       routes: [
         GoRoute(
           path: RoleHandoffPage.nasabahDashboardRoute,
-          builder: (_, __) => const RoleHandoffPage(
+          // A non-const instance so the constructor itself runs.
+          // ignore: prefer_const_constructors
+          builder: (_, __) => RoleHandoffPage(
             title: 'Akun Nasabah Siap',
             message: 'Beranda Nasabah sedang disiapkan.',
             registrationInProgress: false,

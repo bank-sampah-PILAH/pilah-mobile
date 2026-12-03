@@ -451,7 +451,6 @@ class _RegisterBankSampahScreenState
       notice: widget.isRejectedReapplication ? _buildRejectionBanner() : null,
       formKey: _formKey,
       formFields: _formFields(),
-      footer: const [],
       actions: OnboardingActions(
         secondary: AppButton(
           label: 'Kembali',
