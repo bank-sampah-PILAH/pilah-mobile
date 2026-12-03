@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
 import 'package:pilah_mobile/design/constants/nasabah_style.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
+import 'package:pilah_mobile/features/riwayat/analytics/laporan_analytics.dart';
+import 'package:pilah_mobile/features/transaksi/analytics/riwayat_analytics.dart';
 import 'package:pilah_mobile/features/riwayat/presentation/pages/nasabah_pdf_preview_page.dart';
 import 'package:pilah_mobile/features/statement/presentation/providers/statement_export_provider.dart';
 
@@ -23,7 +26,10 @@ class NasabahPdfPreviewButton extends ConsumerWidget {
       title: 'Informasi',
       message: 'Menyiapkan laporan PDF...',
     );
+    final analytics = ref.read(analyticsClientProvider);
     final export = await notifier.export(membershipId);
+    // Noted even when the page was left while the report was being made.
+    riwayatExported(analytics, success: export != null, format: 'pdf');
     if (!context.mounted) return;
     if (export == null) {
       await loading.dismiss();
@@ -44,8 +50,10 @@ class NasabahPdfPreviewButton extends ConsumerWidget {
       MaterialPageRoute<void>(
         builder: heatmapPanel(
             'pratinjau-setoran',
-            (_) =>
-                NasabahPdfPreviewPage(export: export, viewer: previewViewer)),
+            (_) => NasabahPdfPreviewPage(
+                export: export,
+                viewer: previewViewer,
+                onDownload: () => reportDownloaded(analytics))),
       ),
     );
     await loading.dismiss();
