@@ -100,6 +100,30 @@ void main() {
     expect(find.text('Bank Garis'), findsWidgets);
   });
 
+  testWidgets('bank detail still opens the single-material comparison',
+      (tester) async {
+    api.on('GET', _directory,
+        json: bankSampahPage([bankRow('b1', 'Bank Garis')]));
+    api.on('GET', _detail,
+        json:
+            bankDetailJson(layanan: [layananJson('K-1', 'Kardus', '2000.00')]));
+    api.on('GET', _compare,
+        json: perbandinganJson(
+          nomor: 'K-1',
+          namaSampah: 'Kardus',
+          rows: [hargaRow('b1', 'Bank Garis', harga: '2000.00')],
+        ));
+    final router = await boot(tester, CariBankPage.route);
+    router.push(BankSampahDetailPage.route, extra: 'b1');
+    await tester.pumpAndSettle();
+    final button = find.byKey(const Key('detail_bank_bandingkan_jenis'));
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.byType(PerbandinganHargaPage), findsOneWidget);
+    expect(find.text('K-1 · Kardus'), findsWidgets);
+  });
+
   testWidgets('the comparison route builds from its seed record',
       (tester) async {
     api.on('GET', _compare,

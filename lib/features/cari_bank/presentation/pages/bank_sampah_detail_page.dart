@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
@@ -17,6 +18,7 @@ import 'package:pilah_mobile/features/cari_bank/domain/entities/cari_bank_entiti
 import 'package:pilah_mobile/features/cari_bank/presentation/pages/bank_lokasi_map_page.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/pages/bandingkan_bank_page.dart';
 import 'package:pilah_mobile/services/di.dart';
+import 'package:pilah_mobile/features/perbandingan_harga/presentation/pages/perbandingan_harga_page.dart';
 
 /// Detail layanan satu bank sampah (PIL-308): profil, status, koordinat, dan
 /// daftar layanan (jenis sampah + harga master).
@@ -185,6 +187,24 @@ class _IsiDetail extends StatelessWidget {
                     'bandingkan-bank-sampah',
                     (_) => BandingkanBankPage(initialBank: detail),
                   ),
+                ),
+              ),
+            ),
+          ),
+        if (detail.isActive && detail.layanan.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: AppButton(
+              key: const Key('detail_bank_bandingkan_jenis'),
+              label: 'Bandingkan Harga per Jenis',
+              variant: AppButtonVariant.outlined,
+              onPressed: () => context.push(
+                PerbandinganHargaPage.route,
+                extra: PerbandinganSeed(
+                  jenisSampahId: detail.layanan.first.id,
+                  bankAsalId: detail.id,
+                  bankAsalNama: detail.nama,
+                  layananAsal: detail.layanan,
                 ),
               ),
             ),
