@@ -697,7 +697,8 @@ class _CountingProfileNotifier extends TestProfileNotifier {
   final void Function(bool silent) onLoad;
 
   @override
-  Future<void> load({bool silent = false}) => Future.sync(() => onLoad(silent));
+  Future<void> load({bool silent = false, bool syncSession = false}) =>
+      Future.sync(() => onLoad(silent));
 }
 
 /// Starts loaded with the stored logo, as though the session had opened the

@@ -10,6 +10,11 @@ class BankSampahEntity {
   final String? pengelolaNama;
   final String? pengelolaEmail;
   final String? pengelolaNoHp;
+  final List<String> pengelolaNamas;
+
+  String get pengelolaLabel => pengelolaNamas.isNotEmpty
+      ? pengelolaNamas.join(', ')
+      : pengelolaNama ?? '-';
 
   BankSampahEntity({
     required this.id,
@@ -23,5 +28,6 @@ class BankSampahEntity {
     required this.pengelolaNama,
     required this.pengelolaEmail,
     required this.pengelolaNoHp,
+    this.pengelolaNamas = const [],
   });
 }

@@ -38,6 +38,10 @@ abstract class ProfileRemoteDataSource {
   /// it stands afterwards.
   Future<List<TeamMember>> transferPrimary(String id);
 
+  /// Changes another member's Pengurus Utama status and returns the roster.
+  Future<List<TeamMember>> promotePrimary(String id);
+  Future<List<TeamMember>> demotePrimary(String id);
+
   /// Removes the pengurus [id] from the bank sampah.
   Future<void> removeMember(String id);
   Future<TeamInvite?> getTeamInvite();
@@ -150,6 +154,20 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
   Future<List<TeamMember>> transferPrimary(String id) async {
     final response =
         await networkService.post(Endpoints.teamTransfer, data: {'id': id});
+    return _mapTeam(response.data);
+  }
+
+  @override
+  Future<List<TeamMember>> promotePrimary(String id) async {
+    final response =
+        await networkService.post(Endpoints.teamPromote, data: {'id': id});
+    return _mapTeam(response.data);
+  }
+
+  @override
+  Future<List<TeamMember>> demotePrimary(String id) async {
+    final response =
+        await networkService.post(Endpoints.teamDemote, data: {'id': id});
     return _mapTeam(response.data);
   }
 

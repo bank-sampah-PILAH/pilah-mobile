@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pilah_mobile/features/authentication/domain/model/auth.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/profile/presentation/pages/profile_page.dart';
@@ -33,7 +34,16 @@ void main() {
   setUp(() {
     api = StubApi();
     notifier = buildProfileNotifier(api);
-    auth = authNotifierIn(Authenticated(authEntity: testAuth()));
+    auth = authNotifierIn(Authenticated(
+        authEntity: const AuthEntity(
+      id: 'u1',
+      name: 'Siti',
+      email: 'siti@example.test',
+      photoUrl: '',
+      token: 'tok',
+      role: 'pengelola',
+      isPrimaryPengelola: true,
+    )));
   });
 
   void stubTeam({required bool iAmPrimary}) {
@@ -93,6 +103,138 @@ void main() {
     ('web phone width', const Size(390, 2400), true),
     ('web desktop', const Size(1440, 1000), true),
   ]) {
+    group('multiple Pengurus Utama on $label', () {
+      testWidgets('promoting keeps the caller a lead', (tester) async {
+        stubTeam(iAmPrimary: true);
+        await openTeamTab(tester, size: size, isWeb: isWeb);
+        api.on('POST', '/api/v1/team/promote', json: {
+          'members': [
+            member('u1', 'Siti', primary: true, me: true),
+            member('u2', 'Andi', primary: true),
+            member('u3', 'Budi'),
+          ],
+        });
+        await openMenuOf(tester, 'u2');
+        await tester.tap(find.text('Jadikan Pengurus Utama'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Anda tetap menjadi Pengurus Utama'),
+            findsOneWidget);
+        await tester.tap(find.text('Ya, Jadikan'));
+        await settleKeepingToast(tester);
+
+        expect(api.last.path, '/api/v1/team/promote');
+        expect(api.last.json, {'id': 'u2'});
+        expect(find.text('Pengurus Utama'), findsNWidgets(2));
+        expect(find.text('Undang Pengurus Baru'), findsOneWidget);
+        await openMenuOf(tester, 'u2');
+        expect(find.text('Jadikan Pengurus'), findsOneWidget);
+        expect(find.text('Jadikan Pengurus Utama'), findsNothing);
+        expect(find.text('Keluarkan'), findsOneWidget);
+      });
+
+      testWidgets('a lead can demote another lead after confirmation',
+          (tester) async {
+        stubProfile(api, team: {
+          'members': [
+            member('u1', 'Siti', primary: true, me: true),
+            member('u2', 'Andi', primary: true),
+          ],
+        });
+        await openTeamTab(tester, size: size, isWeb: isWeb);
+        api.on('POST', '/api/v1/team/demote', json: {
+          'members': [
+            member('u1', 'Siti', primary: true, me: true),
+            member('u2', 'Andi'),
+          ],
+        });
+        await openMenuOf(tester, 'u2');
+        await tester.tap(find.text('Jadikan Pengurus'));
+        await tester.pumpAndSettle();
+        expect(find.text('Ubah Andi menjadi Pengurus?'), findsOneWidget);
+        await tester.tap(find.text('Ya, Ubah'));
+        await settleKeepingToast(tester);
+
+        expect(api.last.path, '/api/v1/team/demote');
+        expect(api.last.json, {'id': 'u2'});
+        expect(find.text('Pengurus Utama'), findsOneWidget);
+        expect(find.text('Undang Pengurus Baru'), findsOneWidget);
+      });
+
+      testWidgets('a lead can hand over to an existing lead', (tester) async {
+        stubProfile(api, team: {
+          'members': [
+            member('u1', 'Siti', primary: true, me: true),
+            member('u2', 'Andi', primary: true),
+          ],
+        });
+        await openTeamTab(tester, size: size, isWeb: isWeb);
+        api.on('POST', '/api/v1/team/transfer', json: {
+          'members': [
+            member('u2', 'Andi', primary: true),
+            member('u1', 'Siti', me: true),
+          ],
+        });
+        await openMenuOf(tester, 'u2');
+        await tester.tap(find.text('Serahkan jabatan'));
+        await tester.pumpAndSettle();
+        expect(find.text('Serahkan jabatan kepada Andi?'), findsOneWidget);
+        await tester.tap(find.text('Ya, Serahkan'));
+        await settleKeepingToast(tester);
+        expect(api.last.path, '/api/v1/team/transfer');
+        expect(api.last.json, {'id': 'u2'});
+        expect(find.text('Undang Pengurus Baru'), findsNothing);
+      });
+    });
+  }
+
+  testWidgets('canceling a promotion makes no change', (tester) async {
+    stubTeam(iAmPrimary: true);
+    await openTeamTab(tester);
+    await openMenuOf(tester, 'u2');
+    await tester.tap(find.text('Jadikan Pengurus Utama'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(
+        api.requests.where((r) => r.path == '/api/v1/team/promote'), isEmpty);
+  });
+
+  testWidgets('a refused promotion shows the server error', (tester) async {
+    stubTeam(iAmPrimary: true);
+    await openTeamTab(tester);
+    api.on('POST', '/api/v1/team/promote',
+        status: 403, json: {'error': 'Akses ditolak.'});
+    await openMenuOf(tester, 'u2');
+    await tester.tap(find.text('Jadikan Pengurus Utama'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ya, Jadikan'));
+    await settleKeepingToast(tester);
+    expect(find.text('Akses ditolak.'), findsOneWidget);
+  });
+
+  testWidgets('a refused demotion shows the server error', (tester) async {
+    stubProfile(api, team: {
+      'members': [
+        member('u1', 'Siti', primary: true, me: true),
+        member('u2', 'Andi', primary: true),
+      ],
+    });
+    await openTeamTab(tester);
+    api.on('POST', '/api/v1/team/demote',
+        status: 403, json: {'error': 'Akses ditolak.'});
+    await openMenuOf(tester, 'u2');
+    await tester.tap(find.text('Jadikan Pengurus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ya, Ubah'));
+    await settleKeepingToast(tester);
+    expect(find.text('Akses ditolak.'), findsOneWidget);
+  });
+
+  for (final (label, size, isWeb) in [
+    ('phone', const Size(390, 2400), false),
+    ('web phone width', const Size(390, 2400), true),
+    ('web desktop', const Size(1440, 1000), true),
+  ]) {
     group('hand over the Pengurus Utama role on $label', () {
       testWidgets('only the Pengurus Utama gets the action on others',
           (tester) async {
@@ -126,12 +268,12 @@ void main() {
         });
 
         await openMenuOf(tester, 'u2');
-        await tester.tap(find.text('Jadikan Pengurus Utama'));
+        await tester.tap(find.text('Serahkan jabatan'));
         await tester.pumpAndSettle();
-        expect(find.text('Jadikan Andi Pengurus Utama?'), findsOneWidget);
+        expect(find.text('Serahkan jabatan kepada Andi?'), findsOneWidget);
         expect(find.textContaining('Anda akan menjadi pengurus biasa'),
             findsOneWidget);
-        await tester.tap(find.text('Ya, Jadikan'));
+        await tester.tap(find.text('Ya, Serahkan'));
         await settleKeepingToast(tester);
 
         expect(api.last.method, 'POST');
@@ -149,7 +291,7 @@ void main() {
         await openTeamTab(tester, size: size, isWeb: isWeb);
 
         await openMenuOf(tester, 'u2');
-        await tester.tap(find.text('Jadikan Pengurus Utama'));
+        await tester.tap(find.text('Serahkan jabatan'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Batal'));
         await tester.pumpAndSettle();
@@ -169,9 +311,9 @@ void main() {
         status: 403, json: {'error': 'Pengurus tidak ditemukan'});
 
     await openMenuOf(tester, 'u2');
-    await tester.tap(find.text('Jadikan Pengurus Utama'));
+    await tester.tap(find.text('Serahkan jabatan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ya, Jadikan'));
+    await tester.tap(find.text('Ya, Serahkan'));
     await settleKeepingToast(tester);
 
     expect(find.text('Pengurus tidak ditemukan'), findsOneWidget);
@@ -198,9 +340,9 @@ void main() {
     expect(anyEnabled(), isTrue);
 
     await openMenuOf(tester, 'u2');
-    await tester.tap(find.text('Jadikan Pengurus Utama'));
+    await tester.tap(find.text('Serahkan jabatan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ya, Jadikan'));
+    await tester.tap(find.text('Ya, Serahkan'));
     await tester.pump(const Duration(milliseconds: 100));
     expect(anyEnabled(), isFalse);
 
@@ -224,9 +366,9 @@ void main() {
     api.fail('POST', '/api/v1/team/transfer');
 
     await openMenuOf(tester, 'u2');
-    await tester.tap(find.text('Jadikan Pengurus Utama'));
+    await tester.tap(find.text('Serahkan jabatan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ya, Jadikan'));
+    await tester.tap(find.text('Ya, Serahkan'));
     await settleKeepingToast(tester);
 
     expect(find.text('Undang Pengurus Baru'), findsOneWidget);
