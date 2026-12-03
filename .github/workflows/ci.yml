@@ -159,6 +159,9 @@ jobs:
           test/browser/posthog_web_client_test.dart
           test/browser/posthog_web_heatmap_test.dart
           test/browser/heatmap_mirror_canvas_test.dart
+          test/browser/posthog_web_error_reporter_test.dart
+          test/browser/web_push_open_test.dart
+          test/browser/consent_revocation_channel_test.dart
           test/core/analytics/analytics_props_test.dart
 
       # The factory builds the recording client, which draws on Flutter, so
