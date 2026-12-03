@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
@@ -14,6 +15,24 @@ import 'package:web/web.dart' as web;
 /// any Dart code runs.
 const toolbarLaunchStateKey = '__phToolbarState';
 
+/// Where `web/index.html` leaves what the toolbar's login came back with
+/// (`__posthog_toolbar=code:...`), for [PosthogWebHeatmap.restoreToolbarLogin].
+const toolbarLoginReturnKey = '__phToolbarCallback';
+
+/// Where the toolbar keeps the secret of a login it started. It removes it as
+/// soon as it reads the code.
+const toolbarVerifierKey = '_postHogToolbarPKCE';
+
+const _loginParam = '__posthog_toolbar=';
+
+/// A login return: the code and the client, then the team and the project.
+final _loginReturn = RegExp(
+  r'^code:[^,&#?\s]+,client_id:[^,&#?\s]+(,[a-z_]+:[A-Za-z0-9_-]+)*$',
+);
+
+/// How often the code is put back while the toolbar has not read it.
+const _holdEvery = Duration(milliseconds: 100);
+
 /// Makes posthog-js's heatmaps work for an app that scrolls inside a canvas.
 ///
 /// posthog-js records a click at `clientY + the document's scroll`. Flutter
@@ -24,7 +43,13 @@ const toolbarLaunchStateKey = '__phToolbarState';
 /// address of the page, so the library files taps on the panel apart from the
 /// page behind it.
 class PosthogWebHeatmap {
-  PosthogWebHeatmap({required this.scroll, required this.urls, this.surfaces});
+  PosthogWebHeatmap({
+    required this.scroll,
+    required this.urls,
+    this.surfaces,
+    this.loginHold = const Duration(minutes: 1),
+    this.verifierKey = toolbarVerifierKey,
+  });
 
   final ScrollPositionSource scroll;
   final HeatmapUrlSanitizer urls;
@@ -32,7 +57,16 @@ class PosthogWebHeatmap {
   /// Which panel is open. Without it the address is never touched.
   final HeatmapSurfaceSource? surfaces;
 
+  /// How long a login code is kept in the address for a toolbar that has not
+  /// read it.
+  final Duration loginHold;
+
+  /// Where a started login's secret is looked for. A test file names its own:
+  /// browser test files share one storage and run at the same time.
+  final String verifierKey;
+
   final _mirror = HeatmapMirrorCanvas();
+  Timer? _holdingLogin;
 
   /// True while the browser is handling a click.
   bool _clicking = false;
@@ -107,6 +141,67 @@ class PosthogWebHeatmap {
     posthog.callMethod('loadToolbar'.toJS, state);
   }
 
+  /// Hands the toolbar the login it left the page for.
+  ///
+  /// "Authenticate" in the toolbar leaves for PostHog, which sends the page back
+  /// with a code in the address. The toolbar reads it once, when it mounts, and
+  /// here that is long after the app has rewritten the address: it signs the
+  /// person in, asks for the role, and only then starts the library. So the code
+  /// `web/index.html` kept is put back, and kept there until the toolbar has
+  /// read it, or it would ask to authenticate again and again.
+  void restoreToolbarLogin() {
+    final back =
+        globalContext.getProperty<JSAny?>(toolbarLoginReturnKey.toJS).dartify();
+    globalContext.delete(toolbarLoginReturnKey.toJS);
+    // Any link can carry a code. It is only worth anything in a browser that
+    // started the login itself, and so still holds its secret.
+    if (back is String && _loginReturn.hasMatch(back) && _loginStarted) {
+      _holdInAddress(back);
+    }
+  }
+
+  void _holdInAddress(String back) {
+    var ticks = loginHold.inMilliseconds ~/ _holdEvery.inMilliseconds;
+    _keepInAddress(back);
+    _holdingLogin = Timer.periodic(_holdEvery, (timer) {
+      if (_loginStarted && --ticks >= 0) {
+        _keepInAddress(back);
+      } else {
+        timer.cancel();
+      }
+    });
+  }
+
+  /// Whether a login this browser started is still waiting for its code.
+  bool get _loginStarted {
+    var started = false;
+    try {
+      started = web.window.localStorage.getItem(verifierKey) != null;
+    } catch (_) {
+      // The browser blocks storage, so no login can have been started here,
+      // and analytics has to start all the same.
+    }
+    return started;
+  }
+
+  /// Puts [back] in the address unless it is there, beside whatever the app has
+  /// in it. The history entry keeps the state the router put in it.
+  static void _keepInAddress(String back) {
+    final location = web.window.location;
+    var hash = location.hash;
+    if (hash.contains(_loginParam)) return;
+    if (hash.isEmpty) {
+      hash = '#';
+    } else {
+      hash += hash.contains('?') ? '&' : '?';
+    }
+    web.window.history.replaceState(
+      web.window.history.state,
+      '',
+      '${location.pathname}${location.search}$hash$_loginParam$back',
+    );
+  }
+
   /// Whether [state] is an object that asks for the toolbar login
   /// (`action: ph_authorize`) with the token of the project that is running.
   static bool _isLoginForThisProject(JSAny? state, JSObject posthog) {
@@ -175,6 +270,7 @@ class PosthogWebHeatmap {
       .toList();
 
   void dispose() {
+    _holdingLogin?.cancel();
     _mirror.dispose();
     web.window.removeEventListener('click', _onClick, true.toJS);
     if (surfaces != null) {

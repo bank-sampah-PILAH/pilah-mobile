@@ -208,7 +208,8 @@ class PosthogWebClient implements AnalyticsClient {
     _ready = true;
     heatmap
       ?..install(posthog)
-      ..openToolbarIfLaunched(posthog);
+      ..openToolbarIfLaunched(posthog)
+      ..restoreToolbarLogin();
     // PostHog keeps an opt-out across page reloads, so one made on an earlier
     // visit would still be in force. start() is only called once the pengurus
     // has agreed, so switch capturing on.

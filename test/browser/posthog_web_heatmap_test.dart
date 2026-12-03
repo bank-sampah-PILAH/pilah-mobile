@@ -12,6 +12,8 @@ import 'package:pilah_mobile/core/analytics/heatmap/scroll_position_source.dart'
 import 'package:test/test.dart';
 import 'package:web/web.dart' as web;
 
+import 'blocked_storage.dart';
+
 /// Where the page is scrolled, as the test says it is.
 class _Scroll implements ScrollPositionSource {
   @override
@@ -55,11 +57,21 @@ class _Panels implements HeatmapSurfaceSource {
   void removeListener(void Function() listener) => listeners.remove(listener);
 }
 
-PosthogWebHeatmap _heatmap(_Scroll scroll, {HeatmapSurfaceSource? surfaces}) =>
+/// This file's own stand-in for the toolbar's key: the client's tests use the
+/// real one, in the same storage, at the same time.
+const _verifierKey = 'test_heatmap_toolbar_verifier';
+
+PosthogWebHeatmap _heatmap(
+  _Scroll scroll, {
+  HeatmapSurfaceSource? surfaces,
+  Duration loginHold = const Duration(seconds: 5),
+}) =>
     PosthogWebHeatmap(
       scroll: scroll,
       urls: HeatmapUrlSanitizer(const ['/nasabah/:id']),
       surfaces: surfaces,
+      loginHold: loginHold,
+      verifierKey: _verifierKey,
     );
 
 void main() {
@@ -512,6 +524,171 @@ void main() {
 
         expect(opened, isEmpty);
       });
+    });
+  });
+
+  group('coming back from the login the toolbar left the page for', () {
+    const login = 'code:abc,client_id:def,team_id:1,project_id:2';
+    const param = '__posthog_toolbar=$login';
+    late String originalAddress;
+
+    void goTo(String hash, [JSAny? state]) =>
+        web.window.history.replaceState(state, '', hash);
+    String hash() => web.window.location.hash;
+    void cameBackWith(Object? value) =>
+        globalContext.setProperty(toolbarLoginReturnKey.toJS, value.jsify());
+    void startedLogin() => web.window.localStorage
+        .setItem(_verifierKey, '{"verifier":"v","ts":1}');
+    void toolbarUsedIt() => web.window.localStorage.removeItem(_verifierKey);
+    Future<void> aMoment([int milliseconds = 300]) =>
+        Future<void>.delayed(Duration(milliseconds: milliseconds));
+
+    setUp(() {
+      originalAddress = web.window.location.href;
+      goTo('#/dashboard');
+    });
+
+    tearDown(() {
+      globalContext.delete(toolbarLoginReturnKey.toJS);
+      toolbarUsedIt();
+      web.window.history.replaceState(null, '', originalAddress);
+    });
+
+    test('the code goes back into the address, for the toolbar to read', () {
+      goTo('#/dashboard', {'router': 'state'}.jsify());
+      startedLogin();
+      cameBackWith(login);
+      heatmap = _heatmap(_Scroll());
+
+      heatmap.restoreToolbarLogin();
+
+      expect(hash(), '#/dashboard?$param');
+      expect(web.window.history.state.dartify(), {'router': 'state'});
+    });
+
+    test('it joins a query that is already there', () {
+      goTo('#/dashboard?surface=drawer');
+      startedLogin();
+      cameBackWith(login);
+      heatmap = _heatmap(_Scroll());
+
+      heatmap.restoreToolbarLogin();
+
+      expect(hash(), '#/dashboard?surface=drawer&$param');
+    });
+
+    test('an address with no route gets the code alone', () {
+      goTo(web.window.location.pathname);
+      startedLogin();
+      cameBackWith(login);
+      heatmap = _heatmap(_Scroll());
+
+      heatmap.restoreToolbarLogin();
+
+      expect(hash(), '#$param');
+    });
+
+    test('it stays while the app rewrites the address, until it is used',
+        () async {
+      startedLogin();
+      cameBackWith(login);
+      heatmap = _heatmap(_Scroll())..restoreToolbarLogin();
+
+      goTo('#/nasabah');
+      await aMoment();
+      expect(hash(), '#/nasabah?$param');
+
+      toolbarUsedIt();
+      await aMoment();
+      goTo('#/profile');
+      await aMoment();
+      expect(hash(), '#/profile');
+    });
+
+    test('a code nobody reads is given up on', () async {
+      startedLogin();
+      cameBackWith(login);
+      heatmap = _heatmap(
+        _Scroll(),
+        loginHold: const Duration(milliseconds: 200),
+      )..restoreToolbarLogin();
+
+      await aMoment(700);
+      goTo('#/profile');
+      await aMoment();
+
+      expect(hash(), '#/profile');
+    });
+
+    test('a disposed heatmap leaves the address alone', () async {
+      startedLogin();
+      cameBackWith(login);
+      heatmap = _heatmap(_Scroll())..restoreToolbarLogin();
+
+      heatmap.dispose();
+      goTo('#/profile');
+      await aMoment();
+
+      expect(hash(), '#/profile');
+    });
+
+    test('it is handed over once only', () {
+      startedLogin();
+      cameBackWith(login);
+      heatmap = _heatmap(_Scroll())..restoreToolbarLogin();
+      heatmap.dispose();
+      goTo('#/profile');
+
+      heatmap.restoreToolbarLogin();
+
+      expect(hash(), '#/profile');
+    });
+
+    test('an ordinary visit leaves the address alone', () {
+      startedLogin();
+      heatmap = _heatmap(_Scroll());
+
+      heatmap.restoreToolbarLogin();
+
+      expect(hash(), '#/dashboard');
+    });
+
+    test('a link from someone else does nothing: no login was started here',
+        () {
+      cameBackWith(login);
+      heatmap = _heatmap(_Scroll());
+
+      heatmap.restoreToolbarLogin();
+
+      expect(hash(), '#/dashboard');
+    });
+
+    test('anything but a login return is ignored', () {
+      startedLogin();
+      heatmap = _heatmap(_Scroll());
+
+      for (final value in <Object>[
+        'code:abc',
+        'client_id:def,code:abc',
+        'code:abc,client_id:def&surface=x',
+        {'code': 'abc'},
+      ]) {
+        cameBackWith(value);
+        heatmap.restoreToolbarLogin();
+
+        expect(hash(), '#/dashboard', reason: '$value');
+      }
+    });
+
+    test('blocked storage does not stop analytics from starting', () {
+      // A login was started, so only the block keeps the code out.
+      startedLogin();
+      cameBackWith(login);
+      heatmap = _heatmap(_Scroll());
+      blockStorage();
+
+      expect(heatmap.restoreToolbarLogin, returnsNormally);
+      expect(hash(), '#/dashboard');
     });
   });
 

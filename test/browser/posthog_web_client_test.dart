@@ -899,6 +899,29 @@ void main() {
       expect(sent, isNull);
     });
 
+    test('the toolbar gets back the login it left the page for', () async {
+      final originalAddress = web.window.location.href;
+      addTearDown(() {
+        web.window.localStorage.removeItem(toolbarVerifierKey);
+        globalContext.delete(toolbarLoginReturnKey.toJS);
+        web.window.history.replaceState(null, '', originalAddress);
+      });
+      web.window.localStorage.setItem(toolbarVerifierKey, '{}');
+      web.window.history.replaceState(null, '', '#/dashboard');
+      globalContext.setProperty(
+        toolbarLoginReturnKey.toJS,
+        'code:abc,client_id:def,team_id:1,project_id:2'.toJS,
+      );
+
+      await withHeatmap().start();
+
+      expect(
+        web.window.location.hash,
+        '#/dashboard?__posthog_toolbar='
+        'code:abc,client_id:def,team_id:1,project_id:2',
+      );
+    });
+
     test('a launch link opens the toolbar once the library is up', () async {
       const login = {'token': 'phc_test_key', 'action': 'ph_authorize'};
       globalContext.setProperty(toolbarLaunchStateKey.toJS, login.jsify());
