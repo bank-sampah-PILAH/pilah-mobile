@@ -28,6 +28,14 @@ void main() {
       expect(serverErrorNaming(null), isNull);
     });
 
+    test('gives no name, without throwing, for a number that is not finite',
+        () {
+      // A before_send hook must never throw, whatever it is handed.
+      expect(serverErrorNaming(double.nan), isNull);
+      expect(serverErrorNaming(double.infinity), isNull);
+      expect(serverErrorNaming(double.negativeInfinity), isNull);
+    });
+
     test('never builds a name from something that is not a number', () {
       // The status is the only thing that ends up in the name, so a text in
       // its place (a name, an amount) must not.
