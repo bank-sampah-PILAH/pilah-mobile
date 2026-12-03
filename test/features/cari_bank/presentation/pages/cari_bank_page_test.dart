@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:pilah_mobile/design/widgets/app_back_header.dart';
+import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/cubit/cari_bank_cubit.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/cubit/cari_bank_state.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/pages/cari_bank_page.dart';
@@ -88,6 +89,34 @@ void main() {
     expect(find.text('Bank Garis'), findsOneWidget);
     expect(find.text('Depok · Jl. Bank Garis'), findsOneWidget);
     expect(find.text('Bogor · Jl. Bank Mawar'), findsOneWidget);
+    expect(find.text('Nonaktif'), findsNothing);
+  });
+
+  testWidgets('marks inactive banks in the list while keeping them selectable',
+      (tester) async {
+    api.on('GET', _directory,
+        json: bankSampahPage([
+          bankRow('b1', 'Bank Aktif')..['is_active'] = true,
+          bankRow('b2', 'Bank Tutup')..['is_active'] = false,
+        ]));
+    await pump(tester);
+    await tester.pumpAndSettle();
+
+    final inactiveRow = find.byKey(const Key('cari_bank_row_b2'));
+    expect(find.descendant(of: inactiveRow, matching: find.text('Nonaktif')),
+        findsOneWidget);
+    expect(
+        find.ancestor(
+            of: find.text('Nonaktif'), matching: find.byType(HideInReplay)),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('cari_bank_row_b1')),
+            matching: find.text('Nonaktif')),
+        findsNothing);
+    await tester.tap(inactiveRow);
+    await tester.pumpAndSettle();
+    expect(find.text('route:/cari-bank-sampah/detail'), findsOneWidget);
   });
 
   testWidgets('groups nearby banks inside and outside the selected radius',
