@@ -24,7 +24,7 @@ void main() {
 
     await cubit.load();
 
-    expect(api.last.query, {'page': '1'});
+    expect(api.last.query, {'page': '1', 'include_inactive': 'true'});
     expect((cubit.state as CariBankLoaded).items.first.nama, 'Bank Garis');
     expect((cubit.state as CariBankLoaded).hasMore, isFalse);
   });
@@ -33,7 +33,8 @@ void main() {
     api.on('GET', _directory, json: bankSampahPage(const [], count: 0));
     cubit.ketikKataKunci('  mawar ');
     await Future<void>.delayed(CariBankCubit.jedaPencarian * 2);
-    expect(api.last.query, {'page': '1', 'q': 'mawar'});
+    expect(api.last.query,
+        {'page': '1', 'q': 'mawar', 'include_inactive': 'true'});
   });
 
   test('typing inside the debounce window collapses to one request', () async {
@@ -59,7 +60,7 @@ void main() {
         json: bankSampahPage([bankRow('b2', 'Bank Mawar')], count: 2));
     await cubit.muatBerikutnya();
 
-    expect(api.last.query, {'page': '2'});
+    expect(api.last.query, {'page': '2', 'include_inactive': 'true'});
     final loaded = cubit.state as CariBankLoaded;
     expect(loaded.items.map((b) => b.id), ['b1', 'b2']);
     expect(loaded.hasMore, isFalse);

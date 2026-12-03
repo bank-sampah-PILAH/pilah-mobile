@@ -15,6 +15,7 @@ void main() {
       expect(entity.id, '');
       expect(entity.nama, '');
       expect(entity.alamat, 'Jl. Melati');
+      expect(entity.isActive, isTrue);
     });
 
     test('reads a fully populated bank sampah normally', () {
@@ -24,11 +25,20 @@ void main() {
         'alamat': 'Kel. Kukusan',
         'kota': 'Depok',
         'foto_logo': 'https://example.com/logo.png',
+        'is_active': false,
       });
 
       expect(entity.id, 'bank-1');
       expect(entity.nama, 'Bank Sampah BTH');
       expect(entity.fotoLogo, 'https://example.com/logo.png');
+      expect(entity.isActive, isFalse);
+    });
+
+    test('reads an explicit active bank', () {
+      expect(
+          BankSampahDirectoryEntity.fromJson(const {'is_active': true})
+              .isActive,
+          isTrue);
     });
   });
 }

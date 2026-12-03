@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 import 'package:pilah_mobile/core/utils/avatar_style.dart';
+import 'package:pilah_mobile/core/bases/widgets/custom_status_badge.dart';
+import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/features/onboarding/domain/entities/onboarding_entities.dart';
@@ -84,6 +86,10 @@ class BankItemCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (!bank.isActive) ...[
+                  const SizedBox(height: 4),
+                  const HideInReplay(child: CustomStatusBadge(isActive: false)),
+                ],
               ],
             ),
           ),

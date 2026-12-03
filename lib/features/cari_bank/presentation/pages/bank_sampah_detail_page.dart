@@ -2,11 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:pilah_mobile/features/perbandingan_harga/analytics/perbandingan_analytics.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
-import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/core/client/api_call.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/core/bases/widgets/custom_status_badge.dart';
@@ -19,8 +19,9 @@ import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/features/cari_bank/data/datasources/cari_bank_remote_data_source.dart';
 import 'package:pilah_mobile/features/cari_bank/domain/entities/cari_bank_entities.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/pages/bank_lokasi_map_page.dart';
-import 'package:pilah_mobile/features/perbandingan_harga/presentation/pages/perbandingan_harga_page.dart';
+import 'package:pilah_mobile/features/cari_bank/presentation/pages/bandingkan_bank_page.dart';
 import 'package:pilah_mobile/services/di.dart';
+import 'package:pilah_mobile/features/perbandingan_harga/presentation/pages/perbandingan_harga_page.dart';
 
 /// Detail layanan satu bank sampah (PIL-308): profil, status, koordinat, dan
 /// daftar layanan (jenis sampah + harga master).
@@ -130,6 +131,15 @@ class _IsiDetail extends StatelessWidget {
       children: [
         _Header(detail: detail),
         const SizedBox(height: 8),
+        if (!detail.isActive)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Bank sampah ini saat ini tidak aktif.',
+              key: const Key('detail_bank_tidak_aktif'),
+              style: NasabahStyle.text(14, color: NasabahStyle.muted),
+            ),
+          ),
         _row('Kota', detail.kota),
         _row('Alamat', detail.alamat),
         if (detail.lokasi != null)
@@ -168,29 +178,43 @@ class _IsiDetail extends StatelessWidget {
           )
         else
           ...detail.layanan.map(_LayananBaris.new),
-        if (detail.layanan.isNotEmpty)
+        if (detail.isActive && detail.layanan.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: AppButton(
               key: const Key('detail_bank_bandingkan_harga'),
               label: 'Bandingkan Harga',
               onPressed: () {
-                final layanan = detail.layanan.first;
                 comparisonOpened(
                     ProviderScope.containerOf(context, listen: false)
                         .read(analyticsClientProvider));
-                // Route through the router (registered for this page); the
-                // seed record carries the jenis + asal-bank fields.
-                context.push(
-                  PerbandinganHargaPage.route,
-                  extra: PerbandinganSeed(
-                    jenisSampahId: layanan.id,
-                    bankAsalId: detail.id,
-                    bankAsalNama: detail.nama,
-                    layananAsal: detail.layanan,
+                Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute<void>(
+                    builder: heatmapPanel(
+                      'bandingkan-bank-sampah',
+                      (_) => BandingkanBankPage(initialBank: detail),
+                    ),
                   ),
                 );
               },
+            ),
+          ),
+        if (detail.isActive && detail.layanan.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: AppButton(
+              key: const Key('detail_bank_bandingkan_jenis'),
+              label: 'Bandingkan Harga per Jenis',
+              variant: AppButtonVariant.outlined,
+              onPressed: () => context.push(
+                PerbandinganHargaPage.route,
+                extra: PerbandinganSeed(
+                  jenisSampahId: detail.layanan.first.id,
+                  bankAsalId: detail.id,
+                  bankAsalNama: detail.nama,
+                  layananAsal: detail.layanan,
+                ),
+              ),
             ),
           ),
       ],
@@ -265,9 +289,9 @@ class _Header extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              const Align(
+              Align(
                 alignment: Alignment.centerLeft,
-                child: CustomStatusBadge(isActive: true),
+                child: CustomStatusBadge(isActive: detail.isActive),
               ),
             ],
           ),

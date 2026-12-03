@@ -153,10 +153,15 @@ class CariBankCubit extends Cubit<CariBankState> {
       func: _dataSource.search(
         q: _q,
         page: 1,
-        latitude: _gunakanLokasi ? _pusat?.latitude : null,
-        longitude: _gunakanLokasi ? _pusat?.longitude : null,
-        radiusKm: _gunakanLokasi ? _radiusKm : null,
+        location: _gunakanLokasi
+            ? (
+                latitude: _pusat?.latitude,
+                longitude: _pusat?.longitude,
+                radiusKm: _radiusKm
+              )
+            : null,
         sort: _gunakanLokasi ? 'distance' : null,
+        includeInactive: true,
       ),
       mapper: (value) => value as CariBankPage,
     );
@@ -186,10 +191,15 @@ class CariBankCubit extends Cubit<CariBankState> {
       func: _dataSource.search(
         q: _q,
         page: _halaman + 1,
-        latitude: _gunakanLokasi ? _pusat?.latitude : null,
-        longitude: _gunakanLokasi ? _pusat?.longitude : null,
-        radiusKm: _gunakanLokasi ? _radiusKm : null,
+        location: _gunakanLokasi
+            ? (
+                latitude: _pusat?.latitude,
+                longitude: _pusat?.longitude,
+                radiusKm: _radiusKm
+              )
+            : null,
         sort: _gunakanLokasi ? 'distance' : null,
+        includeInactive: true,
       ),
       mapper: (value) => value as CariBankPage,
     );

@@ -92,7 +92,9 @@ void main() {
                 'Bank Satu',
                 latitude: -6.362829,
                 longitude: 106.828655,
-              )),
+              )
+                ..['dalam_radius'] = false
+                ..['jarak_km'] = '2.4'),
             ],
             tileLayerBuilder: () => _noTilesMap,
           ),
@@ -105,9 +107,50 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Bank Satu'), findsOneWidget);
+    expect(find.text('Nonaktif'), findsNothing);
+    expect(find.text('Di luar radius'), findsOneWidget);
+    expect(find.text('Jarak 2.4 km'), findsOneWidget);
     expect(find.byKey(const Key('cari_bank_lihat_detail')), findsOneWidget);
 
     // Detail routes through go_router: needs a router context. Simpler
     // assertion in the page-level test; here the sheet is the target.
+  });
+
+  testWidgets('an inactive map marker and summary show its status',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    when(() => location.currentLocation()).thenAnswer((_) async => null);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: PetaBankView(
+          banks: [
+            BankSampahDirectoryEntity.fromJson(bankRow(
+              'b1',
+              'Bank Tutup',
+              latitude: -6.362829,
+              longitude: 106.828655,
+            )..['is_active'] = false),
+          ],
+          tileLayerBuilder: () => _noTilesMap,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.store_mall_directory_outlined), findsOneWidget);
+    expect(
+        find.ancestor(
+            of: find.byIcon(Icons.store_mall_directory_outlined),
+            matching: find.byType(HideInReplay)),
+        findsWidgets);
+    expect(find.bySemanticsLabel('Bank Tutup, nonaktif'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('cari_bank_marker_b1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Nonaktif'), findsOneWidget);
+    expect(
+        find.ancestor(
+            of: find.text('Nonaktif'), matching: find.byType(HideInReplay)),
+        findsOneWidget);
+    expect(find.byKey(const Key('cari_bank_lihat_detail')), findsOneWidget);
+    semantics.dispose();
   });
 }

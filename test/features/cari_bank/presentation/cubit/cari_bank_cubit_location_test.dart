@@ -48,6 +48,9 @@ void main() {
       'latitude': '-6.36',
       'longitude': '106.82',
       'radius_km': '5.0',
+      'include_nearby': 'true',
+      'include_inactive': 'true',
+      'page_size': '40',
       'sort': 'distance',
     });
   });
@@ -61,7 +64,8 @@ void main() {
 
     cubit.ketikKataKunci('Bank Kenanga');
     await cubit.load();
-    expect(api.last.query, {'page': '1', 'q': 'Bank Kenanga'});
+    expect(api.last.query,
+        {'page': '1', 'q': 'Bank Kenanga', 'include_inactive': 'true'});
 
     cubit.ketikKataKunci('');
     await cubit.load();
@@ -94,6 +98,8 @@ void main() {
     expect(api.last.query['page'], '2');
     expect(api.last.query['radius_km'], '5.0');
     expect(api.last.query['sort'], 'distance');
+    expect(api.last.query['include_nearby'], 'true');
+    expect(api.last.query['page_size'], '40');
   });
 
   test('a manual pick persists into local storage', () async {

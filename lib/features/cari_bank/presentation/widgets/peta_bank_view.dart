@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pilah_mobile/core/bases/widgets/custom_status_badge.dart';
 import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:pilah_mobile/core/bases/widgets/bottom_sheet_header.dart';
+import 'package:pilah_mobile/core/utils/formatter/jarak_formatter.dart';
 import 'package:pilah_mobile/design/layout/adaptive_surface.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
@@ -146,6 +148,14 @@ class _PetaBankViewState extends State<PetaBankView> {
                     fontSize: AppFontSize.lg + 1,
                   ),
                 ),
+                if (!bank.isActive) ...[
+                  const SizedBox(height: 8),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child:
+                        HideInReplay(child: CustomStatusBadge(isActive: false)),
+                  ),
+                ],
                 const SizedBox(height: 4),
                 Row(
                   children: [
@@ -173,6 +183,24 @@ class _PetaBankViewState extends State<PetaBankView> {
                     tabularFigures: true,
                   ),
                 ),
+                if (bank.dalamRadius != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    bank.dalamRadius! ? 'Dalam radius' : 'Di luar radius',
+                    style: AppTextStyle.small.copyWith(
+                      color: bank.dalamRadius!
+                          ? AppColors.greenDark
+                          : AppColors.warning,
+                      fontWeight: AppFontWeight.semibold,
+                    ),
+                  ),
+                ],
+                if (double.tryParse(bank.jarakKm ?? '')
+                    case final double jarak) ...[
+                  const SizedBox(height: 4),
+                  Text('Jarak ${formatJarakId(jarak)}',
+                      style: AppTextStyle.small),
+                ],
                 const SizedBox(height: 16),
                 AppButton(
                   key: const Key('cari_bank_lihat_detail'),
@@ -244,7 +272,10 @@ class _PetaBankViewState extends State<PetaBankView> {
                   onTap: () => _tapKelompok(k),
                   child: k.banks.length > 1
                       ? _BadgeKelompok(count: k.banks.length)
-                      : const _MarkerBank(),
+                      : _MarkerBank(
+                          name: k.banks.first.nama,
+                          isActive: k.banks.first.isActive,
+                        ),
                 ),
               ),
           ],
@@ -255,14 +286,25 @@ class _PetaBankViewState extends State<PetaBankView> {
 }
 
 class _MarkerBank extends StatelessWidget {
-  const _MarkerBank();
+  const _MarkerBank({required this.name, required this.isActive});
+
+  final String name;
+  final bool isActive;
 
   @override
-  Widget build(BuildContext context) => const _PinHijau(
-        child: Icon(
-          Icons.store,
-          size: 18,
-          color: Colors.white,
+  Widget build(BuildContext context) => HideInReplay(
+        child: Semantics(
+          label: '$name, ${isActive ? 'aktif' : 'nonaktif'}',
+          child: _PinHijau(
+            color: isActive ? AppColors.greenDark : AppColors.danger,
+            child: HideInReplay(
+              child: Icon(
+                isActive ? Icons.store : Icons.store_mall_directory_outlined,
+                size: 18,
+                color: Colors.white,
+              ),
+            ),
+          ),
         ),
       );
 }
@@ -270,9 +312,10 @@ class _MarkerBank extends StatelessWidget {
 /// Pin tetangga setengah turun (GM-style): lingkaran hijau dengan titik
 /// runcing di bawah, latar tetap terlihat di sekelilingnya.
 class _PinHijau extends StatelessWidget {
-  const _PinHijau({required this.child});
+  const _PinHijau({required this.child, required this.color});
 
   final Widget child;
+  final Color color;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -282,7 +325,7 @@ class _PinHijau extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: AppColors.greenDark,
+              color: color,
               shape: BoxShape.circle,
               border: Border.all(color: Colors.white, width: 2),
               boxShadow: [

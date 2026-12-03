@@ -14,7 +14,9 @@ import 'package:pilah_mobile/core/bases/widgets/empty_view.dart';
 import 'package:pilah_mobile/core/bases/widgets/skeleton_list_item.dart';
 import 'package:pilah_mobile/core/utils/formatter/jarak_formatter.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
-import 'package:pilah_mobile/design/widgets/app_back_header.dart';
+import 'package:pilah_mobile/design/layout/app_page_header.dart';
+import 'package:pilah_mobile/design/widgets/app_button.dart';
+import 'package:pilah_mobile/features/cari_bank/presentation/pages/bandingkan_bank_page.dart';
 import 'package:pilah_mobile/design/constants/nasabah_style.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/cubit/cari_bank_cubit.dart';
@@ -130,6 +132,11 @@ class _CariBankViewState extends State<CariBankView> {
     });
   }
 
+  Widget _buildHeader() => const Padding(
+        padding: EdgeInsets.all(16),
+        child: AppPageHeader(title: 'Cari Bank Sampah'),
+      );
+
   @override
   Widget build(BuildContext context) {
     final petaTersedia = !TileHealth.instance.buruk;
@@ -139,9 +146,27 @@ class _CariBankViewState extends State<CariBankView> {
         backgroundColor: Colors.white,
         body: Column(
           children: [
-            const AppBackHeader(
-              title: 'Cari Bank Sampah',
-              backKey: Key('cari_bank_kembali'),
+            _buildHeader(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: AppButton(
+                  key: const Key('cari_bank_bandingkan'),
+                  variant: AppButtonVariant.tonal,
+                  size: AppButtonSize.compact,
+                  expand: false,
+                  onPressed: () => Navigator.of(context, rootNavigator: true)
+                      .push(MaterialPageRoute<void>(
+                    builder: heatmapPanel(
+                      'bandingkan-bank-sampah',
+                      (_) => const BandingkanBankPage(),
+                    ),
+                  )),
+                  icon: Icons.compare_arrows,
+                  label: 'Bandingkan Bank',
+                ),
+              ),
             ),
             if (!petaTersedia) const _PetaTidakTersedia(),
             Padding(
@@ -281,9 +306,11 @@ class _CariBankBody extends StatelessWidget {
     if (loaded.items.isEmpty) {
       return EmptyView(
         title: 'Bank Tidak Ditemukan',
-        subtitle: loaded.searchQuery.isEmpty
-            ? 'Belum ada bank sampah terdaftar.'
-            : 'Tidak ada bank yang cocok dengan pencarian.',
+        subtitle: loaded.dalamRadiusKm != null
+            ? 'Tidak ada bank sampah dengan lokasi yang tersedia.'
+            : loaded.searchQuery.isEmpty
+                ? 'Belum ada bank sampah terdaftar.'
+                : 'Tidak ada bank yang cocok dengan pencarian.',
         icon: Icons.search_off,
       );
     }
@@ -357,6 +384,33 @@ class _DaftarBank extends StatelessWidget {
     return metrics.pixels >= metrics.maxScrollExtent - _ambangMuat;
   }
 
+  Widget _tile(BuildContext context, int index) {
+    final bank = loaded.items[index];
+    final tile = _BankTile(
+      bank: bank,
+      onOpen: () => context
+          .findAncestorStateOfType<_CariBankViewState>()!
+          .noteOpened(index + 1),
+    );
+    final kelompokBaru = bank.dalamRadius != null &&
+        (index == 0 || loaded.items[index - 1].dalamRadius != bank.dalamRadius);
+    if (!kelompokBaru) return tile;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (index == 0 && bank.dalamRadius == false) ...[
+          Text('Dalam radius', style: AppTextStyle.title1),
+          const Text('Tidak ada bank sampah dalam radius.'),
+          const SizedBox(height: 12),
+        ],
+        Text(bank.dalamRadius == true ? 'Dalam radius' : 'Di luar radius',
+            style: AppTextStyle.title1),
+        const SizedBox(height: 8),
+        tile,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<CariBankCubit>();
@@ -413,12 +467,7 @@ class _DaftarBank extends StatelessWidget {
                 ),
               );
             }
-            return _BankTile(
-              bank: loaded.items[index],
-              onOpen: () => context
-                  .findAncestorStateOfType<_CariBankViewState>()!
-                  .noteOpened(index + 1),
-            );
+            return _tile(context, index);
           },
         ),
       ),
