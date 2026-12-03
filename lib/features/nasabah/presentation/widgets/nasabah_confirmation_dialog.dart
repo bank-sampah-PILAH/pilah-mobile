@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
 import 'package:pilah_mobile/design/widgets/app_dialog.dart';
 import 'package:pilah_mobile/features/nasabah/presentation/providers/nasabah_provider.dart';
@@ -90,6 +91,6 @@ class _NasabahConfirmationDialogState extends State<NasabahConfirmationDialog> {
       isLoading: _isProcessing,
       onConfirm: _confirm,
       onCancel: () => context.pop(),
-    );
+    ).heatmapLabel('konfirmasi-nasabah');
   }
 }

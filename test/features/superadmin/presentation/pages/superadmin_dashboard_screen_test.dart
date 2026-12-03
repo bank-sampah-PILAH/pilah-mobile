@@ -66,8 +66,8 @@ void main() {
 
     expect(find.text('Manajemen Bank Sampah'), findsOneWidget);
     expect(find.text('Bank Melati'), findsOneWidget);
-    expect(find.text('Budi (Ketua)'), findsOneWidget);
-    expect(find.text('- (Ketua)'), findsOneWidget);
+    expect(find.text('Budi (Pengurus Utama)'), findsOneWidget);
+    expect(find.text('- (Pengurus Utama)'), findsOneWidget);
     expect(find.text('Jl. Melati 1'), findsWidgets);
     expect(find.text('Diajukan: -'), findsOneWidget);
     expect(find.text('Menunggu: 0 hari'), findsOneWidget);

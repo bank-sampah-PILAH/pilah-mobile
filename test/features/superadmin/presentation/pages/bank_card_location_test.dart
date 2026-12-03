@@ -34,6 +34,26 @@ Future<void> _pumpCard(WidgetTester tester, BankSampahEntity bank) async {
 }
 
 void main() {
+  testWidgets('shows every primary manager on the active bank card',
+      (tester) async {
+    final bank = BankSampahEntity(
+      id: 'b1',
+      nama: 'Bank Sampah',
+      alamat: '',
+      kota: '',
+      noHpPic: '',
+      fotoKegiatan: null,
+      status: 'active',
+      createdAt: null,
+      pengelolaNama: 'Ibu Sari',
+      pengelolaEmail: null,
+      pengelolaNoHp: null,
+      pengelolaNamas: const ['Ibu Sari', 'Pak Budi'],
+    );
+    await _pumpCard(tester, bank);
+    expect(find.text('Ibu Sari, Pak Budi (Pengurus Utama)'), findsOneWidget);
+  });
+
   group('bank card location line', () {
     testWidgets('shows the city when one is on record', (tester) async {
       await _pumpCard(

@@ -1,4 +1,8 @@
+import 'package:pilah_mobile/core/analytics/analytics_client.dart';
+import 'package:pilah_mobile/core/analytics/browse_analytics.dart';
+import 'package:pilah_mobile/core/notifications/notifications_analytics.dart';
 import 'package:flutter/material.dart';
+import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_confirm_dialog.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
 import 'package:pilah_mobile/core/bases/widgets/empty_view.dart';
@@ -21,23 +25,30 @@ class NotificationsPage extends StatefulWidget {
 
   static const _pageSize = 20;
 
-  static void open(BuildContext context) {
+  static void open(BuildContext context,
+      {NotificationsEntryPoint via = NotificationsEntryPoint.bell}) {
+    notificationsOpened(context, via);
     final network = di<NetworkService>();
+    // Opened with Navigator.push, not through the router, so the page has no
+    // route to compare with the address (as PushedPageSurface does): it is a
+    // panel for the heatmap for as long as it is on screen.
     Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => NotificationsPage(
-              loadPage: (page) async =>
-                  (await network.get('/api/v1/notifications/', queryParams: {
-                'page': page,
-                'page_size': _pageSize,
-              }))
+        builder: heatmapPanel(
+            'notifikasi',
+            (_) => NotificationsPage(
+                  loadPage: (page) async => (await network
+                          .get('/api/v1/notifications/', queryParams: {
+                    'page': page,
+                    'page_size': _pageSize,
+                  }))
                       .data as Map<String, dynamic>,
-              markRead: (id) async {
-                await network.post('/api/v1/notifications/$id/read/');
-              },
-              clear: () async =>
-                  (await network.post('/api/v1/notifications/clear/'))
-                      .data['hidden_count'] as int,
-            )));
+                  markRead: (id) async {
+                    await network.post('/api/v1/notifications/$id/read/');
+                  },
+                  clear: () async =>
+                      (await network.post('/api/v1/notifications/clear/'))
+                          .data['hidden_count'] as int,
+                ))));
   }
 
   @override
@@ -53,10 +64,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
   bool _loadingMore = false;
   bool _pageError = false;
   bool _clearing = false;
+  AnalyticsClient? _analytics;
+  BrowseAnalytics? _browse;
 
   @override
   void initState() {
     super.initState();
+    final analytics = notificationsClient(context);
+    _analytics = analytics;
+    if (analytics != null) {
+      _browse = BrowseAnalytics(analytics, area: 'notifikasi');
+    }
     _loadFirstPage();
   }
 
@@ -137,7 +155,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
             : Icons.mark_email_read_outlined),
         onTap: item['read_at'] != null || _clearing
             ? null
-            : () => _markRead(context, item['id'] as int),
+            : () {
+                _browse?.opened(position: _items.indexOf(item) + 1);
+                _markRead(context, item['id'] as int);
+              },
       );
 
   List<Map<String, dynamic>> _results(Map<String, dynamic> response) =>
@@ -160,6 +181,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         _hasNext = response['next'] != null;
         _initialLoading = false;
       });
+      _browse?.shown(count: response['count'] as int? ?? _items.length);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -186,6 +208,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         _nextPage = page + 1;
         _loadingMore = false;
       });
+      _browse?.loadedMore(page);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -209,6 +232,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     setState(() => _clearing = true);
     try {
       final hiddenCount = await widget.clear();
+      notificationsCleared(_analytics, success: true);
       if (!mounted) return;
       setState(() {
         _items.clear();
@@ -223,6 +247,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         message: '$hiddenCount notifikasi disembunyikan dari kotak masuk.',
       );
     } catch (_) {
+      notificationsCleared(_analytics, success: false);
       if (!mounted) return;
       setState(() => _clearing = false);
       AppNotification.showError(

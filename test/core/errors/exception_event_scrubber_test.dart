@@ -26,6 +26,49 @@ void main() {
       expect((list[0] as Map)['type'], 'StateError');
     });
 
+    test('files a failed server call as ServerError with its status', () {
+      final event = PostHogEvent(
+        event: r'$exception',
+        properties: {
+          'http_status': 500,
+          r'$exception_list': [
+            {
+              'type': 'DioException',
+              'value': 'Budi Santoso menyetor Rp 50.000'
+            },
+          ],
+        },
+      );
+
+      final entry =
+          ((scrubExceptionEvent(event)!.properties![r'$exception_list'] as List)
+              .single as Map);
+
+      expect(entry['type'], 'ServerError 500');
+      expect(entry['value'], 'HTTP 500');
+    });
+
+    test('keeps the type of an error whose status is not a server answer', () {
+      for (final status in <Object?>[404, 422, 'Budi Santoso', null]) {
+        final event = PostHogEvent(
+          event: r'$exception',
+          properties: {
+            if (status != null) 'http_status': status,
+            r'$exception_list': [
+              {'type': 'DioException', 'value': 'Budi Santoso'},
+            ],
+          },
+        );
+
+        final entry = ((scrubExceptionEvent(event)!
+                .properties![r'$exception_list'] as List)
+            .single as Map);
+
+        expect(entry['type'], 'DioException');
+        expect(entry['value'], 'DioException');
+      }
+    });
+
     test('drops an exception event whose list is empty', () {
       expect(scrubExceptionEvent(_exception(<Object?>[])), isNull);
     });

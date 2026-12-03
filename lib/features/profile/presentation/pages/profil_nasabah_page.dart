@@ -1,8 +1,15 @@
+import 'package:pilah_mobile/core/analytics/analytics_client.dart';
+import 'package:pilah_mobile/features/profile/analytics/profile_analytics.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
+import 'package:pilah_mobile/features/profile/presentation/widgets/my_roles_section.dart';
+import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_confirm_dialog.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_refresh_indicator.dart';
 import 'package:pilah_mobile/design/constants/form_style.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_consent_provider.dart';
+import 'package:pilah_mobile/features/analytics/presentation/widgets/analytics_consent_card.dart';
 import 'package:pilah_mobile/features/beranda/data/nasabah_repository.dart';
 import 'package:pilah_mobile/features/beranda/presentation/widgets/nasabah_resource.dart';
 import 'package:pilah_mobile/services/di.dart';
@@ -137,37 +144,45 @@ class _ProfilNasabahBodyState extends State<_ProfilNasabahBody> {
   }
 }
 
-class _IdentityCard extends StatelessWidget {
+class _IdentityCard extends ConsumerWidget {
   const _IdentityCard({required this.name});
   final String name;
   @override
-  Widget build(BuildContext context) => NasabahCard(
-      padding: 24,
-      radius: 24,
-      child: Column(children: [
-        CircleAvatar(
-            radius: 36,
-            backgroundColor: NasabahStyle.emeraldLight,
-            child: Text(
-                name.isEmpty ? 'N' : name.characters.first.toUpperCase(),
-                style: NasabahStyle.text(28,
-                    weight: AppFontWeight.bold,
-                    color: NasabahStyle.emeraldDark))),
-        const SizedBox(height: 16),
-        Text(name.isEmpty ? 'Nama belum tersedia' : name,
-            textAlign: TextAlign.center,
-            style: NasabahStyle.text(20, weight: AppFontWeight.bold)),
-        const SizedBox(height: 12),
-        Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-                color: NasabahStyle.emeraldLight,
-                borderRadius: BorderRadius.circular(AppRadius.sm)),
-            child: Text('Nasabah',
-                style: NasabahStyle.text(13,
-                    weight: AppFontWeight.semibold,
-                    color: NasabahStyle.emeraldDark))),
-      ]));
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(authenticationProvider);
+    final auth = state is Authenticated ? state.authEntity : null;
+    return NasabahCard(
+        padding: 24,
+        radius: 24,
+        child: Column(children: [
+          CircleAvatar(
+              radius: 36,
+              backgroundColor: NasabahStyle.emeraldLight,
+              child: Text(
+                  name.isEmpty ? 'N' : name.characters.first.toUpperCase(),
+                  style: NasabahStyle.text(28,
+                      weight: AppFontWeight.bold,
+                      color: NasabahStyle.emeraldDark))),
+          const SizedBox(height: 16),
+          Text(name.isEmpty ? 'Nama belum tersedia' : name,
+              textAlign: TextAlign.center,
+              style: NasabahStyle.text(20, weight: AppFontWeight.bold)),
+          const SizedBox(height: 12),
+          Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                  color: NasabahStyle.emeraldLight,
+                  borderRadius: BorderRadius.circular(AppRadius.sm)),
+              child: Text('Nasabah',
+                  style: NasabahStyle.text(13,
+                      weight: AppFontWeight.semibold,
+                      color: NasabahStyle.emeraldDark))),
+          if (RoleSwitcher.isAvailableFor(auth)) ...[
+            const SizedBox(height: AppSpacing.lg),
+            const ConnectedRoleSwitcher(),
+          ],
+        ]));
+  }
 }
 
 class _AccountCard extends StatelessWidget {
@@ -261,6 +276,7 @@ class _ProfileBodyState extends State<_ProfileBody> {
   late final _alamatCtrl = TextEditingController(text: _identity.alamat);
   late String _jenisKelamin = _identity.jenisKelamin;
   DateTime? _tanggalLahir;
+  ProfileEditTracking? _tracking;
 
   @override
   void initState() {
@@ -270,6 +286,7 @@ class _ProfileBodyState extends State<_ProfileBody> {
 
   @override
   void dispose() {
+    _noteClosed();
     _namaCtrl.dispose();
     _noHpCtrl.dispose();
     _alamatCtrl.dispose();
@@ -284,17 +301,34 @@ class _ProfileBodyState extends State<_ProfileBody> {
     _tanggalLahir = _identity.tanggalLahir;
   }
 
-  void _startEdit() => setState(() {
-        _resetFields();
-        _editing = true;
-        _error = null;
-      });
+  AnalyticsClient get _analytics =>
+      ProviderScope.containerOf(context, listen: false)
+          .read(analyticsClientProvider);
 
-  void _cancel() => setState(() {
-        _resetFields();
-        _editing = false;
-        _error = null;
-      });
+  /// Told while the fields still hold what was typed. Nothing is noted when no
+  /// edit is open, or when the one that was has been saved.
+  void _noteClosed() => _tracking?.closed(
+      changed: _changedFields(_namaCtrl.text.trim(), _noHpCtrl.text.trim(),
+              _alamatCtrl.text.trim())
+          .length);
+
+  void _startEdit() {
+    _tracking = ProfileEditTracking(_analytics);
+    setState(() {
+      _resetFields();
+      _editing = true;
+      _error = null;
+    });
+  }
+
+  void _cancel() {
+    _noteClosed();
+    setState(() {
+      _resetFields();
+      _editing = false;
+      _error = null;
+    });
+  }
 
   bool _sameDate(DateTime? a, DateTime? b) =>
       a == null && b == null ||
@@ -316,6 +350,19 @@ class _ProfileBodyState extends State<_ProfileBody> {
     if (picked != null) setState(() => _tanggalLahir = picked);
   }
 
+  /// Which parts of the profile differ from what is saved, by name only.
+  Set<ProfileSettingsField> _changedFields(
+          String nama, String noHp, String alamat) =>
+      {
+        if (nama != _identity.name) ProfileSettingsField.name,
+        if (noHp != _identity.noHp) ProfileSettingsField.phone,
+        if (alamat != _identity.alamat) ProfileSettingsField.address,
+        if (_jenisKelamin != _identity.jenisKelamin)
+          ProfileSettingsField.gender,
+        if (!_sameDate(_tanggalLahir, _identity.tanggalLahir))
+          ProfileSettingsField.birthDate,
+      };
+
   Future<void> _save() async {
     setState(() {
       _saving = true;
@@ -324,6 +371,10 @@ class _ProfileBodyState extends State<_ProfileBody> {
     final nama = _namaCtrl.text.trim();
     final noHp = _noHpCtrl.text.trim();
     final alamat = _alamatCtrl.text.trim();
+    final changed = _changedFields(nama, noHp, alamat);
+    final analytics = _analytics;
+    final tracking = _tracking;
+    tracking?.sending();
     try {
       final updated = await di<NasabahRepository>().updateProfile(
         nama: nama != _identity.name ? nama : null,
@@ -335,6 +386,8 @@ class _ProfileBodyState extends State<_ProfileBody> {
             : _tanggalLahir,
         alamat: alamat != _identity.alamat ? alamat : null,
       );
+      tracking?.saved();
+      if (changed.isNotEmpty) profileSettingsSaved(analytics, changed);
       if (!mounted) return;
       setState(() {
         _identity = updated;
@@ -343,18 +396,21 @@ class _ProfileBodyState extends State<_ProfileBody> {
       });
       _resetFields();
     } on NasabahApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _error = e.message;
-      });
+      tracking?.sendFailed(e.statusCode);
+      _showSaveError(e.message);
     } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _error = 'Perubahan gagal disimpan. Periksa koneksi dan coba lagi.';
-      });
+      tracking?.sendFailed(null);
+      _showSaveError(
+          'Perubahan gagal disimpan. Periksa koneksi dan coba lagi.');
     }
+  }
+
+  void _showSaveError(String message) {
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _error = message;
+    });
   }
 
   @override
@@ -399,6 +455,16 @@ class _ProfileBodyState extends State<_ProfileBody> {
                   onSave: _saving ? null : _save,
                 )
               : _ProfileDetailsCard(identity: _identity),
+          const SizedBox(height: 24),
+          const MyRolesSection(),
+          // Only where it applies, so a hidden card leaves no gap.
+          Consumer(
+              builder: (context, ref, _) =>
+                  ref.watch(analyticsToggleVisibleProvider)
+                      ? const Padding(
+                          padding: EdgeInsets.only(top: 24),
+                          child: AnalyticsConsentCard())
+                      : const SizedBox.shrink()),
           const SizedBox(height: 24),
           _LogoutCard(onLogout: widget.onLogout),
         ],

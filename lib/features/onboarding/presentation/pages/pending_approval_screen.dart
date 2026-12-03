@@ -8,6 +8,7 @@ import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
+import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
 
 class PendingApprovalScreen extends ConsumerWidget {
   const PendingApprovalScreen({super.key});
@@ -99,6 +100,8 @@ class PendingApprovalScreen extends ConsumerWidget {
     ref.listen(authenticationProvider, (previous, state) {
       if (state is Unauthenticated) context.go('/login');
     });
+    final session = ref.watch(authenticationProvider);
+    final auth = session is Authenticated ? session.authEntity : null;
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: SingleChildScrollView(
@@ -239,7 +242,19 @@ class PendingApprovalScreen extends ConsumerWidget {
 
             const SizedBox(height: 32),
 
-            // 5. Action Button
+            // 5. Way back to the other role. An account that is a Nasabah too
+            // (PIL-543) is on this screen because its Pengurus role is waiting
+            // for review; the profile, where the switch lives, is out of reach
+            // from here, so without this the only way out is a logout.
+            if (RoleSwitcher.isAvailableFor(auth)) ...[
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 24.0),
+                child: ConnectedRoleSwitcher(),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // 6. Action Button
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24.0),
               child: AppButton(

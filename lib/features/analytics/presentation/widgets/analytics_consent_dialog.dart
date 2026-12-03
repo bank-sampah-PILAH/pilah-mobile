@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:pilah_mobile/design/widgets/app_dialog.dart';
 
-/// Asks a pengurus whether the steps they take in the app may be noted.
+/// Asks a pengurus or a nasabah whether the steps they take in the app may be
+/// noted. Both get this one text, so it must not speak of the reader's own data
+/// as somebody else's.
 ///
 /// Answers `true` for agree and `false` for decline. The dialog cannot be
 /// dismissed by tapping outside or going back, so there is no answer until the
-/// pengurus gives one, and silence is never taken for a refusal or a consent.
+/// user gives one, and silence is never taken for a refusal or a consent.
 ///
 /// The text says whether the screen is recorded. Where it is, it says personal
 /// data (names, balances, address, photos, email addresses, phone numbers) is
@@ -39,8 +41,9 @@ Future<bool?> showAnalyticsConsentDialog(
             title: 'Bantu kami meningkatkan pengalaman Anda',
             message:
                 'Kami mencatat langkah yang Anda lakukan di PILAH, misalnya '
-                'saat setoran disimpan, untuk memahami di mana pengguna '
-                'kesulitan dan meningkatkan pengalaman Anda. '
+                'layar yang Anda buka dan tombol yang Anda tekan, untuk '
+                'memahami di mana pengguna kesulitan dan meningkatkan '
+                'pengalaman Anda. '
                 '${recordsScreen ? _screenRecorded : _screenNotRecorded}\n\n'
                 'Data dikirim ke PostHog, penyedia layanan analitik di luar '
                 'negeri, bersama data teknis seperti jenis perangkat dan '
@@ -61,19 +64,22 @@ Future<bool?> showAnalyticsConsentDialog(
   );
 }
 
-const _screenNotRecorded = 'Kami tidak merekam layar, dan tidak mencatat nama '
-    'nasabah, saldo, foto, email, atau nomor telepon.';
+const _screenNotRecorded = 'Kami tidak merekam layar, dan tidak mencatat nama, '
+    'saldo, foto, email, atau nomor telepon.';
 
 const _addressNotSent = 'Alamat halaman tidak dikirim.';
 
 // The recording holds a picture of the page structure, which names the site and
-// its files, so the text does not promise more than is true.
-const _addressRecorded = 'Rute halaman tidak dikirim. Di web, alamat situs dan '
+// its files, and a heatmap is filed under the route pattern of the screen, so
+// the text does not promise more than is true.
+const _addressRecorded = 'Halaman hanya disebut dengan pola rutenya (misalnya '
+    'nasabah/:id), tanpa angka atau nama sebenarnya. Di web, alamat situs dan '
     'berkas bawaannya ikut tercatat sebagai bagian dari tampilan halaman.';
 
-// What is masked and what is not is spelled out: a pengurus must be able to tell
-// what someone watching the recording can read.
+// What is masked and what is not is spelled out: whoever reads it must be able
+// to tell what someone watching the recording can read.
 const _screenRecorded = 'Kami juga merekam layar, supaya tim dapat melihat '
-    'langkah mana yang menyulitkan. Nama nasabah, saldo, alamat, foto, email, '
+    'langkah mana yang menyulitkan. Nama, saldo, alamat, foto, email, '
     'dan nomor telepon disamarkan sehingga tidak terlihat. Label dan judul '
-    'tetap dari aplikasi tetap terlihat.';
+    'tetap dari aplikasi tetap terlihat. Kami juga mencatat posisi ketukan dan '
+    'gerakan kursor pada layar, untuk melihat bagian mana yang sering disentuh.';

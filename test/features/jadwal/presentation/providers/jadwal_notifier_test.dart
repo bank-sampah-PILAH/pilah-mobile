@@ -13,6 +13,7 @@ import 'package:pilah_mobile/features/jadwal/domain/entities/jadwal_page_result.
 import 'package:pilah_mobile/features/jadwal/domain/repositories/jadwal_repository.dart';
 import 'package:pilah_mobile/features/jadwal/presentation/providers/jadwal_provider.dart';
 import 'package:pilah_mobile/features/jadwal/presentation/states/jadwal_state.dart';
+import 'package:pilah_mobile/services/di.dart';
 
 class _MockJadwalRepository extends Mock implements JadwalRepository {}
 
@@ -45,6 +46,20 @@ void providerTest(
 }
 
 void main() {
+  test('provider resolves its repository from DI', () async {
+    final repository = _MockJadwalRepository();
+    di.registerSingleton<JadwalRepository>(repository);
+    final container = ProviderContainer();
+    addTearDown(() async {
+      container.dispose();
+      await di.unregister<JadwalRepository>();
+    });
+
+    expect(
+        container.read(jadwalProvider.notifier).repository, same(repository));
+    expect(container.read(jadwalProvider), isA<JadwalInitial>());
+  });
+
   test('initial state has value equality', () {
     expect(JadwalInitial(), JadwalInitial());
   });

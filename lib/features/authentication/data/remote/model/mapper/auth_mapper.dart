@@ -15,6 +15,7 @@ class AuthMapper {
       bankSampahNama: response.user.bankSampahNama,
       bankSampahStatus: response.user.bankSampahStatus,
       role: response.user.role,
+      roles: response.user.roles,
       isPrimaryPengelola: response.user.isPrimaryPengelola ?? false,
       noHp: response.user.noHp,
       jenisKelamin: response.user.jenisKelamin,
@@ -41,6 +42,8 @@ class AuthMapper {
       bankSampahNama: json['bank_sampah_nama']?.toString(),
       bankSampahStatus: json['bank_sampah_status']?.toString(),
       role: json['role']?.toString(),
+      roles: (json['roles'] as List?)?.map((role) => role as String).toList() ??
+          const [],
       isPrimaryPengelola: json['is_primary_pengelola'] == true,
       noHp: json['no_hp']?.toString() ?? '',
       jenisKelamin: json['jenis_kelamin']?.toString() ?? '',

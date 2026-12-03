@@ -89,6 +89,25 @@ void main() {
             'of the statement would outlive the preview on native');
   });
 
+  testWidgets('Unduh tells whoever opened the preview', (tester) async {
+    installFakePathProvider(downloads: 'Downloads', temporary: 'tmp');
+    installFakeSharePlatform();
+    var downloads = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: NasabahPdfPreviewPage(
+          export: export,
+          viewer: const Text('fake viewer'),
+          onDownload: () => downloads++),
+    ));
+    expect(downloads, 0);
+
+    await tester.tap(find.byTooltip('Unduh'));
+    await pumpUntilFound(tester, find.textContaining('tersimpan di folder'));
+
+    expect(downloads, 1);
+    await settleToasts(tester);
+  });
+
   testWidgets('a supplied viewer replaces the pdfrx viewer', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: NasabahPdfPreviewPage(

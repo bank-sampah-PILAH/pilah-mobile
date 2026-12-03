@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,8 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 
 import '../../../../support/fake_image_download.dart';
 import '../../../../support/auth_support.dart';
+
+import '../../../../support/fake_analytics_client.dart';
 
 class _MockUrlLauncher extends Mock
     with MockPlatformInterfaceMixin
@@ -73,10 +76,15 @@ void main() {
     await di.unregister<NasabahRepository>();
   });
 
-  Future<void> open(WidgetTester tester, NasabahBank fixture) async {
+  Future<void> open(WidgetTester tester, NasabahBank fixture,
+      {FakeAnalyticsClient? analytics}) async {
     di.registerSingleton<NasabahRepository>(_Repository(fixture));
     await tester.pumpWidget(withAuthenticationProvider(
-        auth, const MaterialApp(home: NasabahBankPage())));
+        auth, const MaterialApp(home: NasabahBankPage()),
+        overrides: [
+          if (analytics != null)
+            analyticsClientProvider.overrideWithValue(analytics),
+        ]));
     await tester.pumpAndSettle();
   }
 
@@ -190,6 +198,21 @@ void main() {
       await tester.pump();
 
       verify(() => launcher.launchUrl('tel:081234567890', any())).called(1);
+    });
+
+    testWidgets('notes that the contact was called, not the number',
+        (tester) async {
+      when(() => launcher.launchUrl(any(), any()))
+          .thenAnswer((_) async => true);
+      final analytics = FakeAnalyticsClient();
+      await open(tester, _melati, analytics: analytics);
+
+      await tester.tap(find.byTooltip('Hubungi PIC'));
+      await tester.pump();
+
+      expect(analytics.events.single.name, 'bank_pic_dihubungi');
+      expect(
+          analytics.events.single.properties, {'sumber': 'detail_bank_saya'});
     });
 
     testWidgets('quietly ignores a device without a dialer', (tester) async {

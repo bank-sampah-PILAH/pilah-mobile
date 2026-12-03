@@ -10,6 +10,7 @@
 abstract final class AnalyticsProps {
   static const allowed = <String>{
     'ada_hasil',
+    'ada_mendatang',
     'aksi',
     'alasan',
     'alasan_gagal',

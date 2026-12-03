@@ -9,6 +9,8 @@ window.posthog = {
     window.__calls.push('init');
     window.__initCalls = (window.__initCalls || 0) + 1;
     window.__initArgs = [key, options];
+    // posthog-js keeps the project token in its config once it is initialised.
+    window.posthog.config = Object.assign({}, options, { token: key });
   },
   opt_out_capturing: function () { window.__calls.push('opt_out_capturing'); },
   opt_in_capturing: function (options) {
@@ -28,4 +30,11 @@ window.posthog = {
     window.__registered.push(props);
   },
   reset: function () { window.__calls.push('reset'); },
+  // What the heatmap bridge replaces and calls.
+  scrollManager: { scrollY: function () { return 0; }, scrollX: function () { return 7; } },
+  loadToolbar: function (state) {
+    window.__calls.push('loadToolbar');
+    window.__toolbarState = state;
+    return true;
+  },
 };

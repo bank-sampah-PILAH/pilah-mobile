@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,6 +53,7 @@ void main() {
     api = StubApi();
     notifier = buildProfileNotifier(api);
     useCases = _MockUseCases();
+    when(() => useCases.hasSession()).thenAnswer((_) async => true);
     when(() => useCases.getMe())
         .thenAnswer((_) async => Right(_session(primary: true)));
     container = ProviderContainer(
@@ -157,7 +159,7 @@ void main() {
       }
 
       test('is read again after a hand-over and loses the marker', () async {
-        await container.read(authenticationProvider.notifier).refreshUser();
+        await container.read(authenticationProvider.notifier).checkSession();
         expect(marker(), isTrue);
         await notifier.load();
         when(() => useCases.getMe())
@@ -171,7 +173,7 @@ void main() {
       });
 
       test('is left alone when the hand-over is refused', () async {
-        await container.read(authenticationProvider.notifier).refreshUser();
+        await container.read(authenticationProvider.notifier).checkSession();
         await notifier.load();
         api.on('POST', '/api/v1/team/transfer', status: 403, json: {
           'error': 'Hanya pengelola utama yang dapat melakukan aksi ini'
@@ -288,8 +290,21 @@ void main() {
       });
       final before = api.requests.where((r) => r.path == '/api/v1/team').length;
 
+      // The reload must outlast the former 50 ms assumption even locally.
+      api.delay('GET', '/api/v1/team', const Duration(milliseconds: 150));
+      final previousRoster = container.read(profileProvider).team;
+      final reloaded = Completer<ProfileState>();
+      final reloadSubscription = container.listen(profileProvider, (_, next) {
+        if (next.status == ProfileStatus.loaded &&
+            !identical(next.team, previousRoster) &&
+            !reloaded.isCompleted) {
+          reloaded.complete(next);
+        }
+      });
+      addTearDown(reloadSubscription.close);
+
       final error = await notifier.transferPrimary('u2');
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await reloaded.future.timeout(const Duration(seconds: 10));
 
       expect(error, isNotNull);
       expect(api.requests.where((r) => r.path == '/api/v1/team').length,
@@ -299,6 +314,99 @@ void main() {
       expect(state.team.last.isPrimary, isTrue);
       expect(state.status, ProfileStatus.loaded);
       expect(state.isChangingTeam, isFalse);
+    });
+  });
+
+  group('multiple Pengurus Utama', () {
+    setUp(() {
+      stubProfile(api, team: {
+        'members': [
+          _member('u1', 'Siti', primary: true, me: true),
+          _member('u2', 'Andi'),
+        ],
+      });
+      api.on('GET', '/api/v1/team/invite', json: {
+        'token': 't',
+        'invite_url': 'https://pilah.test/invite/t',
+        'expires_at': '2030-01-04T12:00:00Z',
+      });
+    });
+
+    test('promotion and demotion update the roster without dropping invite',
+        () async {
+      await notifier.load();
+      api.on('POST', '/api/v1/team/promote', json: {
+        'members': [
+          _member('u1', 'Siti', primary: true, me: true),
+          _member('u2', 'Andi', primary: true),
+        ],
+      });
+      expect(await notifier.promotePrimary('u2'), isNull);
+      expect(api.last.path, '/api/v1/team/promote');
+      expect(api.last.json, {'id': 'u2'});
+      expect(container.read(profileProvider).team.every((m) => m.isPrimary),
+          isTrue);
+      expect(container.read(profileProvider).invite, isNotNull);
+
+      api.on('POST', '/api/v1/team/demote', json: {
+        'members': [
+          _member('u1', 'Siti', primary: true, me: true),
+          _member('u2', 'Andi'),
+        ],
+      });
+      expect(await notifier.demotePrimary('u2'), isNull);
+      expect(api.last.path, '/api/v1/team/demote');
+      expect(api.last.json, {'id': 'u2'});
+      expect(container.read(profileProvider).team.last.isPrimary, isFalse);
+      expect(container.read(profileProvider).invite, isNotNull);
+    });
+
+    test('a stale roster cannot overwrite a successful promotion', () async {
+      await notifier.load();
+      api.delay('GET', '/api/v1/team', const Duration(milliseconds: 120));
+      api.on('POST', '/api/v1/team/promote', json: {
+        'members': [
+          _member('u1', 'Siti', primary: true, me: true),
+          _member('u2', 'Andi', primary: true),
+        ],
+      });
+      final stale = notifier.load(silent: true);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await notifier.promotePrimary('u2');
+      await stale;
+      expect(container.read(profileProvider).team.last.isPrimary, isTrue);
+    });
+
+    test('a response from the previous session is ignored', () async {
+      await notifier.load();
+      api.delay(
+          'POST', '/api/v1/team/promote', const Duration(milliseconds: 60));
+      api.on('POST', '/api/v1/team/promote', json: {
+        'members': [_member('u2', 'Andi', primary: true)],
+      });
+      final pending = notifier.promotePrimary('u2');
+      notifier.reset();
+      await pending;
+      expect(container.read(profileProvider).team, isEmpty);
+    });
+
+    test('reload refreshes the session after another lead demotes the user',
+        () async {
+      await container.read(authenticationProvider.notifier).checkSession();
+      await notifier.load();
+      when(() => useCases.getMe())
+          .thenAnswer((_) async => Right(_session(primary: false)));
+      stubProfile(api, team: {
+        'members': [
+          _member('u1', 'Siti', me: true),
+          _member('u2', 'Andi', primary: true),
+        ],
+      });
+      await notifier.load(silent: true, syncSession: true);
+      await Future<void>.delayed(Duration.zero);
+      final auth = container.read(authenticationProvider) as Authenticated;
+      expect(auth.authEntity.isPrimaryPengelola, isFalse);
+      expect(container.read(profileProvider).invite, isNull);
     });
   });
 

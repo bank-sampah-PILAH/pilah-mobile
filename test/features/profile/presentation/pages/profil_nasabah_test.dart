@@ -1,6 +1,13 @@
 import 'dart:async';
+import 'package:pilah_mobile/design/widgets/app_button.dart';
+import 'package:pilah_mobile/design/widgets/nasabah_card.dart';
+import 'package:pilah_mobile/features/authentication/application/role_switch_coordinator.dart';
+import 'package:pilah_mobile/features/authentication/presentation/providers/role_switch_provider.dart';
 
+import 'package:pilah_mobile/core/analytics/analytics_consent_store.dart';
 import 'package:pilah_mobile/core/client/app_environment.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_consent_provider.dart';
 import 'package:pilah_mobile/features/beranda/data/nasabah_repository.dart';
 import 'package:pilah_mobile/preview/preview_nasabah_repository.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +24,8 @@ import 'package:pilah_mobile/services/di.dart';
 import 'package:pilah_mobile/features/profile/presentation/providers/profile_provider.dart';
 import '../../../../support/approved_membership.dart';
 import '../../../../support/auth_support.dart';
+import '../../../../support/fake_analytics_client.dart';
+import '../../../../support/fake_app_storage.dart';
 import '../../../../support/profile_support.dart';
 
 class _Environment extends Mock implements AppEnvironment {}
@@ -49,6 +58,9 @@ void main() {
     bool membershipActive = true,
     TestAuthenticationNotifier? authNotifier,
     NasabahRepository? repository,
+    RoleSwitchCoordinator? coordinator,
+    FakeAnalyticsClient? analytics,
+    FakeAppStorage? storage,
   }) async {
     final auth = authNotifier ??
         authNotifierIn(Authenticated(
@@ -81,10 +93,17 @@ void main() {
     router.go(route);
     await tester.pumpWidget(ProviderScope(
       overrides: [
+        if (coordinator != null)
+          roleSwitchProvider.overrideWith((_) => coordinator),
         nasabahApprovalProvider.overrideWith(() => approval),
         authenticationProvider.overrideWith(() => auth),
         // The shell watches the profile for its logo; no data source here.
         profileProvider.overrideWith(SilentProfileNotifier.new),
+        if (analytics != null) ...[
+          analyticsClientProvider.overrideWithValue(analytics),
+          analyticsConsentStoreProvider.overrideWithValue(
+              AnalyticsConsentStore(storage ?? FakeAppStorage())),
+        ],
       ],
       child: MaterialApp.router(routerConfig: router),
     ));
@@ -92,7 +111,88 @@ void main() {
     expect(tester.takeException(), isNull);
   }
 
+  for (final size in [const Size(390, 844), const Size(1440, 900)]) {
+    testWidgets(
+        'customer switch sits below role badge inside the identity card ($size)',
+        (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const account = AuthEntity(
+          id: 'dual-customer',
+          name: 'Siti Aminah',
+          email: 'siti@example.test',
+          photoUrl: '',
+          token: 'test-token',
+          role: 'nasabah',
+          roles: ['nasabah', 'pengelola'],
+          nextStep: 'dashboard',
+          bankSampahStatus: 'active');
+      final coordinator = RoleSwitchCoordinator(
+          readSession: () => account,
+          requestRole: (_) => throw StateError('not used'),
+          persistSession: (_, __) async {},
+          resetRoleState: () {},
+          publishSession: (_) {});
+      await openProfile(tester,
+          authNotifier: authNotifierIn(Authenticated(authEntity: account)),
+          coordinator: coordinator);
+      final action = find.widgetWithText(AppButton, 'Pindah Role ke Pengurus');
+      expect(action, findsOneWidget);
+      final identityCard =
+          find.ancestor(of: action, matching: find.byType(NasabahCard));
+      expect(identityCard, findsOneWidget);
+      final role =
+          find.descendant(of: identityCard, matching: find.text('Nasabah'));
+      expect(role, findsOneWidget);
+      expect(tester.getTopLeft(action).dy,
+          greaterThan(tester.getBottomLeft(role).dy));
+      expect(
+          tester.getRect(identityCard).contains(tester.getBottomRight(action)),
+          isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   group('PIL-226 profil nasabah — proposed RED slice', () {
+    testWidgets(
+        'single-role customer sees Role saya with the way to become a '
+        'Pengurus, and no switch action', (tester) async {
+      await openProfile(tester);
+      expect(find.text('Role saya'), findsOneWidget);
+      expect(find.text('Jadi Pengurus'), findsOneWidget);
+      expect(find.text('Daftar sebagai Nasabah'), findsNothing);
+      expect(find.text('Pindah Role ke Pengurus'), findsNothing);
+    });
+
+    testWidgets('customer with both roles sees Role saya but no role to add',
+        (tester) async {
+      const account = AuthEntity(
+          id: 'dual-customer',
+          name: 'Siti Aminah',
+          email: 'siti@example.test',
+          photoUrl: '',
+          token: 'test-token',
+          role: 'nasabah',
+          roles: ['nasabah', 'pengelola'],
+          nextStep: 'dashboard',
+          bankSampahStatus: 'active');
+      final coordinator = RoleSwitchCoordinator(
+          readSession: () => account,
+          requestRole: (_) => throw StateError('not used'),
+          persistSession: (_, __) async {},
+          resetRoleState: () {},
+          publishSession: (_) {});
+      await openProfile(tester,
+          authNotifier: authNotifierIn(Authenticated(authEntity: account)),
+          coordinator: coordinator);
+      expect(find.text('Role saya'), findsOneWidget);
+      expect(find.text('Jadi Pengurus'), findsNothing);
+      expect(find.text('Daftar sebagai Nasabah'), findsNothing);
+      expect(find.text('Pindah Role ke Pengurus'), findsOneWidget);
+    });
+
     testWidgets(
         'logout clears customer identity without loading staff settings',
         (tester) async {
@@ -157,9 +257,43 @@ void main() {
       expect(find.text('Old session name'), findsNothing);
     });
 
+    testWidgets('customer can change the analytics choice from Profil',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final storage = FakeAppStorage();
+      // Already answered, so the dialog does not come up over the profile.
+      await AnalyticsConsentStore(storage).deny('nasabah-226');
+      final analytics = FakeAnalyticsClient();
+
+      await openProfile(tester, analytics: analytics, storage: storage);
+      expect(find.text('Analitik penggunaan'), findsOneWidget);
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+
+      expect(analytics.calls, contains('start'));
+    });
+
+    testWidgets('profile has no analytics switch where nothing can record',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await openProfile(tester,
+          analytics: FakeAnalyticsClient(isAvailable: false));
+
+      expect(find.text('Informasi Pribadi'), findsOneWidget);
+      expect(find.text('Analitik penggunaan'), findsNothing);
+    });
+
     testWidgets('role nasabah tidak dilabeli Pengelola', (tester) async {
       await openProfile(tester);
-      expect(find.text('Nasabah'), findsOneWidget);
+      // The badge under the name and the row in Role saya.
+      expect(find.text('Nasabah'), findsNWidgets(2));
       expect(find.text('Pengelola'), findsNothing);
     });
 

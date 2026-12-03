@@ -304,8 +304,10 @@ void main() {
                   data: {'error': 'private detail'})));
       await expectLater(
           repository.updateProfile(nama: 'Siti'),
-          throwsA(isA<NasabahApiException>().having(
-              (e) => e.message, 'message', isNot(contains('private detail')))));
+          throwsA(isA<NasabahApiException>()
+              .having((e) => e.message, 'message',
+                  isNot(contains('private detail')))
+              .having((e) => e.statusCode, 'statusCode', status)));
     });
   }
 

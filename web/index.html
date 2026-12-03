@@ -13,6 +13,50 @@
   <title>PILAH | Beranda</title>
 </head>
 <body>
+  <script>
+    // PostHog opens its toolbar with a link like `/#__posthog={...}`. Flutter's
+    // router would read that as a route, so the state is taken out of the
+    // address before Flutter starts and PosthogWebHeatmap hands it to the
+    // library later. The library reads the state as base64 first and as plain
+    // JSON second, so this does too.
+    (function () {
+      var launch = (location.hash || '').match(/__posthog=([^&]*)/);
+      if (!launch) return;
+      try {
+        var raw = decodeURIComponent(launch[1]);
+        try {
+          window.__phToolbarState = JSON.parse(atob(raw));
+        } catch (e) {
+          window.__phToolbarState = JSON.parse(raw);
+        }
+      } catch (e) {}
+      history.replaceState(null, '', location.pathname + location.search + '#/');
+    })();
+  </script>
+  <script>
+    // "Authenticate" in PostHog's toolbar leaves for PostHog and comes back with
+    // `__posthog_toolbar=code:...` in the address. The toolbar reads it only
+    // when it starts, long after Flutter's router has rewritten the address, so
+    // it is kept aside here and PosthogWebHeatmap puts it back. The address is
+    // tidied the way the toolbar itself does it.
+    (function () {
+      let hash = location.hash || '';
+      try { hash = decodeURIComponent(hash); } catch (e) {}
+      const back = /__posthog_toolbar=([^&]*)/.exec(hash);
+      if (!back) return;
+      window.__phToolbarCallback = back[1];
+      let rest = hash
+        .replaceAll(/[?&]?__posthog_toolbar=[^&]*/g, '')
+        .replaceAll(/&&+/g, '&')
+        .replace(/[?&]$/, '')
+        .replace(/^#&/, '#')
+        .replace(/^#$/, '');
+      if (hash.includes('?__posthog_toolbar=')) {
+        rest = rest.replace(/(^#\/[^?]*)&/, '$1?');
+      }
+      history.replaceState(null, '', location.pathname + location.search + rest);
+    })();
+  </script>
   <!-- Required by automatic Passkeys plugin registration, before Flutter starts. -->
   <script src="vendor/passkeys-2.4.0/bundle.js"></script>
   <script>

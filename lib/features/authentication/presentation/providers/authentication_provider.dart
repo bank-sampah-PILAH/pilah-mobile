@@ -2,6 +2,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:pilah_mobile/core/notifications/push_presentation.dart';
 import 'dart:async';
 import 'package:pilah_mobile/core/client/network_service.dart';
+import 'package:pilah_mobile/core/providers/session_scoped_state.dart';
 import 'package:pilah_mobile/core/notifications/firebase_push.dart';
 import 'package:pilah_mobile/core/notifications/push_session.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -41,11 +42,13 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
   final PushSession? _pushSession;
   final PushPresentation<RemoteMessage>? _pushPresentation;
   AuthEntity? _activeSession;
+  int _sessionRevision = 0;
 
   @override
   AuthenticationStates build() => AuthenticationInitial();
 
   Future<void> postLogin(String email, String password) async {
+    ++_sessionRevision;
     _rememberCurrentSession();
     state = AuthenticationLoading();
     final response = await _useCases.postLogin(email, password);
@@ -54,7 +57,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
       (failure) => state = AuthenticationFailure(
         message: failure.displayMessage,
       ),
-      _emitAuthenticated,
+      _completeLogin,
     );
   }
 
@@ -64,7 +67,32 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
     }
   }
 
+  Future<void> selectRole(String role) async {
+    final current = state;
+    if (current is! RoleSelectionRequired || current.isSubmitting) return;
+    if (!current.authEntity.hasValidAssignedRoles ||
+        !current.authEntity.ownedRoles.contains(role)) {
+      return;
+    }
+    final revision = ++_sessionRevision;
+    state = RoleSelectionRequired(
+        authEntity: current.authEntity, isSubmitting: true);
+    final result = await _useCases.selectRole(role);
+    if (!ref.mounted || revision != _sessionRevision) return;
+    result.fold(
+      (failure) => state = RoleSelectionRequired(
+        authEntity: current.authEntity,
+        message: failure.displayMessage,
+      ),
+      (entity) {
+        resetSessionState(ref.container);
+        _emitAuthenticated(entity);
+      },
+    );
+  }
+
   Future<void> loginWithGoogle(String idToken) async {
+    ++_sessionRevision;
     _rememberCurrentSession();
     state = AuthenticationLoading();
     final response = await _loginWithGoogleUseCase.execute(idToken);
@@ -75,7 +103,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
       ),
       (outcome) {
         if (outcome is GoogleSession) {
-          _emitAuthenticated(outcome.auth);
+          _completeLogin(outcome.auth);
         } else if (outcome is GoogleRegistrationRequired) {
           state = GoogleRegistrationPending(registration: outcome);
         } else {
@@ -88,6 +116,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
   }
 
   Future<void> registerGoogleRole(GoogleRegistrationRole role) async {
+    ++_sessionRevision;
     final registration = switch (state) {
       GoogleRegistrationPending(:final registration) => registration,
       GoogleRegistrationFailure(:final registration) => registration,
@@ -126,6 +155,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
   /// for the new role is in place, or the server's reason when the change is
   /// refused, in which case the current session is left as it was.
   Future<String?> changeRole(GoogleRegistrationRole role) async {
+    ++_sessionRevision;
     final result = await _loginWithGoogleUseCase.changeRole(role);
     return result.fold(
       (failure) => failure.displayMessage,
@@ -139,6 +169,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
   /// Disconnect Google too; otherwise the next authenticate call reuses its
   /// account and cannot switch identities. PILAH state is still cleared on error.
   Future<void> changeGoogleAccount() async {
+    ++_sessionRevision;
     _rememberCurrentSession();
     try {
       await GoogleSignIn.instance.disconnect();
@@ -148,6 +179,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
 
   /// Restores a persisted session on app start; rejected tokens are cleared.
   Future<void> checkSession() async {
+    ++_sessionRevision;
     _rememberCurrentSession();
     state = AuthenticationLoading();
     if (!await _useCases.hasSession()) {
@@ -162,11 +194,12 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
         await _useCases.logout();
         if (ref.mounted) _emitUnauthenticated();
       },
-      (entity) async => _emitAuthenticated(entity),
+      (entity) async => _completeLogin(entity),
     );
   }
 
   Future<void> logout() async {
+    ++_sessionRevision;
     state = AuthenticationLoading();
     if (_isWeb) {
       try {
@@ -193,6 +226,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
   /// a failure is reported through [onError].
   Future<void> discardRegistration(
       {void Function(String message)? onError}) async {
+    ++_sessionRevision;
     state = AuthenticationLoading();
     if (_isWeb) {
       try {
@@ -218,14 +252,39 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
 
   /// Refreshes user data without a loading state and keeps the session on error.
   Future<void> refreshUser() async {
+    if (state is! Authenticated) return;
+    final revision = _sessionRevision;
     final result = await _useCases.getMe();
-    if (!ref.mounted) return;
+    if (!ref.mounted ||
+        revision != _sessionRevision ||
+        state is! Authenticated) {
+      return;
+    }
     result.fold((_) {}, _emitAuthenticated);
+  }
+
+  /// Called by the coordinator only after the new token pair is persisted.
+  void applyRoleSession(AuthEntity entity) {
+    ++_sessionRevision;
+    _emitAuthenticated(entity);
   }
 
   void _rememberCurrentSession() {
     final current = state;
     if (current is Authenticated) _activeSession = current.authEntity;
+  }
+
+  void _completeLogin(AuthEntity entity) {
+    if (!entity.hasValidAssignedRoles) {
+      state = AuthenticationFailure(
+          message: 'Peran akun tidak valid. Silakan masuk kembali.');
+      return;
+    }
+    if (entity.ownedRoles.length > 1) {
+      state = RoleSelectionRequired(authEntity: entity);
+      return;
+    }
+    _emitAuthenticated(entity);
   }
 
   void _emitAuthenticated(AuthEntity entity) {
@@ -239,7 +298,9 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
         ? previousId == nextId
         : previous?.email.trim().toLowerCase() ==
             entity.email.trim().toLowerCase();
-    if (previous != null && !sameAccount) _emitUnauthenticated();
+    if (previous != null && (!sameAccount || previous.role != entity.role)) {
+      _emitUnauthenticated();
+    }
     if (previous == null || !sameAccount) {
       unawaited(
           _pushSession?.start().catchError((_) {}) ?? Future<void>.value());

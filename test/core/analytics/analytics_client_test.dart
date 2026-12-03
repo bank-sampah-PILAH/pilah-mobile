@@ -20,6 +20,10 @@ void main() {
     expect(NoopAnalyticsClient().recordsScreen, isFalse);
   });
 
+  test('NoopAnalyticsClient is never recording a session', () {
+    expect(NoopAnalyticsClient().isRecording, isFalse);
+  });
+
   test('NoopAnalyticsClient ignores events and screens', () {
     final client = NoopAnalyticsClient();
 

@@ -8,6 +8,7 @@ import 'package:injectable/injectable.dart';
 import 'model/responses/auth_response.dart';
 
 abstract class AuthRemoteDataSources {
+  Future<AuthResponse> selectRole(String role);
   Future<AuthResponse> postLogin(PostLoginRequest request);
   Future<Map<String, dynamic>> loginWithGoogle(String idToken);
   Future<Map<String, dynamic>> registerGoogleUser(
@@ -32,6 +33,15 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSources {
   final NetworkService networkService;
 
   const AuthRemoteDataSourceImpl(this.networkService);
+
+  @override
+  Future<AuthResponse> selectRole(String role) async {
+    final response = await networkService.post(
+      Endpoints.switchRole,
+      data: {'role': role},
+    );
+    return AuthResponse.fromJson(response.data);
+  }
 
   @override
   Future<AuthResponse> postLogin(PostLoginRequest request) async {
