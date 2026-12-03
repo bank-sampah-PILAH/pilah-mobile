@@ -69,7 +69,9 @@ void main() {
                 'Bank Satu',
                 latitude: -6.362829,
                 longitude: 106.828655,
-              )),
+              )
+                ..['dalam_radius'] = false
+                ..['jarak_km'] = '2.4'),
             ],
             tileLayerBuilder: () => _noTilesMap,
           ),
@@ -82,6 +84,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Bank Satu'), findsOneWidget);
+    expect(find.text('Di luar radius'), findsOneWidget);
+    expect(find.text('Jarak 2.4 km'), findsOneWidget);
     expect(find.byKey(const Key('cari_bank_lihat_detail')), findsOneWidget);
 
     // Detail routes through go_router: needs a router context. Simpler

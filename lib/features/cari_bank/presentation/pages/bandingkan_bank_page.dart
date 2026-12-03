@@ -5,8 +5,10 @@ import 'package:geolocator/geolocator.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/core/utils/formatter/currency_formatter.dart';
 import 'package:pilah_mobile/core/utils/formatter/jarak_formatter.dart';
+import 'package:pilah_mobile/core/utils/formatter/wa_template_renderer.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
+import 'package:pilah_mobile/design/constants/nasabah_style.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 import 'package:pilah_mobile/design/constants/form_style.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
@@ -176,19 +178,14 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
     }
   }
 
-  static const _titleStyle = TextStyle(
-    color: AppColors.black,
-    fontSize: AppFontSize.lg,
-    fontWeight: AppFontWeight.semibold,
+  static final _titleStyle = NasabahStyle.text(
+    AppFontSize.lg,
+    weight: AppFontWeight.semibold,
   );
-  static const _bodyStyle = TextStyle(
-    color: AppColors.inkSoft,
-    fontSize: AppFontSize.md,
-  );
-  static const _captionStyle = TextStyle(
-    color: AppColors.grey100,
-    fontSize: AppFontSize.sm,
-  );
+  static final _bodyStyle =
+      NasabahStyle.text(AppFontSize.md, color: AppColors.inkSoft);
+  static final _captionStyle =
+      NasabahStyle.text(AppFontSize.sm, color: AppColors.grey100);
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -222,7 +219,7 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
         ),
       );
 
-  Widget _introduction() => const Column(
+  Widget _introduction() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Temukan pilihan yang tepat', style: _titleStyle),
@@ -236,8 +233,7 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Expanded(
-                child: Text('Pilih bank sampah', style: _titleStyle)),
+            Expanded(child: Text('Pilih bank sampah', style: _titleStyle)),
             Text('${_selected.length}/$_maksimumBank dipilih',
                 style: _captionStyle),
           ]),
@@ -292,8 +288,8 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
                   child: const Text('Gagal memuat bank. Coba lagi'),
                 ),
               if (!_loading && !_listError && _options.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(AppSpacing.lg),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
                   child:
                       Text('Tidak ada bank yang ditemukan.', style: _bodyStyle),
                 ),
@@ -344,9 +340,9 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
               child: Padding(
                 padding: const EdgeInsets.only(left: AppSpacing.md),
                 child: Text(bank.nama,
-                    style: const TextStyle(
+                    style: NasabahStyle.text(AppFontSize.md,
                         color: AppColors.greenDark,
-                        fontWeight: AppFontWeight.medium)),
+                        weight: AppFontWeight.medium)),
               ),
             ),
             IconButton(
@@ -364,7 +360,7 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
-        child: const Column(children: [
+        child: Column(children: [
           Icon(Icons.compare_arrows, color: AppColors.greenDark, size: 32),
           SizedBox(height: AppSpacing.md),
           Text('Mulai bandingkan bank sampah',
@@ -390,13 +386,13 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
     final jenis = _serviceNames();
     final codes = jenis.keys.toList()..sort();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Hasil perbandingan', style: _titleStyle),
+      Text('Hasil perbandingan', style: _titleStyle),
       const SizedBox(height: AppSpacing.xs),
-      const Text('Harga ditampilkan sesuai informasi terbaru dari setiap bank.',
+      Text('Harga ditampilkan sesuai informasi terbaru dari setiap bank.',
           style: _captionStyle),
       const SizedBox(height: AppSpacing.md),
       if (widget.eligibleBanks != null) ...[
-        const Text(
+        Text(
             'Pilih bank untuk kembali ke pendaftaran. Pengajuan belum dikirim.',
             style: _bodyStyle),
         const SizedBox(height: AppSpacing.sm),
@@ -442,11 +438,11 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
             TableRow(
                 decoration: const BoxDecoration(color: AppColors.greenLight),
                 children: [
-                  _tableCell(const Text('Informasi', style: _titleStyle)),
+                  _tableCell(Text('Informasi', style: _titleStyle)),
                   ..._selected.map((bank) => _tableCell(_bankHeading(bank))),
                 ]),
             TableRow(children: [
-              _tableCell(const Text('Lokasi', style: _bodyStyle)),
+              _tableCell(Text('Lokasi', style: _bodyStyle)),
               ..._selected.map((bank) => _tableCell(
                   Text('${bank.kota} · ${bank.alamat}', style: _bodyStyle))),
             ]),
@@ -456,12 +452,12 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
             ]),
             if (codes.isEmpty)
               TableRow(children: [
-                _tableCell(const Text('Layanan', style: _bodyStyle)),
+                _tableCell(Text('Layanan', style: _bodyStyle)),
                 ..._selected
                     .map((bank) => _tableCell(_serviceCell(bank.id, null))),
               ]),
             ...codes.map((code) => TableRow(children: [
-                  _tableCell(_serviceHeading(jenis[code]!, code)),
+                  _tableCell(_serviceHeading(jenis[code]!)),
                   ..._selected
                       .map((bank) => _tableCell(_serviceCell(bank.id, code))),
                 ])),
@@ -480,7 +476,7 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
         ],
       );
 
-  Widget _distanceHeading() => const Column(
+  Widget _distanceHeading() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Jarak dari lokasi Anda', style: _bodyStyle),
@@ -515,15 +511,15 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
 
   Widget _distance(BankSampahDirectoryEntity bank) {
     if (_loadingLocation) {
-      return const Text('Mencari lokasi Anda...', style: _captionStyle);
+      return Text('Mencari lokasi Anda...', style: _captionStyle);
     }
     final origin = _userLocation;
     if (origin == null) {
-      return const Text('Lokasi Anda tidak tersedia', style: _captionStyle);
+      return Text('Lokasi Anda tidak tersedia', style: _captionStyle);
     }
     final destination = _details[bank.id]?.lokasi ?? bank.lokasi;
     if (destination == null) {
-      return const Text('Lokasi bank tidak tersedia', style: _captionStyle);
+      return Text('Lokasi bank tidak tersedia', style: _captionStyle);
     }
     final meters = Geolocator.distanceBetween(origin.latitude, origin.longitude,
         destination.latitude, destination.longitude);
@@ -545,7 +541,6 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: _titleStyle),
-          if (code != null) Text(code.toUpperCase(), style: _captionStyle),
           const SizedBox(height: AppSpacing.sm),
           ..._selected.map((bank) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
@@ -569,13 +564,7 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
         child: child,
       );
 
-  Widget _serviceHeading(String name, String code) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(name, style: _bodyStyle),
-          Text(code.toUpperCase(), style: _captionStyle)
-        ],
-      );
+  Widget _serviceHeading(String name) => Text(name, style: _bodyStyle);
 
   Widget _bankHeading(BankSampahDirectoryEntity bank) => TextButton(
         onPressed: () => Navigator.of(context, rootNavigator: true).push(
@@ -610,20 +599,18 @@ class _BandingkanBankPageState extends State<BandingkanBankPage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(
         '${CurrencyFormatter.formatRupiah(amount.floor())}/${layanan.satuan}',
-        style: const TextStyle(
-          color: AppColors.greenDark,
-          fontSize: AppFontSize.md,
-          fontWeight: AppFontWeight.semibold,
-        ),
+        style: NasabahStyle.text(AppFontSize.md,
+            color: AppColors.greenDark, weight: AppFontWeight.semibold),
       ),
       if (sejak != null)
-        Text(
-            'Berlaku sejak ${sejak.toLocal().toIso8601String().substring(0, 10)}',
+        Text('Berlaku sejak ${formatTanggalId(sejak.toLocal())}',
             style: _captionStyle),
     ]);
   }
 
-  String _jenisKey(LayananEntity layanan) => layanan.kode.trim().isEmpty
-      ? layanan.namaSampah.trim().toLowerCase()
-      : layanan.kode.trim().toLowerCase();
+  String _jenisKey(LayananEntity layanan) {
+    String normalise(String value) =>
+        value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    return '${normalise(layanan.kategori)}\u0000${normalise(layanan.namaSampah)}';
+  }
 }

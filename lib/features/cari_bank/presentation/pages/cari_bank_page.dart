@@ -340,11 +340,12 @@ class _DaftarBank extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (index == 0 && bank.dalamRadius == false) ...[
-          const Text('Dalam radius'),
+          Text('Dalam radius', style: AppTextStyle.title1),
           const Text('Tidak ada bank sampah dalam radius.'),
           const SizedBox(height: 12),
         ],
-        Text(bank.dalamRadius == true ? 'Dalam radius' : 'Di luar radius'),
+        Text(bank.dalamRadius == true ? 'Dalam radius' : 'Di luar radius',
+            style: AppTextStyle.title1),
         const SizedBox(height: 8),
         _BankTile(bank: bank),
       ],

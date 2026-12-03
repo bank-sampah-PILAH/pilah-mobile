@@ -43,10 +43,11 @@ class _PilihBankSampahBottomSheetState
   List<BankSampahDirectoryEntity> _banks = const [];
   String? _comparisonMessage;
 
+  List<BankSampahDirectoryEntity> get _eligibleBanks =>
+      _banks.where((bank) => !widget.joinedBanks.containsKey(bank.id)).toList();
+
   Future<void> _compare() async {
-    final eligible = _banks
-        .where((bank) => !widget.joinedBanks.containsKey(bank.id))
-        .toList();
+    final eligible = _eligibleBanks;
     final selected = await Navigator.of(context, rootNavigator: true)
         .push<BankSampahDirectoryEntity>(MaterialPageRoute(
       builder: heatmapPanel(
@@ -141,19 +142,10 @@ class _PilihBankSampahBottomSheetState
                 variant: AppButtonVariant.outlined,
                 size: AppButtonSize.compact,
                 expand: false,
-                onPressed: _banks
-                            .where((bank) =>
-                                !widget.joinedBanks.containsKey(bank.id))
-                            .length >=
-                        2
-                    ? _compare
-                    : null,
+                onPressed: _eligibleBanks.length >= 2 ? _compare : null,
                 icon: Icons.compare_arrows,
               ),
-              if (_banks
-                      .where((bank) => !widget.joinedBanks.containsKey(bank.id))
-                      .length <
-                  2)
+              if (_eligibleBanks.length < 2)
                 const Text(
                     'Perbandingan membutuhkan setidaknya dua bank yang tersedia. Periksa daftar bank atau coba lagi nanti.',
                     style: TextStyle(color: AppColors.inkSoft)),

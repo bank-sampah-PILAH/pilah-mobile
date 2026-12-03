@@ -63,7 +63,7 @@ void main() {
     api.on('GET', '$directory/b1',
         json: bankDetailJson(layanan: [
           layananJson('PET', 'Botol', '1500.00')
-            ..['harga_berlaku_mulai'] = '2026-12-01T00:00:00Z',
+            ..['harga_berlaku_mulai'] = '2026-12-01',
           layananJson('KRS', 'Kardus', '2000.00')..['harga_per_kg'] = null,
           layananJson('', 'Lain', '100.00'),
         ])
@@ -77,7 +77,7 @@ void main() {
     await choose(tester, 'b1');
     await choose(tester, 'b2');
     expect(find.text('Rp 1.500/kg'), findsOneWidget);
-    expect(find.text('Berlaku sejak 2026-12-01'), findsOneWidget);
+    expect(find.text('Berlaku sejak 1 Desember 2026'), findsOneWidget);
     expect(find.text('Rp 2.500/kg'), findsOneWidget);
     expect(find.text('Harga belum tersedia'), findsOneWidget);
     expect(find.text('Tidak diterima'), findsNWidgets(2));
@@ -91,6 +91,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Pilih minimal dua bank untuk membandingkan.'),
         findsOneWidget);
+  });
+
+  testWidgets('matches material and category instead of bank-specific codes',
+      (tester) async {
+    api.on('GET', directory,
+        json: bankSampahPage(
+            [bankRow('b1', 'Bank Satu'), bankRow('b2', 'Bank Dua')]));
+    api.on('GET', '$directory/b1',
+        json: bankDetailJson(layanan: [
+          layananJson('SM-001', 'Botol PET', '3000.00'),
+          layananJson('SM-002', 'Kertas', '1200.00'),
+        ]));
+    api.on('GET', '$directory/b2',
+        json: bankDetailJson(layanan: [
+          layananJson('SM-001', 'Kardus', '800.00'),
+          layananJson('OTHER', '  KERTAS  ', '1500.00'),
+        ]));
+    await showPage(tester);
+    await choose(tester, 'b1');
+    await choose(tester, 'b2');
+    expect(find.text('Botol PET'), findsOneWidget);
+    expect(find.text('Kardus'), findsOneWidget);
+    expect(find.text('Rp 3.000/kg'), findsOneWidget);
+    expect(find.text('Rp 800/kg'), findsOneWidget);
+    expect(find.text('Rp 1.200/kg'), findsOneWidget);
+    expect(find.text('Rp 1.500/kg'), findsOneWidget);
+    expect(find.text('Tidak diterima'), findsNWidgets(2));
+    final table = tester.widget<Table>(find.byType(Table));
+    TableRow rowNamed(String name) => table.children.singleWhere((row) => find
+        .descendant(
+            of: find.byWidget(row.children.first), matching: find.text(name))
+        .evaluate()
+        .isNotEmpty);
+    void expectCell(TableRow row, int column, String text) => expect(
+        find.descendant(
+            of: find.byWidget(row.children[column]), matching: find.text(text)),
+        findsOneWidget);
+    final botol = rowNamed('Botol PET');
+    expectCell(botol, 1, 'Rp 3.000/kg');
+    expectCell(botol, 2, 'Tidak diterima');
+    final kardus = rowNamed('Kardus');
+    expectCell(kardus, 1, 'Tidak diterima');
+    expectCell(kardus, 2, 'Rp 800/kg');
+    final kertas = rowNamed('  KERTAS  ');
+    expectCell(kertas, 1, 'Rp 1.200/kg');
+    expectCell(kertas, 2, 'Rp 1.500/kg');
   });
 
   testWidgets('retries a failed detail and reports an inactive bank',

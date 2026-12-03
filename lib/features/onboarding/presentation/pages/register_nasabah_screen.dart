@@ -14,7 +14,6 @@ import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/features/authentication/application/role_gain.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/layout/content_frame.dart';
-import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_page_app_bar.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
@@ -256,26 +255,21 @@ class _RegisterNasabahScreenState extends ConsumerState<RegisterNasabahScreen> {
         onBack: _asPengurus ? () => Go.backToProfile(context) : null,
       ),
       body: SafeArea(
-        child: ContentFrame(
-          maxWidth: LayoutBreakpoint.formMaxWidth,
-          child: Builder(builder: (context) {
-            return SingleChildScrollView(
-              padding: ContentFrame.insetOf(context)
-                  .add(const EdgeInsets.all(AppSpacing.lg)),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ..._formFields(),
-                    const SizedBox(height: AppSpacing.xl),
-                    _submitButton(),
-                    _reviewNote,
-                  ],
-                ),
-              ),
-            );
-          }),
+        child: SingleChildScrollView(
+          padding: ContentFrame.insetOf(context)
+              .add(const EdgeInsets.all(AppSpacing.lg)),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ..._formFields(),
+                const SizedBox(height: AppSpacing.xl),
+                _submitButton(),
+                _reviewNote,
+              ],
+            ),
+          ),
         ),
       ),
     );

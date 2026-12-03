@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:pilah_mobile/core/bases/widgets/bottom_sheet_header.dart';
+import 'package:pilah_mobile/core/utils/formatter/jarak_formatter.dart';
 import 'package:pilah_mobile/design/layout/adaptive_surface.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
@@ -172,6 +173,24 @@ class _PetaBankViewState extends State<PetaBankView> {
                     tabularFigures: true,
                   ),
                 ),
+                if (bank.dalamRadius != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    bank.dalamRadius! ? 'Dalam radius' : 'Di luar radius',
+                    style: AppTextStyle.small.copyWith(
+                      color: bank.dalamRadius!
+                          ? AppColors.greenDark
+                          : AppColors.warning,
+                      fontWeight: AppFontWeight.semibold,
+                    ),
+                  ),
+                ],
+                if (double.tryParse(bank.jarakKm ?? '')
+                    case final double jarak) ...[
+                  const SizedBox(height: 4),
+                  Text('Jarak ${formatJarakId(jarak)}',
+                      style: AppTextStyle.small),
+                ],
                 const SizedBox(height: 16),
                 AppButton(
                   key: const Key('cari_bank_lihat_detail'),

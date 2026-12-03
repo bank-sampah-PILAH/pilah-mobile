@@ -13,7 +13,7 @@ import 'package:pilah_mobile/features/map/presentation/widgets/osm_tiles.dart';
 import 'package:pilah_mobile/features/map/presentation/widgets/tile_health.dart';
 
 /// Full-screen OSM map centered on one bank's coordinates (PIL-308 detail),
-/// with an "Buka di Maps" launcher to Google Maps.
+/// with an "Buka di Maps" launcher to the user's own maps app (geo: URI).
 ///
 /// Tests inject [tileLayerBuilder] like the map picker; the OSM layer must
 /// never be fetched inside `flutter test`.
@@ -161,10 +161,11 @@ class BankLokasiMapPage extends StatelessWidget {
         variant: AppButtonVariant.primary,
         trailingIcon: Icons.near_me,
         onPressed: () async {
-          final uri = Uri.https('www.google.com', '/maps/search/', {
-            'api': '1',
-            'query': '$latitude,$longitude',
-          });
+          final uri = Uri(
+            scheme: 'geo',
+            host: '0,0',
+            queryParameters: {'q': '$latitude,$longitude($nama)'},
+          );
           try {
             await launchUrl(uri);
           } catch (_) {
