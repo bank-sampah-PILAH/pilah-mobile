@@ -287,7 +287,6 @@ class _RegisterNasabahScreenState extends ConsumerState<RegisterNasabahScreen> {
       ),
       formKey: _formKey,
       formFields: _formFields(),
-      footer: const [],
       notice: const Padding(
         padding: EdgeInsets.only(top: AppSpacing.xl),
         child: _reviewNoteText,
