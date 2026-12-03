@@ -9,6 +9,7 @@ import 'package:pilah_mobile/features/draft_pencairan/presentation/pages/pilih_n
 import 'package:pilah_mobile/features/draft_pencairan/domain/model/draft_pencairan.dart';
 
 import '../../../support/app_shell_support.dart';
+import '../../../support/draft_pencairan_support.dart';
 import '../../../support/stub_api.dart';
 
 /// The route-level guard PIL-434 took out of the live router.
@@ -90,6 +91,21 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(DraftEditorPage), findsOneWidget);
+  });
+
+  testWidgets('the editor continues a saved draft from its id', (tester) async {
+    api.on('GET', '/api/v1/draft-pencairan/d-1', json: draftJson());
+    final router = await mountRoutes(tester);
+
+    router.go(
+      DraftEditorPage.route,
+      extra: const DraftEditorArgs.lanjutkan('d-1'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DraftEditorPage), findsOneWidget);
+    expect(api.last.path, '/api/v1/draft-pencairan/d-1');
+    expect(find.text('Cair Oktober'), findsWidgets);
   });
 
   test('the locked paths are derived from these routes, never retyped', () {

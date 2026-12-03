@@ -6,6 +6,8 @@ import 'package:pilah_mobile/features/pengumuman/presentation/states/pengumuman_
 
 import '../../../../support/pengumuman_support.dart';
 import '../../../../support/stub_api.dart';
+import 'package:pilah_mobile/services/di.dart';
+import 'package:pilah_mobile/features/pengumuman/domain/repositories/pengumuman_repository.dart';
 
 PengumumanEntity _entity(String judul, {String id = ''}) => PengumumanEntity(
       id: id,
@@ -45,6 +47,22 @@ void main() {
   tearDown(() {
     subscription.close();
     container.dispose();
+  });
+
+  test('provider resolves its repository from DI', () async {
+    final repository = buildPengumumanRepository(api);
+    di.registerSingleton<PengumumanRepository>(repository);
+    final defaultContainer = ProviderContainer();
+    final sub = defaultContainer.listen(pengumumanProvider, (_, __) {});
+    addTearDown(() async {
+      sub.close();
+      defaultContainer.dispose();
+      await di.unregister<PengumumanRepository>();
+    });
+
+    expect(defaultContainer.read(pengumumanProvider.notifier).repository,
+        same(repository));
+    expect(defaultContainer.read(pengumumanProvider), isA<PengumumanInitial>());
   });
 
   test('loads the first page and keeps the derived status', () async {

@@ -39,6 +39,7 @@ const _approved = NasabahMembershipEntity(
 Widget _wrap(
   TestNasabahApprovalNotifier notifier, {
   MemoryAppStorage? storage,
+  Widget home = const ApprovalBankSampahListView(),
 }) =>
     ProviderScope(
       overrides: [
@@ -52,13 +53,24 @@ Widget _wrap(
         ),
         activeMembershipUserIdProvider.overrideWithValue('user-1'),
       ],
-      child: const MaterialApp(home: ApprovalBankSampahListView()),
+      child: MaterialApp(home: home),
     );
 
 TestNasabahApprovalNotifier _notifier(NasabahApprovalState state) =>
     TestNasabahApprovalNotifier(initialState: state);
 
 void main() {
+  testWidgets('the routed page renders the membership list', (tester) async {
+    await tester.pumpWidget(_wrap(
+      _notifier(const NasabahApprovalLoaded([_pending, _approved])),
+      // A non-const instance so the constructor itself runs.
+      // ignore: prefer_const_constructors
+      home: ApprovalBankSampahListPage(),
+    ));
+
+    expect(find.byType(ApprovalBankSampahListView), findsOneWidget);
+    expect(find.text('Bank Sampah Sejahtera'), findsOneWidget);
+  });
   testWidgets('marks the bank the nasabah is banking with', (tester) async {
     await tester.pumpWidget(_wrap(
       _notifier(const NasabahApprovalLoaded([_pending, _approved])),
