@@ -437,7 +437,7 @@ class _PendingBankCardState extends State<PendingBankCard> {
           // detail rows below, so a city above it is redundant.
           const SizedBox(height: 12),
           _infoRow(
-              Icons.person_outline, '${bank.pengelolaNama ?? '-'} (Ketua)'),
+              Icons.person_outline, '${bank.pengelolaLabel} (Pengurus Utama)'),
           const SizedBox(height: 6),
           _infoRow(Icons.location_on_outlined, bank.alamat),
           const SizedBox(height: 6),
@@ -525,7 +525,7 @@ class ApprovedBankCard extends StatelessWidget {
           _LocationLine(bank),
           const SizedBox(height: 12),
           _infoRow(
-              Icons.person_outline, '${bank.pengelolaNama ?? '-'} (Ketua)'),
+              Icons.person_outline, '${bank.pengelolaLabel} (Pengurus Utama)'),
           const SizedBox(height: 6),
           _infoRow(Icons.calendar_today_outlined,
               _formatDate(bank.createdAt, prefix: 'Terdaftar: ')),
@@ -556,7 +556,7 @@ class RejectedBankCard extends StatelessWidget {
           _LocationLine(bank),
           const SizedBox(height: 12),
           _infoRow(
-              Icons.person_outline, '${bank.pengelolaNama ?? '-'} (Ketua)'),
+              Icons.person_outline, '${bank.pengelolaLabel} (Pengurus Utama)'),
           const SizedBox(height: 6),
           _infoRow(Icons.calendar_today_outlined,
               _formatDate(bank.createdAt, prefix: 'Diajukan: ')),

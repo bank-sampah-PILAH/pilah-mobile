@@ -99,6 +99,9 @@ class BankSampahDirectoryEntity {
   final String alamat;
   final String kota;
 
+  /// Older servers omit the flag because their directory only returned active banks.
+  final bool isActive;
+
   /// Parsed when the bank has coordinates (PIL-326); null otherwise. A bank
   /// without a location always lists, it just cannot appear on the map.
   final ({double latitude, double longitude})? lokasi;
@@ -107,15 +110,18 @@ class BankSampahDirectoryEntity {
   /// Distance from the search origin, as the backend's `jarak_km` string
   /// (PIL-314); present only in coordinate+radius search mode.
   final String? jarakKm;
+  final bool? dalamRadius;
 
   const BankSampahDirectoryEntity({
     required this.id,
     required this.nama,
     required this.alamat,
     required this.kota,
+    this.isActive = true,
     this.lokasi,
     required this.fotoLogo,
     this.jarakKm,
+    this.dalamRadius,
   });
 
   factory BankSampahDirectoryEntity.fromJson(Map<String, dynamic> json) =>
@@ -124,9 +130,11 @@ class BankSampahDirectoryEntity {
         nama: json['nama']?.toString() ?? '',
         alamat: (json['alamat'] as String?) ?? '',
         kota: (json['kota'] as String?) ?? '',
+        isActive: json['is_active'] as bool? ?? true,
         lokasi: parseLokasi(json['latitude'], json['longitude']),
         fotoLogo: (json['foto_logo'] as String?) ?? '',
         jarakKm: (json['jarak_km'] as String?),
+        dalamRadius: json['dalam_radius'] as bool?,
       );
 }
 

@@ -32,6 +32,7 @@ Map<String, dynamic> bankRow(
   double? latitude,
   double? longitude,
   String? jarakKm,
+  bool? dalamRadius,
 }) =>
     {
       'id': id,
@@ -41,15 +42,19 @@ Map<String, dynamic> bankRow(
       if (latitude != null) 'latitude': '$latitude',
       if (longitude != null) 'longitude': '$longitude',
       if (jarakKm != null) 'jarak_km': jarakKm,
+      if (dalamRadius != null) 'dalam_radius': dalamRadius,
     };
 
 /// A `GET /bank-sampah/{id}` detail body with layanan.
-Map<String, dynamic> bankDetailJson({List<dynamic> layanan = const []}) => {
+Map<String, dynamic> bankDetailJson(
+        {List<dynamic> layanan = const [], bool isActive = true}) =>
+    {
       'id': 'b1',
       'nama': 'Bank Garis',
       'alamat': 'Jl. Garis No. 1',
       'kota': 'Depok',
       'status': 'active',
+      'is_active': isActive,
       'latitude': '-6.362829',
       'longitude': '106.828655',
       'foto_logo': '',

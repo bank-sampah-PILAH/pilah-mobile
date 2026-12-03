@@ -13,6 +13,8 @@ import '../../../../support/cari_bank_support.dart';
 import '../../../../support/perbandingan_harga_support.dart';
 import '../../../../support/pump_app.dart';
 import '../../../../support/stub_api.dart';
+import '../../../../support/analytics_scope.dart';
+import '../../../../support/fake_analytics_client.dart';
 
 const _endpoint = '/api/v1/bank-sampah/harga-perbandingan';
 const _directory = '/api/v1/bank-sampah';
@@ -26,10 +28,9 @@ class _PendingDirectory implements CariBankRemoteDataSource {
     String q = '',
     String kota = '',
     int page = 1,
-    double? latitude,
-    double? longitude,
-    double? radiusKm,
+    CariBankLocation? location,
     String? sort,
+    bool includeInactive = false,
   }) {
     requests.add(q);
     if (q.isEmpty) {
@@ -69,6 +70,9 @@ void main() {
     addTearDown(() => di.unregister<CariBankRemoteDataSource>());
   });
 
+  late FakeAnalyticsClient analytics;
+  setUp(() => analytics = FakeAnalyticsClient());
+
   Future<void> pump(WidgetTester tester) => pumpRouted(
         tester,
         PerbandinganHargaPage(
@@ -97,6 +101,7 @@ void main() {
           ],
         ),
         size: const Size(600, 1200),
+        providerScopeBuilder: (app) => withAnalytics(app, client: analytics),
       );
 
   testWidgets('renders the requested order with rupiah rows', (tester) async {
@@ -196,6 +201,8 @@ void main() {
 
     expect(find.byKey(const Key('perbandingan_baris_b2')), findsOneWidget);
     expect(api.requests.last.query['bank_ids'], 'b1,b2');
+    expect(analytics.events.single.name, 'perbandingan_bank_ditambah');
+    expect(analytics.events.single.properties, {'jumlah_dipilih': 2});
     // Already-compared banks no longer appear in the sheet.
     expect(find.byKey(const Key('perbandingan_picker_bank_b1')), findsNothing);
   });

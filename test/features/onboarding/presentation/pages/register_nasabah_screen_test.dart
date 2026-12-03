@@ -11,10 +11,20 @@ import 'package:pilah_mobile/features/onboarding/data/datasources/onboarding_rem
 import 'package:pilah_mobile/features/onboarding/domain/entities/onboarding_entities.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/providers/onboarding_provider.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/pages/register_nasabah_screen.dart';
+import 'package:pilah_mobile/features/cari_bank/data/datasources/cari_bank_remote_data_source.dart';
+import 'package:pilah_mobile/features/map/presentation/widgets/location_service.dart';
+import 'package:pilah_mobile/services/di.dart';
 
 import '../../../../support/auth_support.dart';
 import '../../../../support/pump_app.dart';
 import '../../../../support/nasabah_approval_support.dart';
+import '../../../../support/cari_bank_support.dart';
+import '../../../../support/stub_api.dart';
+
+class _Location extends LocationService {
+  @override
+  Future<Lokasi?> currentLocation() async => null;
+}
 
 class _MockOnboardingDataSource extends Mock
     implements OnboardingRemoteDataSource {}
@@ -165,6 +175,59 @@ void main() {
     expect(auth.calls, contains('refreshUser'));
     expect(approval.loadCalls, [false]);
     expect(find.text('NASABAH DASHBOARD'), findsOneWidget);
+  });
+
+  testWidgets(
+      'comparison preserves the profile draft and previous choice until a new bank is chosen',
+      (tester) async {
+    const second = BankSampahDirectoryEntity(
+        id: 'bank-2',
+        nama: 'Bank Kedua',
+        alamat: 'Jalan Dua',
+        kota: 'Depok',
+        fotoLogo: '');
+    final api = StubApi();
+    api.on('GET', '/api/v1/bank-sampah/bank-1', json: bankDetailJson());
+    api.on('GET', '/api/v1/bank-sampah/bank-2', json: bankDetailJson());
+    di.allowReassignment = true;
+    di.registerSingleton<LocationService>(_Location());
+    di.registerSingleton<CariBankRemoteDataSource>(
+        CariBankRemoteDataSourceImpl(api.network));
+    addTearDown(() => di.unregister<LocationService>());
+    addTearDown(() => di.unregister<CariBankRemoteDataSource>());
+    when(() => dataSource.listBankSampahDirectory())
+        .thenAnswer((_) async => [_bank, second]);
+    onboarding.saveProfileDraft(_draft);
+    await pump(tester, pushed: true);
+    await openBankPicker(tester);
+    await tester.tap(find.text('Bank Sampah BTH'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bank Sampah BTH'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bandingkan Bank Sampah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.arrow_back).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
+    expect(find.text('Bank Sampah BTH'), findsOneWidget);
+    expect(onboarding.profileDraft, same(_draft));
+    await tester.tap(find.text('Bank Sampah BTH'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bandingkan Bank Sampah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bandingkan_pilih_bank-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('bandingkan_pilih_bank-2')));
+    await tester.pumpAndSettle();
+    await tester
+        .ensureVisible(find.byKey(const Key('bandingkan_gunakan_bank-2')));
+    await tester.tap(find.byKey(const Key('bandingkan_gunakan_bank-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Bank Kedua'), findsOneWidget);
+    expect(onboarding.profileDraft, same(_draft));
+    verifyNever(() => dataSource.registerNasabah(any()));
+    verifyNever(() => dataSource.completeProfile(any()));
   });
 
   for (final size in [const Size(1440, 900), const Size(390, 844)]) {

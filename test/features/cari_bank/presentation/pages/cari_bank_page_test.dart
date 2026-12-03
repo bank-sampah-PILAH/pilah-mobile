@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:pilah_mobile/design/widgets/app_back_header.dart';
+import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/cubit/cari_bank_cubit.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/cubit/cari_bank_state.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/pages/cari_bank_page.dart';
+import 'package:pilah_mobile/features/cari_bank/presentation/pages/bandingkan_bank_page.dart';
+import 'package:pilah_mobile/features/cari_bank/data/datasources/cari_bank_remote_data_source.dart'
+    hide CariBankPage;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:pilah_mobile/features/map/presentation/pages/map_picker_page.dart';
 import 'package:pilah_mobile/features/map/presentation/widgets/location_service.dart';
@@ -13,6 +18,8 @@ import 'package:pilah_mobile/services/di.dart';
 import '../../../../support/cari_bank_support.dart';
 import '../../../../support/pump_app.dart';
 import '../../../../support/stub_api.dart';
+import '../../../../support/analytics_scope.dart';
+import '../../../../support/fake_analytics_client.dart';
 
 const _directory = '/api/v1/bank-sampah';
 
@@ -41,7 +48,11 @@ void main() {
     addTearDown(TileHealth.instance.pulihkan);
   });
 
-  Future<void> pump(WidgetTester tester) => pumpRouted(
+  late FakeAnalyticsClient analytics;
+  setUp(() => analytics = FakeAnalyticsClient());
+
+  Future<void> pump(WidgetTester tester, {Size size = const Size(600, 1200)}) =>
+      pumpRouted(
         tester,
         CariBankPage(
           // A tile layer that draws nothing: no network tile is ever fetched
@@ -49,12 +60,88 @@ void main() {
           tileLayerBuilder: () => const SizedBox.shrink(),
         ),
         extraRoutes: ['/cari-bank-sampah/detail'],
-        size: const Size(600, 1200),
+        size: size,
+        providerScopeBuilder: (app) => withAnalytics(app, client: analytics),
       );
+
+  List<({String name, Map<String, Object> properties})> sent(String prefix) => [
+        for (final event in analytics.events)
+          if (event.name.startsWith(prefix)) event
+      ];
+
+  testWidgets('the list is followed from first page to the bank opened',
+      (tester) async {
+    api.on('GET', _directory,
+        json: bankSampahPage(
+          [
+            for (final i in List<int>.generate(12, (n) => n + 1))
+              bankRow('b$i', 'Bank $i')
+          ],
+          count: 13,
+          hasNext: true,
+        ));
+    await pump(tester);
+    await tester.pumpAndSettle();
+
+    api.on('GET', _directory,
+        json: bankSampahPage([bankRow('b13', 'Bank Tiga Belas')], count: 13));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bank Tiga Belas'));
+    await tester.pumpAndSettle();
+
+    final visit = sent('jelajah_');
+    expect([for (final event in visit) event.name],
+        ['jelajah_dimulai', 'jelajah_dimuat_lagi', 'jelajah_item_dibuka']);
+    expect(visit.first.properties['area'], 'cari_bank');
+    expect(visit.first.properties['jumlah_hasil_kelas'], '6_20');
+    expect(visit[1].properties['halaman_ke'], 2);
+    expect(visit.last.properties['posisi_hasil_kelas'], 'lebih_10');
+    expect(sent('pencarian_'), isEmpty);
+  });
+
+  testWidgets('a search is followed to the bank picked, without the words',
+      (tester) async {
+    api.on('GET', _directory,
+        json: bankSampahPage([bankRow('b1', 'Bank Garis')]));
+    await pump(tester);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'garis');
+    await tester.pump(CariBankCubit.jedaPencarian);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bank Garis'));
+    await tester.pumpAndSettle();
+
+    final search = sent('pencarian_');
+    expect([for (final event in search) event.name],
+        ['pencarian_dimulai', 'pencarian_hasil', 'pencarian_dipilih']);
+    for (final event in search) {
+      expect(event.properties['area'], 'cari_bank');
+      expect(event.properties.values, isNot(contains('garis')));
+    }
+    expect(search.last.properties['posisi_hasil_kelas'], '1');
+  });
 
   Future<void> keModePeta(WidgetTester tester) async {
     await tester.tap(find.text('Peta'));
     await tester.pump();
+  }
+
+  for (final size in [const Size(390, 844), const Size(1280, 900)]) {
+    testWidgets('shows the title without a back button at $size',
+        (tester) async {
+      api.on('GET', _directory, json: bankSampahPage(const [], count: 0));
+
+      await pump(tester, size: size);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cari Bank Sampah'), findsOneWidget);
+      expect(find.byType(AppBackHeader), findsNothing);
+      expect(find.byKey(const Key('cari_bank_kembali')), findsNothing);
+    });
   }
 
   testWidgets('shows the loaded rows', (tester) async {
@@ -72,6 +159,79 @@ void main() {
     expect(find.text('Bank Garis'), findsOneWidget);
     expect(find.text('Depok · Jl. Bank Garis'), findsOneWidget);
     expect(find.text('Bogor · Jl. Bank Mawar'), findsOneWidget);
+    expect(find.text('Nonaktif'), findsNothing);
+  });
+
+  testWidgets('marks inactive banks in the list while keeping them selectable',
+      (tester) async {
+    api.on('GET', _directory,
+        json: bankSampahPage([
+          bankRow('b1', 'Bank Aktif')..['is_active'] = true,
+          bankRow('b2', 'Bank Tutup')..['is_active'] = false,
+        ]));
+    await pump(tester);
+    await tester.pumpAndSettle();
+
+    final inactiveRow = find.byKey(const Key('cari_bank_row_b2'));
+    expect(find.descendant(of: inactiveRow, matching: find.text('Nonaktif')),
+        findsOneWidget);
+    expect(
+        find.ancestor(
+            of: find.text('Nonaktif'), matching: find.byType(HideInReplay)),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('cari_bank_row_b1')),
+            matching: find.text('Nonaktif')),
+        findsNothing);
+    await tester.tap(inactiveRow);
+    await tester.pumpAndSettle();
+    expect(find.text('route:/cari-bank-sampah/detail'), findsOneWidget);
+  });
+
+  testWidgets('opens bank comparison from the directory', (tester) async {
+    api.on('GET', _directory,
+        json: bankSampahPage([bankRow('b1', 'Bank Garis')]));
+    di.registerSingleton<CariBankRemoteDataSource>(
+        CariBankRemoteDataSourceImpl(api.network));
+    addTearDown(() => di.unregister<CariBankRemoteDataSource>());
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('cari_bank_bandingkan')));
+    await tester.pumpAndSettle();
+    expect(find.byType(BandingkanBankPage), findsOneWidget);
+  });
+
+  testWidgets('groups nearby banks inside and outside the selected radius',
+      (tester) async {
+    api.on('GET', _directory,
+        json: bankSampahPage([
+          bankRow('b1', 'Bank Dekat', dalamRadius: true),
+          bankRow('b2', 'Bank Jauh', dalamRadius: false),
+        ]));
+    await pump(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Dalam radius'), findsOneWidget);
+    expect(find.text('Di luar radius'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Bank Dekat')).dy,
+        lessThan(tester.getTopLeft(find.text('Di luar radius')).dy));
+    await tester.tap(find.text('Bank Jauh'));
+    await tester.pumpAndSettle();
+    expect(sent('jelajah_').last.name, 'jelajah_item_dibuka');
+    expect(sent('jelajah_').last.properties['posisi_hasil_kelas'], '2_3');
+  });
+
+  testWidgets('explains an empty radius before showing nearby alternatives',
+      (tester) async {
+    api.on('GET', _directory,
+        json: bankSampahPage([
+          bankRow('b2', 'Bank Jauh', dalamRadius: false),
+        ]));
+    await pump(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Tidak ada bank sampah dalam radius.'), findsOneWidget);
+    expect(find.text('Di luar radius'), findsOneWidget);
+    expect(find.text('Bank Jauh'), findsOneWidget);
   });
 
   testWidgets('an empty result shows the not-found note', (tester) async {
@@ -80,6 +240,19 @@ void main() {
     await pump(tester);
     await tester.pumpAndSettle();
     expect(find.text('Bank Tidak Ditemukan'), findsOneWidget);
+  });
+
+  testWidgets(
+      'an empty location result explains no bank locations are available',
+      (tester) async {
+    api.on('GET', _directory, json: bankSampahPage(const [], count: 0));
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await cubit.pilihDariPeta((latitude: -6.36, longitude: 106.82));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Tidak ada bank sampah dengan lokasi yang tersedia.'),
+        findsOneWidget);
   });
 
   testWidgets('a failing load shows the message with a retry', (tester) async {
@@ -416,7 +589,7 @@ void main() {
     expect(find.text('Bank Garis'), findsOneWidget);
 
     // The page closes its cubit on pop; the next open must not reuse it.
-    await tester.tap(find.byKey(const Key('cari_bank_kembali')));
+    router.pop();
     await tester.pumpAndSettle();
     expect(find.byType(CariBankPage), findsNothing);
 

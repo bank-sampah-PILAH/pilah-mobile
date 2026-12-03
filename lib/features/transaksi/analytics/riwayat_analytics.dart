@@ -31,5 +31,9 @@ void riwayatDetailOpened(AnalyticsClient client, String type) =>
 
 /// The report was asked for and either prepared or refused. Saving the file
 /// is the device's business and is not reported.
-void riwayatExported(AnalyticsClient client, {required bool success}) =>
-    client.capture('riwayat_diekspor', {'format': 'xlsx', 'berhasil': success});
+void riwayatExported(
+  AnalyticsClient client, {
+  required bool success,
+  String format = 'xlsx',
+}) =>
+    client.capture('riwayat_diekspor', {'format': format, 'berhasil': success});

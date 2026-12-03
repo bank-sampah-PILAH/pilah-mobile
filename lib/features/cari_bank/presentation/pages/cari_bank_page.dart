@@ -1,3 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
+import 'package:pilah_mobile/core/analytics/search_analytics.dart';
+import 'package:pilah_mobile/core/analytics/browse_analytics.dart';
 import 'package:flutter/material.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
@@ -10,7 +14,9 @@ import 'package:pilah_mobile/core/bases/widgets/empty_view.dart';
 import 'package:pilah_mobile/core/bases/widgets/skeleton_list_item.dart';
 import 'package:pilah_mobile/core/utils/formatter/jarak_formatter.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
-import 'package:pilah_mobile/design/widgets/app_back_header.dart';
+import 'package:pilah_mobile/design/layout/app_page_header.dart';
+import 'package:pilah_mobile/design/widgets/app_button.dart';
+import 'package:pilah_mobile/features/cari_bank/presentation/pages/bandingkan_bank_page.dart';
 import 'package:pilah_mobile/design/constants/nasabah_style.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/features/cari_bank/presentation/cubit/cari_bank_cubit.dart';
@@ -52,9 +58,56 @@ class _CariBankViewState extends State<CariBankView> {
   /// Daftar first: the map is the fancy view, not the default reading flow.
   String _mode = 'Daftar';
 
+  late final BrowseAnalytics _browse;
+  late final SearchAnalytics _search;
+  int _muatanNoted = 0;
+  int _halamanNoted = 1;
+
+  /// Whether this tab is the one shown. The shell keeps a tab that is not shown
+  /// and turns its tickers off; leaving it ends the search.
+  bool _shown = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = TickerMode.valuesOf(context).enabled;
+    if (_shown && !shown) _search.closed();
+    _shown = shown;
+  }
+
+  /// Notes what the list now holds: a first page that has just landed is a new
+  /// visit and the answer to the words typed, a longer list is a page added.
+  void _noteList(BuildContext context, CariBankState state) {
+    if (state is! CariBankLoaded) return;
+    if (state.muatan != _muatanNoted) {
+      _muatanNoted = state.muatan;
+      _halamanNoted = state.halaman;
+      _browse.shown(count: state.totalCount);
+      _search.resultsSettled(query: state.searchQuery, count: state.totalCount);
+    } else if (state.halaman > _halamanNoted) {
+      _halamanNoted = state.halaman;
+      _browse.loadedMore(state.halaman);
+    }
+  }
+
+  /// Notes that the bank at [position], counting from 1, was opened.
+  void noteOpened(int position) {
+    _browse.opened(position: position);
+    _search.picked(position: position);
+  }
+
+  void _ketik(String kata) {
+    _search.queryChanged(kata);
+    context.read<CariBankCubit>().ketikKataKunci(kata);
+  }
+
   @override
   void initState() {
     super.initState();
+    final analytics = ProviderScope.containerOf(context, listen: false)
+        .read(analyticsClientProvider);
+    _browse = BrowseAnalytics(analytics, area: 'cari_bank');
+    _search = SearchAnalytics(analytics, area: 'cari_bank');
     // Marketplace-style default: the origin starts on its own — a saved
     // manual pick from local storage, else the device fix.
     context.read<CariBankCubit>().load();
@@ -64,6 +117,7 @@ class _CariBankViewState extends State<CariBankView> {
 
   @override
   void dispose() {
+    _search.closed();
     TileHealth.instance.removeListener(_petaBerubah);
     super.dispose();
   }
@@ -78,17 +132,41 @@ class _CariBankViewState extends State<CariBankView> {
     });
   }
 
+  Widget _buildHeader() => const Padding(
+        padding: EdgeInsets.all(16),
+        child: AppPageHeader(title: 'Cari Bank Sampah'),
+      );
+
   @override
   Widget build(BuildContext context) {
     final petaTersedia = !TileHealth.instance.buruk;
-    return BlocBuilder<CariBankCubit, CariBankState>(
+    return BlocConsumer<CariBankCubit, CariBankState>(
+      listener: _noteList,
       builder: (context, state) => Scaffold(
         backgroundColor: Colors.white,
         body: Column(
           children: [
-            const AppBackHeader(
-              title: 'Cari Bank Sampah',
-              backKey: Key('cari_bank_kembali'),
+            _buildHeader(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: AppButton(
+                  key: const Key('cari_bank_bandingkan'),
+                  variant: AppButtonVariant.tonal,
+                  size: AppButtonSize.compact,
+                  expand: false,
+                  onPressed: () => Navigator.of(context, rootNavigator: true)
+                      .push(MaterialPageRoute<void>(
+                    builder: heatmapPanel(
+                      'bandingkan-bank-sampah',
+                      (_) => const BandingkanBankPage(),
+                    ),
+                  )),
+                  icon: Icons.compare_arrows,
+                  label: 'Bandingkan Bank',
+                ),
+              ),
             ),
             if (!petaTersedia) const _PetaTidakTersedia(),
             Padding(
@@ -96,7 +174,7 @@ class _CariBankViewState extends State<CariBankView> {
               child: CustomSearchField(
                 key: const Key('cari_bank_kata_kunci'),
                 hintText: 'Cari nama, alamat, atau kota...',
-                onChanged: context.read<CariBankCubit>().ketikKataKunci,
+                onChanged: _ketik,
               ),
             ),
             if (state is CariBankLoaded &&
@@ -228,9 +306,11 @@ class _CariBankBody extends StatelessWidget {
     if (loaded.items.isEmpty) {
       return EmptyView(
         title: 'Bank Tidak Ditemukan',
-        subtitle: loaded.searchQuery.isEmpty
-            ? 'Belum ada bank sampah terdaftar.'
-            : 'Tidak ada bank yang cocok dengan pencarian.',
+        subtitle: loaded.dalamRadiusKm != null
+            ? 'Tidak ada bank sampah dengan lokasi yang tersedia.'
+            : loaded.searchQuery.isEmpty
+                ? 'Belum ada bank sampah terdaftar.'
+                : 'Tidak ada bank yang cocok dengan pencarian.',
         icon: Icons.search_off,
       );
     }
@@ -304,6 +384,33 @@ class _DaftarBank extends StatelessWidget {
     return metrics.pixels >= metrics.maxScrollExtent - _ambangMuat;
   }
 
+  Widget _tile(BuildContext context, int index) {
+    final bank = loaded.items[index];
+    final tile = _BankTile(
+      bank: bank,
+      onOpen: () => context
+          .findAncestorStateOfType<_CariBankViewState>()!
+          .noteOpened(index + 1),
+    );
+    final kelompokBaru = bank.dalamRadius != null &&
+        (index == 0 || loaded.items[index - 1].dalamRadius != bank.dalamRadius);
+    if (!kelompokBaru) return tile;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (index == 0 && bank.dalamRadius == false) ...[
+          Text('Dalam radius', style: AppTextStyle.title1),
+          const Text('Tidak ada bank sampah dalam radius.'),
+          const SizedBox(height: 12),
+        ],
+        Text(bank.dalamRadius == true ? 'Dalam radius' : 'Di luar radius',
+            style: AppTextStyle.title1),
+        const SizedBox(height: 8),
+        tile,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<CariBankCubit>();
@@ -360,7 +467,7 @@ class _DaftarBank extends StatelessWidget {
                 ),
               );
             }
-            return _BankTile(bank: loaded.items[index]);
+            return _tile(context, index);
           },
         ),
       ),
@@ -373,16 +480,22 @@ class _DaftarBank extends StatelessWidget {
 class _BankTile extends StatelessWidget {
   final BankSampahDirectoryEntity bank;
 
-  const _BankTile({required this.bank});
+  const _BankTile({required this.bank, required this.onOpen});
+
+  /// Told when the row is tapped, before the detail opens.
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final sub = '${bank.kota} · ${bank.alamat}';
     return GestureDetector(
-      onTap: () => context.push(
-        BankSampahDetailPage.route,
-        extra: bank.id,
-      ),
+      onTap: () {
+        onOpen();
+        context.push(
+          BankSampahDetailPage.route,
+          extra: bank.id,
+        );
+      },
       child: BankItemCard(
         key: Key('cari_bank_row_${bank.id}'),
         bank: bank,

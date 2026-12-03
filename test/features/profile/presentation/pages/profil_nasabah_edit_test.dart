@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pilah_mobile/features/authentication/domain/model/auth.dart';
@@ -9,6 +10,7 @@ import 'package:pilah_mobile/preview/preview_nasabah_repository.dart';
 import 'package:pilah_mobile/services/di.dart';
 
 import '../../../../support/auth_support.dart';
+import '../../../../support/fake_analytics_client.dart';
 
 /// Records updateProfile calls and echoes them back like a real PATCH would.
 class _Repository extends PreviewNasabahRepository {
@@ -58,6 +60,9 @@ void main() {
   late TestAuthenticationNotifier auth;
   late _Repository repository;
 
+  late FakeAnalyticsClient analytics;
+  setUp(() => analytics = FakeAnalyticsClient(isAvailable: false));
+
   Future<void> open(WidgetTester tester,
       {NasabahIdentity? identity, bool isWeb = false}) async {
     auth = authNotifierIn(Authenticated(
@@ -81,7 +86,11 @@ void main() {
       await di.unregister<NasabahRepository>();
     });
     await tester.pumpWidget(withAuthenticationProvider(
-        auth, MaterialApp(home: ProfilNasabahPage(isWeb: isWeb))));
+        auth, MaterialApp(home: ProfilNasabahPage(isWeb: isWeb)),
+        overrides: [
+          // Not available, so only the events matter and no switch is drawn.
+          analyticsClientProvider.overrideWithValue(analytics),
+        ]));
     await tester.pumpAndSettle();
   }
 
@@ -210,6 +219,52 @@ void main() {
 
     expect(find.text('089900001111'), findsOneWidget);
     expect(find.text('Simpan Perubahan'), findsNothing);
+    // The names of the fields that changed, never what was typed in them.
+    expect(analytics.events.map((event) => event.name),
+        ['profil_ubah_dimulai', 'profil_pengaturan_disimpan']);
+    expect(analytics.events.last.properties, {
+      'bidang_diubah': ['nomor_hp']
+    });
+  });
+
+  testWidgets('each part of the profile that changed is named', (tester) async {
+    await open(tester);
+    await tester.tap(find.byTooltip('Ubah profil'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Siti Aminah'), 'Siti A');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Jl. Melati No. 1'), 'Jl. Mawar 2');
+    await tester.ensureVisible(find.text('Laki-laki'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Laki-laki'));
+    await tester.ensureVisible(find.text('Pilih tanggal lahir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pilih tanggal lahir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Simpan Perubahan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan Perubahan'));
+    await tester.pumpAndSettle();
+
+    expect(analytics.events.last.properties, {
+      'bidang_diubah': ['alamat', 'nama', 'jenis_kelamin', 'tanggal_lahir']
+    });
+  });
+
+  testWidgets('saving with nothing changed notes nothing', (tester) async {
+    await open(tester);
+    await tester.tap(find.byTooltip('Ubah profil'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Simpan Perubahan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan Perubahan'));
+    await tester.pumpAndSettle();
+
+    expect(
+        analytics.events.map((event) => event.name), ['profil_ubah_dimulai']);
   });
 
   testWidgets(
@@ -249,6 +304,61 @@ void main() {
     expect(find.text('Simpan Perubahan'), findsNothing);
     expect(find.text('081234567890'), findsOneWidget);
     expect(repository.updateCalls, isEmpty);
+  });
+
+  group('what happens to an edit that is not saved', () {
+    List<String> names() => [for (final event in analytics.events) event.name];
+
+    Future<void> press(WidgetTester tester, String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> startAndType(WidgetTester tester) async {
+      await open(tester);
+      await tester.tap(find.byTooltip('Ubah profil'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.widgetWithText(TextField, '081234567890'), '0899');
+    }
+
+    testWidgets('Batal says it was given up, and how much had changed',
+        (tester) async {
+      await startAndType(tester);
+      await press(tester, 'Batal');
+
+      expect(names(), ['profil_ubah_dimulai', 'profil_ubah_dibatalkan']);
+      expect(analytics.events.last.properties,
+          {'durasi_detik': 0, 'jumlah_bidang_diubah': 1});
+    });
+
+    testWidgets('leaving the page with the form open counts the same',
+        (tester) async {
+      await startAndType(tester);
+      await tester.pumpWidget(const SizedBox());
+
+      expect(names(), ['profil_ubah_dimulai', 'profil_ubah_dibatalkan']);
+    });
+
+    testWidgets('a refused save says so, and the later save is not a cancel',
+        (tester) async {
+      await startAndType(tester);
+      repository.failNextUpdateWith =
+          const NasabahApiException('Tidak valid.', statusCode: 400);
+      await press(tester, 'Simpan Perubahan');
+      await press(tester, 'Simpan Perubahan');
+      await tester.pumpWidget(const SizedBox());
+
+      expect(names(), [
+        'profil_ubah_dimulai',
+        'profil_ubah_gagal',
+        'profil_pengaturan_disimpan',
+      ]);
+      expect(analytics.events[1].properties,
+          {'durasi_detik': 0, 'http_status': 400});
+    });
   });
 
   testWidgets('memilih tanggal lahir lalu menyimpan mengirimnya',
@@ -306,6 +416,9 @@ void main() {
     expect(
         find.text('Perubahan gagal disimpan. Periksa koneksi dan coba lagi.'),
         findsOneWidget);
+    expect(analytics.events.map((event) => event.name),
+        ['profil_ubah_dimulai', 'profil_ubah_gagal']);
+    expect(analytics.events.last.properties, {'durasi_detik': 0});
   });
 
   testWidgets('tanggal lahir yang tidak diubah tidak ikut dikirim',

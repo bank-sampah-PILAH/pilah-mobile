@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:pilah_mobile/design/constants/form_style.dart';
 import 'package:flutter/material.dart';
+import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
@@ -396,7 +397,9 @@ class _MapPickerPageState extends State<MapPickerPage> {
         },
       );
 
-  Widget _peta(BuildContext context) => FlutterMap(
+  // Opens on where the user is, so no part of it goes into a recording.
+  Widget _peta(BuildContext context) => HideInReplay(
+          child: FlutterMap(
         mapController: _controller,
         options: MapOptions(
           initialCenter: widget.initialCenter ?? _defaultCenter,
@@ -428,7 +431,7 @@ class _MapPickerPageState extends State<MapPickerPage> {
             child: _TitikPusat(key: Key('peta_titik_pusat')),
           ),
         ],
-      );
+      ));
 
   Widget _fabLokasi() => Positioned(
         right: 16,

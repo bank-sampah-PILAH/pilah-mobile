@@ -45,7 +45,7 @@ class SilentProfileNotifier extends TestProfileNotifier {
   SilentProfileNotifier() : super.noDataSource();
 
   @override
-  Future<void> load({bool silent = false}) async {}
+  Future<void> load({bool silent = false, bool syncSession = false}) async {}
 }
 
 /// A real [ProfileNotifier] with HTTP stubbed and media plugins mocked.

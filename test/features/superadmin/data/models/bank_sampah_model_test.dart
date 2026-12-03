@@ -91,6 +91,18 @@ void main() {
       }
     });
 
+    test('reads every primary manager and supports the old response', () {
+      final json = _json()
+        ..['pengelola_utama_list'] = [
+          {'nama': 'Ibu Sari'},
+          {'nama': 'Pak Budi'},
+        ];
+      final model = BankSampahModel.fromJson(json);
+      expect(model.pengelolaNamas, ['Ibu Sari', 'Pak Budi']);
+      expect(model.pengelolaLabel, 'Ibu Sari, Pak Budi');
+      expect(BankSampahModel.fromJson(_json()).pengelolaLabel, 'Ibu Sari');
+    });
+
     test('the other fields round-trip so the row is otherwise well-formed', () {
       final model = BankSampahModel.fromJson(_json());
       expect(model.nama, 'Bank Sampah BTH');

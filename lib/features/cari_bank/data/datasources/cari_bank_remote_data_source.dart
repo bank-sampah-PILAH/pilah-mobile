@@ -11,15 +11,20 @@ typedef CariBankPage = ({
   int totalCount,
 });
 
+typedef CariBankLocation = ({
+  double? latitude,
+  double? longitude,
+  double? radiusKm
+});
+
 abstract class CariBankRemoteDataSource {
   Future<CariBankPage> search({
     String q,
     String kota,
     int page,
-    double? latitude,
-    double? longitude,
-    double? radiusKm,
+    CariBankLocation? location,
     String? sort,
+    bool includeInactive = false,
   });
   Future<BankSampahDetailEntity> detail(String id);
 }
@@ -35,10 +40,9 @@ class CariBankRemoteDataSourceImpl implements CariBankRemoteDataSource {
     String q = '',
     String kota = '',
     int page = 1,
-    double? latitude,
-    double? longitude,
-    double? radiusKm,
+    CariBankLocation? location,
     String? sort,
+    bool includeInactive = false,
   }) async {
     final response = await networkService.get(
       Endpoints.bankSampahDirectory,
@@ -47,10 +51,13 @@ class CariBankRemoteDataSourceImpl implements CariBankRemoteDataSource {
         if (q.trim().isNotEmpty) 'q': q.trim(),
         if (kota.trim().isNotEmpty) 'kota': kota.trim(),
         // PIL-314: the trio travels together (backend is all-or-nothing).
-        if (latitude != null) 'latitude': '$latitude',
-        if (longitude != null) 'longitude': '$longitude',
-        if (radiusKm != null) 'radius_km': '$radiusKm',
+        if (location?.latitude != null) 'latitude': '${location!.latitude}',
+        if (location?.longitude != null) 'longitude': '${location!.longitude}',
+        if (location?.radiusKm != null) 'radius_km': '${location!.radiusKm}',
+        if (location?.radiusKm != null) 'include_nearby': 'true',
+        if (location?.radiusKm != null) 'page_size': '40',
         if (sort != null && sort.isNotEmpty) 'sort': sort,
+        if (includeInactive) 'include_inactive': 'true',
       },
     );
     final envelope = response.data as Map<String, dynamic>;
@@ -67,8 +74,10 @@ class CariBankRemoteDataSourceImpl implements CariBankRemoteDataSource {
 
   @override
   Future<BankSampahDetailEntity> detail(String id) async {
-    final response =
-        await networkService.get('${Endpoints.bankSampahDirectory}/$id');
+    final response = await networkService.get(
+      '${Endpoints.bankSampahDirectory}/$id',
+      queryParams: {'include_inactive': 'true'},
+    );
     final json = response.data as Map<String, dynamic>;
     return BankSampahDetailEntity.fromJson(json);
   }
