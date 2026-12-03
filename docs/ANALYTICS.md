@@ -168,6 +168,19 @@ ph_authorize`) with this project's token, as posthog-js itself asks of a link it
 reads; anything else in the address is ignored. The toolbar needs a PostHog plan
 with toolbar heatmaps.
 
+The toolbar only opens where analytics is running, because that is when the
+library is loaded: sign in with an account that may be recorded (pengurus or
+nasabah), switch "Analitik penggunaan" on, and allow `posthog.com` in any ad or
+tracker blocker, including one built into the browser. With the library blocked
+the switch stays off.
+
+**Authenticate.** The toolbar signs in to PostHog by leaving the app and coming
+back with `__posthog_toolbar=code:...` in the address, which it reads only as it
+starts. By then the app has rewritten the address, so `web/index.html` keeps the
+code aside and `PosthogWebHeatmap.restoreToolbarLogin` puts it back until the
+toolbar has read it. Without that the toolbar asks to authenticate forever. It
+does nothing unless this browser started the login (`_postHogToolbarPKCE`).
+
 **Save to PostHog.** The toolbar saves a picture of the page by copying the page
 at several widths, and it only copies canvases it finds in the normal page.
 Flutter's canvas sits inside a shadow root, so the picture would be white. For
