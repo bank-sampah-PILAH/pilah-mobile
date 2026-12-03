@@ -31,8 +31,9 @@ void main() {
     launcher = _MockUrlLauncher();
     UrlLauncherPlatform.instance = launcher;
     when(() => launcher.supportsMode(any())).thenAnswer((_) async => true);
-    when(() => launcher.supportsCloseForMode(any()))
-        .thenAnswer((_) async => false);
+    when(
+      () => launcher.supportsCloseForMode(any()),
+    ).thenAnswer((_) async => false);
     when(() => launcher.launchUrl(any(), any())).thenAnswer((_) async => true);
     // Shared across the app: never let one degraded test bleed into the next.
     TileHealth.instance.pulihkan();
@@ -59,28 +60,42 @@ void main() {
     expect(find.text('Bank Depok Hijau'), findsOneWidget);
   });
 
-  testWidgets('Buka di Maps fires the geo: deeplink carrying point and label',
-      (tester) async {
+  testWidgets('Buka di Maps opens the native maps app with the bank label', (
+    tester,
+  ) async {
     await pump(tester);
 
     await tester.tap(find.byKey(const Key('detail_bank_buka_di_maps')));
     await tester.pump();
 
-    final captured =
-        verify(() => launcher.launchUrl(captureAny(), captureAny())).captured;
+    final captured = verify(
+      () => launcher.launchUrl(captureAny(), captureAny()),
+    ).captured;
     final uri = Uri.parse(captured[0] as String);
     expect(uri.scheme, 'geo');
-    expect(
-      uri.queryParameters['q'],
-      '-6.362829,106.828655(Bank Depok Hijau)',
+    expect(uri.queryParameters['q'], '-6.362829,106.828655(Bank Depok Hijau)');
+  });
+
+  test('web maps link uses Google Maps and coordinates', () {
+    final uri = bankMapsUri(
+      -6.362829,
+      106.828655,
+      'Bank Depok Hijau',
+      web: true,
     );
+    expect(uri.scheme, 'https');
+    expect(uri.host, 'www.google.com');
+    expect(uri.path, '/maps/search/');
+    expect(uri.queryParameters['api'], '1');
+    expect(uri.queryParameters['query'], '-6.362829,106.828655');
   });
 
   testWidgets('a refused launch degrades silently, no crash', (tester) async {
     // launchUrl surfaces "no maps app" as a PlatformException; the page's
     // catch-all must keep the page alive.
-    when(() => launcher.launchUrl(any(), any()))
-        .thenThrow(Exception('no maps app'));
+    when(
+      () => launcher.launchUrl(any(), any()),
+    ).thenThrow(Exception('no maps app'));
 
     await pump(tester);
     await tester.tap(find.byKey(const Key('detail_bank_buka_di_maps')));
@@ -98,8 +113,9 @@ void main() {
       }
     }
 
-    testWidgets('the coordinate replaces the map, and the maps link stays',
-        (tester) async {
+    testWidgets('the coordinate replaces the map, and the maps link stays', (
+      tester,
+    ) async {
       petaMati();
 
       await pump(tester);
@@ -114,8 +130,9 @@ void main() {
       expect(find.byKey(const Key('detail_bank_buka_di_maps')), findsOneWidget);
     });
 
-    testWidgets('an outage that starts while the map is open swaps it out',
-        (tester) async {
+    testWidgets('an outage that starts while the map is open swaps it out', (
+      tester,
+    ) async {
       await pump(tester);
       expect(find.byType(FlutterMap), findsOneWidget);
 

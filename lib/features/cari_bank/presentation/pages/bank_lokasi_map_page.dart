@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
@@ -13,7 +14,7 @@ import 'package:pilah_mobile/features/map/presentation/widgets/osm_tiles.dart';
 import 'package:pilah_mobile/features/map/presentation/widgets/tile_health.dart';
 
 /// Full-screen OSM map centered on one bank's coordinates (PIL-308 detail),
-/// with an "Buka di Maps" launcher to the user's own maps app (geo: URI).
+/// with a browser-compatible Google Maps link and native geo launcher.
 ///
 /// Tests inject [tileLayerBuilder] like the map picker; the OSM layer must
 /// never be fetched inside `flutter test`.
@@ -136,9 +137,8 @@ class BankLokasiMapPage extends StatelessWidget {
                 'Peta sedang tidak tersedia',
                 key: const Key('detail_bank_peta_galat'),
                 textAlign: TextAlign.center,
-                style: AppTextStyle.title1.copyWith(
-                  fontWeight: AppFontWeight.bold,
-                ),
+                style: AppTextStyle.title1
+                    .copyWith(fontWeight: AppFontWeight.bold),
               ),
               const SizedBox(height: 6),
               Text(
@@ -161,11 +161,7 @@ class BankLokasiMapPage extends StatelessWidget {
         variant: AppButtonVariant.primary,
         trailingIcon: Icons.near_me,
         onPressed: () async {
-          final uri = Uri(
-            scheme: 'geo',
-            host: '0,0',
-            queryParameters: {'q': '$latitude,$longitude($nama)'},
-          );
+          final uri = bankMapsUri(latitude, longitude, nama, web: kIsWeb);
           try {
             await launchUrl(uri);
           } catch (_) {
@@ -189,4 +185,24 @@ class _PinBank extends StatelessWidget {
         ),
         child: const Icon(Icons.place, color: Colors.white, size: 20),
       );
+}
+
+/// A web browser needs HTTPS; native devices can offer the installed maps apps.
+Uri bankMapsUri(
+  double latitude,
+  double longitude,
+  String nama, {
+  required bool web,
+}) {
+  if (web) {
+    return Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': '$latitude,$longitude',
+    });
+  }
+  return Uri(
+    scheme: 'geo',
+    host: '0,0',
+    queryParameters: {'q': '$latitude,$longitude($nama)'},
+  );
 }
