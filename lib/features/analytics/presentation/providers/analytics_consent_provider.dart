@@ -39,19 +39,29 @@ final analyticsUserIdProvider = Provider<String>(
   dependencies: [authenticationProvider],
 );
 
-/// Whether the signed-in user is a pengurus, the only people who may be
-/// recorded. Nasabah and signed-out users never are.
-final analyticsEligibleProvider = Provider<bool>(
+/// The role the signed-in account is acting as, or null when nobody is signed
+/// in. An account with two roles switches between them without signing out.
+final analyticsRoleProvider = Provider<String?>(
   (ref) {
     final auth = ref.watch(authenticationProvider);
-    final role = auth is Authenticated ? auth.authEntity.role : null;
-    return RoleDestinations.isStaff(role);
+    return auth is Authenticated ? auth.authEntity.role : null;
   },
   dependencies: [authenticationProvider],
 );
 
-/// Whether the "Analitik penggunaan" switch applies: to a pengurus, on a platform
-/// that can send events, whatever they chose before.
+/// Whether the signed-in user is a pengurus or a nasabah, the only people who
+/// may be recorded. A Super Admin and signed-out users never are.
+final analyticsEligibleProvider = Provider<bool>(
+  (ref) {
+    final auth = ref.watch(authenticationProvider);
+    final role = auth is Authenticated ? auth.authEntity.role : null;
+    return role == 'nasabah' || RoleDestinations.isStaff(role);
+  },
+  dependencies: [authenticationProvider],
+);
+
+/// Whether the "Analitik penggunaan" switch applies: to someone who may be
+/// recorded, on a platform that can send events, whatever they chose before.
 final analyticsToggleVisibleProvider = Provider<bool>(
   (ref) =>
       ref.watch(analyticsEligibleProvider) &&
@@ -59,8 +69,8 @@ final analyticsToggleVisibleProvider = Provider<bool>(
   dependencies: [analyticsEligibleProvider, analyticsClientProvider],
 );
 
-/// Whether to ask for consent now: a pengurus who has not chosen yet, on a
-/// platform where analytics is possible. Anyone who answered is not asked
+/// Whether to ask for consent now: someone who may be recorded and has not
+/// chosen yet, on a platform where analytics is possible. Anyone who answered is not asked
 /// again, and nobody is told events are sent when nothing sends them.
 final analyticsNeedsPromptProvider = Provider<bool>(
   (ref) {
@@ -88,6 +98,7 @@ final analyticsConsentProvider =
   dependencies: [
     analyticsEligibleProvider,
     analyticsUserIdProvider,
+    analyticsRoleProvider,
     analyticsClientProvider,
     analyticsConsentStoreProvider,
     consentRevocationChannelProvider,
@@ -127,7 +138,15 @@ class AnalyticsConsentController extends AsyncNotifier<ConsentChoice> {
     _listenForWithdrawals();
     final eligible = ref.watch(analyticsEligibleProvider);
     final userId = ref.watch(analyticsUserIdProvider);
+    final role = ref.watch(analyticsRoleProvider);
     final client = ref.read(analyticsClientProvider);
+    // The same person, already recorded, now acts as another role. Said before
+    // anything is awaited, or what they do next goes out under the role they
+    // left. Nothing else changes: they have not opened the app again.
+    if (eligible && _recordingFor == userId) {
+      client.register({'peran': role});
+      return ConsentChoice.granted;
+    }
     final choice = await ref
         .read(analyticsConsentStoreProvider)
         .read(userId, screen: client.recordsScreen);
@@ -136,7 +155,7 @@ class AnalyticsConsentController extends AsyncNotifier<ConsentChoice> {
     if (_changedSince(eligible, userId)) return choice;
     if (!eligible) {
       // Whoever is signed in now may not be recorded, and the page may still
-      // be recording the pengurus who just left.
+      // be recording the person who just left.
       await client.stop();
       _recordingFor = null;
       client.reset();
@@ -145,7 +164,7 @@ class AnalyticsConsentController extends AsyncNotifier<ConsentChoice> {
       _recordingFor = userId;
       _announceStart();
     } else if (_recordingFor != null) {
-      // Another pengurus took over, and has not agreed: the one before them
+      // Another account took over, and has not agreed: the one before them
       // must not keep being recorded on their behalf.
       await client.stop();
       _recordingFor = null;
@@ -159,10 +178,11 @@ class AnalyticsConsentController extends AsyncNotifier<ConsentChoice> {
       ref.read(analyticsEligibleProvider) != eligible ||
       ref.read(analyticsUserIdProvider) != userId;
 
-  /// The pengurus agreed: remember it, then start recording.
+  /// The user agreed: remember it, then start recording.
   Future<void> grant() async {
-    // Only a pengurus can agree. The switch and the dialog are only shown to
-    // one, but this is where recording starts, so it is checked here too.
+    // Only someone who may be recorded can agree. The switch and the dialog
+    // are only shown to them, but this is where recording starts, so it is
+    // checked here too.
     final eligible = ref.read(analyticsEligibleProvider);
     if (!eligible) return;
     final userId = ref.read(analyticsUserIdProvider);
@@ -178,7 +198,7 @@ class AnalyticsConsentController extends AsyncNotifier<ConsentChoice> {
     state = const AsyncData(ConsentChoice.granted);
   }
 
-  /// The pengurus declined: remember it and record nothing.
+  /// The user declined: remember it and record nothing.
   Future<void> deny() async {
     await ref
         .read(analyticsConsentStoreProvider)
@@ -186,7 +206,7 @@ class AnalyticsConsentController extends AsyncNotifier<ConsentChoice> {
     state = const AsyncData(ConsentChoice.denied);
   }
 
-  /// The pengurus withdrew an earlier agreement. Recording stops first, so a
+  /// The user withdrew an earlier agreement. Recording stops first, so a
   /// failure to save the choice can never leave them recorded.
   Future<void> revoke() async {
     final client = ref.read(analyticsClientProvider);
@@ -204,7 +224,7 @@ class AnalyticsConsentController extends AsyncNotifier<ConsentChoice> {
   void _announceStart() {
     final client = ref.read(analyticsClientProvider);
     final auth = ref.read(authenticationProvider);
-    // The id is only sent for a pengurus, whoever called this.
+    // The id is only sent for someone who may be recorded, whoever called this.
     if (auth is Authenticated && ref.read(analyticsEligibleProvider)) {
       final id = auth.authEntity.id;
       if (id != null && id.isNotEmpty) client.identify(id);

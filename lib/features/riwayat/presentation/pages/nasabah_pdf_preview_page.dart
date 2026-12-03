@@ -15,20 +15,27 @@ import 'package:pilah_mobile/features/statement/domain/model/statement_export.da
 /// bytes to Download with the follow-up share. The bytes arrive in memory,
 /// so preview and download never re-request the server.
 class NasabahPdfPreviewPage extends StatelessWidget {
-  const NasabahPdfPreviewPage({super.key, required this.export, this.viewer});
+  const NasabahPdfPreviewPage(
+      {super.key, required this.export, this.viewer, this.onDownload});
+
+  /// Told when Unduh is pressed, before the file is saved.
+  final VoidCallback? onDownload;
 
   final StatementExport export;
   final Widget? viewer;
 
   /// Saves to Download, then offers to share — identical to the XLSX export
   /// flow, so both exports behave the same app-wide.
-  Future<void> _download(BuildContext context) => saveReportFile(
-        context,
-        filename: export.filename,
-        bytes: Uint8List.fromList(export.bytes),
-        successMessage: (folder) => 'Laporan PDF tersimpan di folder $folder',
-        shareText: 'Laporan Riwayat Aktivitas PILAH',
-      );
+  Future<void> _download(BuildContext context) {
+    onDownload?.call();
+    return saveReportFile(
+      context,
+      filename: export.filename,
+      bytes: Uint8List.fromList(export.bytes),
+      successMessage: (folder) => 'Laporan PDF tersimpan di folder $folder',
+      shareText: 'Laporan Riwayat Aktivitas PILAH',
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(

@@ -1,3 +1,6 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:pilah_mobile/features/perbandingan_harga/analytics/perbandingan_analytics.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:pilah_mobile/core/analytics/heatmap/heatmap_surface.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
@@ -182,6 +185,9 @@ class _IsiDetail extends StatelessWidget {
               label: 'Bandingkan Harga',
               onPressed: () {
                 final layanan = detail.layanan.first;
+                comparisonOpened(
+                    ProviderScope.containerOf(context, listen: false)
+                        .read(analyticsClientProvider));
                 // Route through the router (registered for this page); the
                 // seed record carries the jenis + asal-bank fields.
                 context.push(
