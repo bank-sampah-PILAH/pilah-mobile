@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:pilah_mobile/core/client/network_service.dart';
+import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/features/map/presentation/pages/map_picker_page.dart';
 import 'package:pilah_mobile/features/map/presentation/widgets/location_service.dart';
 import 'package:pilah_mobile/features/map/presentation/widgets/tile_health.dart';
@@ -84,6 +85,18 @@ void main() {
     await tester.tap(find.byKey(const Key('open')));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the map is hidden from the screen recording', (tester) async {
+    // It opens on where the user is.
+    await tester.pumpWidget(host());
+    await tester.tap(find.byKey(const Key('open')));
+    await tester.pumpAndSettle();
+
+    expect(
+        find.ancestor(
+            of: find.byType(FlutterMap), matching: find.byType(HideInReplay)),
+        findsOneWidget);
+  });
 
   testWidgets('shows the attribution over the fake tile layer', (tester) async {
     await openOverHost(tester, center: const LatLng(-6.895, 107.63));

@@ -52,6 +52,7 @@ class CariBankCubit extends Cubit<CariBankState> {
   double? _radiusKm;
   List<BankSampahDirectoryEntity> _items = [];
   int _halaman = 1;
+  int _muatan = 0;
   bool _hasMore = false;
   bool _isLoadingMore = false;
   String? _loadMoreError;
@@ -170,6 +171,7 @@ class CariBankCubit extends Cubit<CariBankState> {
       (page) {
         _items = page.items;
         _halaman = 1;
+        _muatan++;
         _hasMore = page.hasMore;
         _totalCount = page.totalCount;
         _emitLoaded();
@@ -229,6 +231,8 @@ class CariBankCubit extends Cubit<CariBankState> {
           searchQuery: _q,
           dalamRadiusKm: _gunakanLokasi ? _radiusKm : null,
           loadMoreError: _loadMoreError,
+          muatan: _muatan,
+          halaman: _halaman,
         ),
       );
 }

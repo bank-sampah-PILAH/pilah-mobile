@@ -1,9 +1,13 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/presentation/pages/approval_bank_sampah_list_page.dart';
 import 'package:pilah_mobile/features/beranda/data/nasabah_repository.dart';
 import 'package:pilah_mobile/features/beranda/presentation/widgets/nasabah_resource.dart';
+
+import '../../../../support/fake_analytics_client.dart';
 
 void main() {
   testWidgets('ignores a reload callback after its resource is disposed', (
@@ -33,6 +37,7 @@ void main() {
 
   testWidgets('a refused bank offers the other banks, not a retry',
       (tester) async {
+    final analytics = FakeAnalyticsClient();
     String? opened;
     var loadCount = 0;
     final router = GoRouter(initialLocation: '/beranda', routes: [
@@ -59,7 +64,10 @@ void main() {
     ]);
     addTearDown(router.dispose);
 
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [analyticsClientProvider.overrideWithValue(analytics)],
+      child: MaterialApp.router(routerConfig: router),
+    ));
     await tester.pumpAndSettle();
 
     expect(
@@ -73,5 +81,7 @@ void main() {
 
     expect(opened, ApprovalBankSampahListPage.route);
     expect(loadCount, 1);
+    expect(analytics.events.single.name, 'bank_saya_dibuka');
+    expect(analytics.events.single.properties, {'sumber': 'pesan_terkunci'});
   });
 }

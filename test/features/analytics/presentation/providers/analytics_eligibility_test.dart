@@ -27,15 +27,16 @@ ProviderContainer _containerFor(AuthenticationStates state) {
 }
 
 void main() {
-  test('only pengurus roles may be recorded', () {
-    expect(
-        _containerFor(_signedInAs('pengelola')).read(analyticsEligibleProvider),
-        isTrue);
+  test('pengurus and nasabah may be recorded, nobody else', () {
     expect(
         _containerFor(_signedInAs('pengelola')).read(analyticsEligibleProvider),
         isTrue);
     expect(
         _containerFor(_signedInAs('nasabah')).read(analyticsEligibleProvider),
+        isTrue);
+    expect(
+        _containerFor(_signedInAs('superadmin'))
+            .read(analyticsEligibleProvider),
         isFalse);
     expect(_containerFor(_signedInAs(null)).read(analyticsEligibleProvider),
         isFalse);

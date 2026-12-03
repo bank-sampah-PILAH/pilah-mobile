@@ -1,3 +1,6 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:pilah_mobile/features/perbandingan_harga/analytics/perbandingan_analytics.dart';
+import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_client_provider.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -114,6 +117,10 @@ class _PerbandinganHargaPageState extends State<PerbandinganHargaPage> {
     );
     if (terpilih == null || !mounted) return;
     setState(() => _bankIds.add(terpilih.id));
+    comparisonBankAdded(
+        ProviderScope.containerOf(context, listen: false)
+            .read(analyticsClientProvider),
+        _bankIds.length);
     _muat();
   }
 

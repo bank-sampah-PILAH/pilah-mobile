@@ -4,7 +4,7 @@ import 'package:pilah_mobile/features/analytics/presentation/providers/analytics
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_consent_provider.dart';
 import 'package:pilah_mobile/features/analytics/presentation/widgets/analytics_consent_dialog.dart';
 
-/// Wraps the app's signed-in area and asks a pengurus for consent to be
+/// Wraps the app's signed-in area and asks the user for consent to be
 /// recorded, once, the first time it applies. It passes the answer on to
 /// [AnalyticsConsentController], which is what starts or stops recording.
 class AnalyticsConsentPrompt extends ConsumerStatefulWidget {
@@ -24,13 +24,19 @@ class _AnalyticsConsentPromptState
   @override
   void initState() {
     super.initState();
-    ref.listenManual<bool>(
-      analyticsNeedsPromptProvider,
-      (_, needsPrompt) {
-        if (needsPrompt) _ask();
-      },
-      fireImmediately: true,
-    );
+    // Reading the providers can recompute them, from what they held for
+    // whoever was signed in before, and that must not happen while widgets are
+    // still being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.listenManual<bool>(
+        analyticsNeedsPromptProvider,
+        (_, needsPrompt) {
+          if (needsPrompt) _ask();
+        },
+        fireImmediately: true,
+      );
+    });
   }
 
   Future<void> _ask() async {

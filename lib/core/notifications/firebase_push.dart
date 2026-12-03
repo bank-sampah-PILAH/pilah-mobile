@@ -1,3 +1,4 @@
+import 'package:pilah_mobile/core/notifications/notifications_analytics.dart';
 import 'dart:async';
 
 import 'package:pilah_mobile/core/notifications/web_push_open.dart';
@@ -56,8 +57,8 @@ PushSession createPushSession(NetworkService network, {bool isWeb = kIsWeb}) {
 PushPresentation<RemoteMessage>? createPushPresentation({bool isWeb = kIsWeb}) {
   if (Firebase.apps.isEmpty) return null;
   void openHistory() {
-    AppNotification.afterNavigation(
-        (context) => NotificationsPage.open(context));
+    AppNotification.afterNavigation((context) =>
+        NotificationsPage.open(context, via: NotificationsEntryPoint.push));
   }
 
   return PushPresentation<RemoteMessage>(

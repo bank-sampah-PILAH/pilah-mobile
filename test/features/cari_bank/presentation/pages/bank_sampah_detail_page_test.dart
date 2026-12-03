@@ -9,6 +9,8 @@ import 'package:pilah_mobile/features/map/presentation/widgets/location_service.
 import '../../../../support/cari_bank_support.dart';
 import '../../../../support/pump_app.dart';
 import '../../../../support/stub_api.dart';
+import '../../../../support/analytics_scope.dart';
+import '../../../../support/fake_analytics_client.dart';
 
 const _detail = '/api/v1/bank-sampah/b1';
 
@@ -167,6 +169,7 @@ void main() {
   testWidgets(
       'Bandingkan Harga opens the new comparison with this bank selected',
       (tester) async {
+    final analytics = FakeAnalyticsClient();
     api.on('GET', _detail,
         json:
             bankDetailJson(layanan: [layananJson('K-1', 'Kardus', '1500.00')]));
@@ -178,6 +181,7 @@ void main() {
           ..['id'] = 'b2'
           ..['nama'] = 'Bank Dua');
     await pumpRouted(tester, const BankSampahDetailPage(bankSampahId: 'b1'),
+        providerScopeBuilder: (app) => withAnalytics(app, client: analytics),
         size: const Size(600, 1200));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('detail_bank_bandingkan_harga')));
@@ -193,5 +197,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.byKey(const Key('detail_bank_bandingkan_harga')), findsOneWidget);
+    final opened =
+        analytics.events.where((e) => e.name == 'perbandingan_dibuka');
+    expect(opened, hasLength(1));
+    expect(opened.single.properties, {'sumber': 'detail_bank'});
   });
 }
