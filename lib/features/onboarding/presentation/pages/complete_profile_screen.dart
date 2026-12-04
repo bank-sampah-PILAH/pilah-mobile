@@ -110,7 +110,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
 
     _nameController.text = draft.nama;
     _phoneController.text = draft.noHp;
-    _alamatController.text = draft.alamat;
+    _alamatController.text = draft.alamat ?? '';
     _gender = draft.jenisKelamin == _genderMaleApiValue
         ? _genderMaleLabel
         : 'Perempuan';
@@ -281,7 +281,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
           _gender == _genderMaleLabel ? _genderMaleApiValue : 'perempuan',
       tanggalLahir: _selectedDob != null ? _isoDate(_selectedDob!) : null,
       noHp: _phoneController.text.trim(),
-      alamat: _isNasabah ? _alamatController.text.trim() : '',
+      alamat: _isNasabah ? _alamatController.text.trim() : null,
     );
 
     final notifier = ref.read(onboardingProvider.notifier);
