@@ -141,6 +141,23 @@ class CiPipelineTest(unittest.TestCase):
         self.assertIn("WEB_CHANGED", check)
         self.assertIn("EVENT_NAME", check)
 
+    def test_browser_coverage_measures_every_browser_suite_one_at_a_time(self):
+        script = (ROOT / "scripts/collect_browser_coverage.sh").read_text()
+        # Every suite under test/browser/ is measured, so a new one cannot be
+        # left out of a hand-kept list.
+        self.assertIn("test/browser/*_test.dart", script)
+        self.assertIn("test/core/analytics/analytics_props_test.dart", script)
+        # Suites that load the same file in parallel drop some of its lines
+        # from the merged trace; one at a time, every hit is kept.
+        self.assertIn("--concurrency=1", script)
+        self.assertIn("--dart2js-args=-O0", script)
+        # Chrome records absolute paths; Sonar resolves only repo-relative ones.
+        self.assertIn("s|^SF:$PWD/|SF:|", script)
+
+        browser = workflow("ci.yml")["jobs"]["browser_tests"]
+        collect = next(step for step in browser["steps"] if step.get("name") == "Collect browser coverage")
+        self.assertEqual(collect["run"], "bash scripts/collect_browser_coverage.sh coverage/browser.lcov.info")
+
     def test_sonar_consumes_same_run_coverage_without_rerunning_tests(self):
         ci = workflow("ci.yml")
         sonar = ci["jobs"]["sonar"]

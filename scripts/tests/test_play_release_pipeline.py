@@ -72,6 +72,41 @@ class PlayReleasePipelineTest(unittest.TestCase):
         gradle = (ROOT / "android/app/build.gradle").read_text()
         self.assertIn('applicationId = "com.mobile.pilahapp"', gradle)
 
+    def test_release_scan_sends_the_same_browser_coverage_as_ci(self):
+        # A tag carries no branch, so this scan replaces Sonar's main-branch
+        # (staging) analysis: without the browser trace every web file reads 0%.
+        steps = workflow()["jobs"]["verify"]["steps"]
+        names = [step.get("name", "") for step in steps]
+        collect = names.index("Collect browser coverage")
+        self.assertLess(collect, names.index("SonarCloud scan and quality gate"))
+        self.assertEqual(
+            steps[collect]["run"],
+            "bash scripts/collect_browser_coverage.sh coverage/browser.lcov.info",
+        )
+
+        def coverage_exclusions(args):
+            line = next(
+                line.strip() for line in args.splitlines()
+                if line.strip().startswith("-Dsonar.coverage.exclusions=")
+            )
+            return set(line.split("=", 1)[1].split(","))
+
+        ci = yaml.load(
+            (ROOT / ".github/workflows/ci.yml").read_text(), Loader=yaml.BaseLoader
+        )
+        ci_args = next(
+            step["run"] for step in ci["jobs"]["sonar"]["steps"]
+            if step.get("name") == "Prepare Sonar arguments"
+        )
+        for step_id in ("sonar_scan", "sonar_retry"):
+            args = next(step for step in steps if step.get("id") == step_id)["with"]["args"]
+            self.assertIn(
+                "-Dsonar.dart.lcov.reportPaths=coverage/lcov.info,coverage/browser.lcov.info",
+                args,
+            )
+            # Files no test runner can measure are left out the same way CI does.
+            self.assertLessEqual(coverage_exclusions(ci_args), coverage_exclusions(args))
+
     def test_production_promotion_downloads_and_verifies_the_tested_aab(self):
         promote = workflow()["jobs"]["promote_production"]
         self.assertEqual(promote["if"], "github.event_name == 'workflow_dispatch'")
