@@ -24,6 +24,8 @@ WEB_CODE_PATHS = {
     "lib/features/transaksi/presentation/widgets/aktivitas_list_view.dart",
     "lib/main_development.dart",
     "lib/main_production.dart",
+    # The browser job runs this script; a change to it has to run it too.
+    "scripts/collect_browser_coverage.sh",
 }
 BROWSER_TEST_PATHS = {
     "test/browser/file_downloader_test.dart",

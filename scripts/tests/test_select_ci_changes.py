@@ -189,6 +189,11 @@ class SelectCiChangesTest(unittest.TestCase):
             )
         )
 
+    def test_a_change_to_the_browser_coverage_script_runs_it(self):
+        # Otherwise a PR that only edits the script never runs it, and the first
+        # run is on the staging push.
+        self.assertTrue(is_web_diff(["scripts/collect_browser_coverage.sh"]))
+
     def test_non_web_diff_does_not_schedule_browser_suite(self):
         self.assertFalse(
             is_web_diff(

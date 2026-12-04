@@ -150,19 +150,8 @@ jobs:
 
       - uses: ./.github/actions/setup-flutter
 
-      - name: Collect browser download coverage
-        run: >-
-          dart run test --platform chrome
-          --dart2js-args=-O0
-          --coverage-path=coverage/browser.lcov.info
-          test/browser/file_downloader_test.dart
-          test/browser/posthog_web_client_test.dart
-          test/browser/posthog_web_heatmap_test.dart
-          test/browser/heatmap_mirror_canvas_test.dart
-          test/browser/posthog_web_error_reporter_test.dart
-          test/browser/web_push_open_test.dart
-          test/browser/consent_revocation_channel_test.dart
-          test/core/analytics/analytics_props_test.dart
+      - name: Collect browser coverage
+        run: bash scripts/collect_browser_coverage.sh coverage/browser.lcov.info
 
       # The factory builds the recording client, which draws on Flutter, so
       # `dart run test` cannot compile it: run it through `flutter test`. Flutter
