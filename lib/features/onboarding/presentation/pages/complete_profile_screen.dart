@@ -608,7 +608,10 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
 
                 // Alamat: nasabah accounts only.
                 if (_isNasabah)
-                  OnboardingAddressField(controller: _alamatController),
+                  OnboardingAddressField(
+                    controller: _alamatController,
+                    isOptional: false,
+                  ),
                 Text(
                     'Data Anda aman dan hanya digunakan untuk keperluan verifikasi bank sampah.',
                     style:
