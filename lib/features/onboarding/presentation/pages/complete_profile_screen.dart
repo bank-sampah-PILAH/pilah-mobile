@@ -606,11 +606,11 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                   requiredMessage: 'Nomor HP wajib diisi',
                 ),
 
-                // Alamat: nasabah accounts only.
+                // Alamat: nasabah accounts only, and optional for them.
                 if (_isNasabah)
                   OnboardingAddressField(
                     controller: _alamatController,
-                    isOptional: false,
+                    isOptional: true,
                   ),
                 Text(
                     'Data Anda aman dan hanya digunakan untuk keperluan verifikasi bank sampah.',
