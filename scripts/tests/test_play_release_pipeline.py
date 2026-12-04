@@ -85,11 +85,12 @@ class PlayReleasePipelineTest(unittest.TestCase):
         )
 
         def coverage_exclusions(args):
-            line = next(
-                line.strip() for line in args.splitlines()
-                if line.strip().startswith("-Dsonar.coverage.exclusions=")
+            # A folded (>) block arrives as one line, a literal one line by line.
+            arg = next(
+                arg for arg in args.split()
+                if arg.startswith("-Dsonar.coverage.exclusions=")
             )
-            return set(line.split("=", 1)[1].split(","))
+            return set(arg.split("=", 1)[1].split(","))
 
         ci = yaml.load(
             (ROOT / ".github/workflows/ci.yml").read_text(), Loader=yaml.BaseLoader
