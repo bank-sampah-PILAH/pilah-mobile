@@ -88,25 +88,38 @@ class OnboardingPhoneField extends StatelessWidget {
   }
 }
 
-/// A full street address in a few lines.
+/// A full street address in a few lines, optional for a nasabah (PIL-565).
+///
+/// [isOptional] drives the whole field at once, as on
+/// [OnboardingBirthDateField]: the star on the label, the "(opsional)" hint
+/// and whether an empty value validates. A bank sampah still needs its
+/// address.
 class OnboardingAddressField extends StatelessWidget {
-  const OnboardingAddressField({super.key, required this.controller});
+  const OnboardingAddressField({
+    super.key,
+    required this.controller,
+    required this.isOptional,
+  });
 
   final TextEditingController controller;
+  final bool isOptional;
+
+  static const _hint = 'Jl. Nama Jalan, RT/RW, Kelurahan,\nKecamatan, Kota';
 
   @override
   Widget build(BuildContext context) {
     return OnboardingFormField(
       label: 'ALAMAT LENGKAP',
+      isRequired: !isOptional,
       child: TextFormField(
         controller: controller,
         maxLines: 5,
         minLines: 3,
         decoration: appInputDecoration(
-          hintText: 'Jl. Nama Jalan, RT/RW, Kelurahan,\nKecamatan, Kota',
+          hintText: isOptional ? '$_hint (opsional)' : _hint,
         ),
         validator: (value) {
-          if (value == null || value.trim().isEmpty) {
+          if (!isOptional && (value == null || value.trim().isEmpty)) {
             return 'Alamat wajib diisi';
           }
           return null;
