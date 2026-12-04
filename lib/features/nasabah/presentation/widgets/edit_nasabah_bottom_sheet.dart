@@ -177,13 +177,7 @@ class _EditNasabahBottomSheetState
           onClear: _tanggalLahirController.clear,
         ),
         NasabahPhoneField(controller: _whatsappController),
-        NasabahAddressField(
-          controller: _alamatController,
-          validator: (value) =>
-              (value == null || value.trim().runes.length < 10)
-                  ? 'Alamat minimal 10 karakter.'
-                  : null,
-        ),
+        NasabahAddressField(controller: _alamatController),
       ],
       button: AppButton(
         label: 'Simpan Perubahan',
