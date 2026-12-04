@@ -386,17 +386,19 @@ class NasabahPhoneField extends StatelessWidget {
   }
 }
 
-/// The street address. The last field of the form, so no gap below it: the
-/// sheet adds the space before its button.
+/// The street address, optional (PIL-565). The last field of the form, so no
+/// gap below it: the sheet adds the space before its button.
 class NasabahAddressField extends StatelessWidget {
-  const NasabahAddressField({
-    super.key,
-    required this.controller,
-    required this.validator,
-  });
+  const NasabahAddressField({super.key, required this.controller});
 
   final TextEditingController controller;
-  final FormFieldValidator<String> validator;
+
+  /// What is wrong with [value], or null when it is fine. It may be left
+  /// empty; an address that is given needs at least ten characters.
+  static String? errorFor(String? value) {
+    final length = value?.trim().runes.length ?? 0;
+    return length > 0 && length < 10 ? 'Alamat minimal 10 karakter.' : null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -406,7 +408,7 @@ class NasabahAddressField extends StatelessWidget {
       child: TextFormField(
         controller: controller,
         maxLines: 4,
-        validator: validator,
+        validator: errorFor,
         decoration: appInputDecoration(
           hintText: 'Nama jalan, RT/RW, Kelurahan...',
         ),
