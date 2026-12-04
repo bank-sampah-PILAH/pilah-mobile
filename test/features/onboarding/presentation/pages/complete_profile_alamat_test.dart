@@ -44,7 +44,7 @@ Future<void> _pumpScreen(WidgetTester tester, {required String role}) async {
 // find.text can't match them — the hint text is what's actually findable,
 // and it's unique to this field.
 final _alamatHint =
-    find.text('Jl. Nama Jalan, RT/RW, Kelurahan,\nKecamatan, Kota');
+    find.text('Jl. Nama Jalan, RT/RW, Kelurahan,\nKecamatan, Kota (opsional)');
 
 void main() {
   setUp(() {
@@ -54,7 +54,7 @@ void main() {
     di.registerSingleton<InviteTokenStore>(InviteTokenStore());
   });
 
-  testWidgets('shows the alamat field for a nasabah account', (tester) async {
+  testWidgets('offers a nasabah an optional alamat field', (tester) async {
     await _pumpScreen(tester, role: 'nasabah');
 
     expect(_alamatHint, findsOneWidget);

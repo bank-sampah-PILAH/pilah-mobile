@@ -195,21 +195,31 @@ void main() {
     await settleToasts(tester);
   });
 
-  testWidgets('a nasabah must give an address, then banks the draft',
+  testWidgets('a nasabah banks a draft with no address at all (PIL-565)',
       (tester) async {
     await open(tester, _account(role: 'nasabah'));
     await fill(tester);
 
     await submit(tester);
-    expect(find.text('Alamat wajib diisi'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextFormField).at(3), 'Jl. Melati 1');
+    expect(find.text('Alamat wajib diisi'), findsNothing);
+    expect(find.text('route:/register-nasabah'), findsOneWidget);
+    final draft = onboarding.read(onboardingProvider.notifier).profileDraft!;
+    expect(draft.alamat, isEmpty);
+    expect(api.requests, isEmpty);
+    await settleToasts(tester);
+  });
+
+  testWidgets('a nasabah who gives an address keeps it in the draft',
+      (tester) async {
+    await open(tester, _account(role: 'nasabah'));
+    await fill(tester, alamat: true);
+
     await submit(tester);
 
     expect(find.text('route:/register-nasabah'), findsOneWidget);
     expect(onboarding.read(onboardingProvider.notifier).profileDraft!.alamat,
-        'Jl. Melati 1');
-    expect(api.requests, isEmpty);
+        'Jl. Melati No. 1');
     await settleToasts(tester);
   });
 
