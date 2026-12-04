@@ -63,7 +63,8 @@ void main() {
     expect(container.read(onboardingProvider), isA<OnboardingInitial>());
   });
 
-  test('a profile without an address omits it from the payload', () {
+  test('a profile that is not asked for an address omits it', () {
+    // An omitted key keeps what the server has stored.
     const request = CompleteProfileRequest(
       nama: 'A',
       jenisKelamin: 'laki-laki',
@@ -72,6 +73,20 @@ void main() {
     );
 
     expect(request.toJson().containsKey('alamat'), isFalse);
+  });
+
+  test('an emptied address is put as an empty string (PIL-565)', () async {
+    // The empty string is what clears a stored address.
+    api.on('PUT', _profile, json: {'next_step': 'register_nasabah'});
+
+    await cubit.completeProfile(const CompleteProfileRequest(
+      nama: 'Siti',
+      jenisKelamin: 'perempuan',
+      noHp: '81234567890',
+      alamat: '',
+    ));
+
+    expect(api.last.json, containsPair('alamat', ''));
   });
 
   group('tanggal lahir is optional (PIL-478)', () {
