@@ -8,7 +8,11 @@ import 'package:pilah_mobile/features/nasabah/presentation/widgets/edit_nasabah_
 import 'package:pilah_mobile/features/nasabah/presentation/widgets/nasabah_list_item.dart';
 import '../../../../support/nasabah_support.dart';
 
-NasabahEntity _nasabah({bool punyaAkun = false, String status = 'approved'}) =>
+NasabahEntity _nasabah({
+  bool punyaAkun = false,
+  String status = 'approved',
+  String address = 'Jl. Mawar No. 12',
+}) =>
     NasabahEntity(
       id: 'nasabah-1',
       idNasabah: 'NAS-0001',
@@ -17,7 +21,7 @@ NasabahEntity _nasabah({bool punyaAkun = false, String status = 'approved'}) =>
       phone: '+628111111111',
       balance: 'Rp 450.000',
       isActive: true,
-      address: 'Jl. Mawar No. 12',
+      address: address,
       initials: 'BS',
       avatarColor: const Color(0xFFEAF5EC),
       textColor: const Color(0xFF2F6B45),
@@ -70,6 +74,23 @@ void main() {
           ),
         ),
       );
+
+  group('alamat pada detail nasabah (PIL-565)', () {
+    testWidgets('alamat yang kosong ditulis "Belum diisi"', (tester) async {
+      await tester.pumpWidget(host(_nasabah(address: '')));
+
+      expect(find.text('Alamat'), findsOneWidget);
+      expect(find.text('Belum diisi'), findsOneWidget);
+      expect(find.text('-'), findsNothing);
+    });
+
+    testWidgets('alamat yang diisi ditampilkan apa adanya', (tester) async {
+      await tester.pumpWidget(host(_nasabah()));
+
+      expect(find.text('Jl. Mawar No. 12'), findsOneWidget);
+      expect(find.text('Belum diisi'), findsNothing);
+    });
+  });
 
   group('Detail nasabah menandai profil yang dikelola nasabah (PIL-206)', () {
     testWidgets('nasabah berakun menampilkan keterangan profil terkunci',
