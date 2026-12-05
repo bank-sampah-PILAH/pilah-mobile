@@ -122,6 +122,14 @@ class ActiveRoleLine extends StatelessWidget {
 ///
 /// [extended] follows the rail: a collapsed rail has room for an icon and its
 /// tooltip only.
+///
+/// [showActiveRole] is the rail's answer to a short window. `NavigationRail`
+/// does not scroll its destinations, so a card added to that column clips the
+/// rail's foot on a laptop-height viewport; dropping the "Peran aktif" line
+/// takes about 60 logical pixels off the card and leaves the one thing that
+/// has to be there, the action. The action names its destination ("Ganti ke
+/// Nasabah"), which says which role is active by implication, so the line is
+/// the right thing to lose first.
 class RoleSwitchNavTile extends StatelessWidget {
   const RoleSwitchNavTile({
     super.key,
@@ -130,6 +138,7 @@ class RoleSwitchNavTile extends StatelessWidget {
     required this.onSwitch,
     this.busy = false,
     this.extended = true,
+    this.showActiveRole = true,
   });
 
   final String? activeRole;
@@ -137,6 +146,9 @@ class RoleSwitchNavTile extends StatelessWidget {
   final VoidCallback? onSwitch;
   final bool busy;
   final bool extended;
+
+  /// Whether the card states the active role above its action.
+  final bool showActiveRole;
 
   static const tileKey = ValueKey('nav-role-switch');
   static const buttonKey = ValueKey('nav-role-switch-button');
@@ -177,8 +189,10 @@ class RoleSwitchNavTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                ActiveRoleLine(role: activeRole),
-                const SizedBox(height: AppSpacing.sm),
+                if (showActiveRole) ...[
+                  ActiveRoleLine(role: activeRole),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
                 AppButton(
                   key: buttonKey,
                   label: RoleSwitcher.actionLabelFor(target),

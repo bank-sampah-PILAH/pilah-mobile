@@ -91,6 +91,30 @@ void main() {
       expect(button.isLoading, isTrue);
     });
 
+    /// `NavigationRail` does not scroll its destinations, so everything in its
+    /// column competes for the window's height. On a laptop-height viewport
+    /// the card gives up its caption and keeps its action, which is what the
+    /// rail cannot do without.
+    testWidgets('drops the caption, not the action, on a short window',
+        (tester) async {
+      var switched = 0;
+      await pumpRail(
+        tester,
+        config(target: 'nasabah', onSwitch: () => switched++),
+        window: const Size(1440, 680),
+      );
+
+      expect(find.text('Peran aktif'), findsNothing);
+      await tester.tap(find.byKey(RoleSwitchNavTile.buttonKey));
+      await tester.pump();
+      expect(switched, 1);
+      expect(
+          tester
+              .widget<AppButton>(find.byKey(RoleSwitchNavTile.buttonKey))
+              .label,
+          'Ganti ke Nasabah');
+    });
+
     testWidgets('shrinks to an icon with a tooltip on the collapsed rail',
         (tester) async {
       var switched = 0;

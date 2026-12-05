@@ -765,6 +765,30 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    /// Regression test for the card's cost in rail height. `NavigationRail`
+    /// does not scroll its destinations, so the card pushed the rail's foot
+    /// past the bottom of any window shorter than about 720 -- a browser
+    /// maximised on a 768-pixel laptop screen, among others. An overflow fails
+    /// a widget test on its own, so mounting the shell is the assertion; the
+    /// card gives up its caption at this height and still offers the switch.
+    testWidgets('a laptop-height window keeps the whole rail on screen',
+        (tester) async {
+      await mountShell(
+        tester,
+        role: 'pengelola',
+        roles: const ['pengelola', 'nasabah'],
+        window: const Size(1440, 680),
+        isWeb: true,
+        extraOverrides: [roleSwitchProvider.overrideWith((_) => coordinator)],
+      );
+
+      expect(find.text('Peran aktif'), findsNothing);
+      await tester.tap(find.byKey(RoleSwitchNavTile.buttonKey));
+      await tester.pump();
+      expect(asked, ['nasabah']);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('a single-role rail offers nothing', (tester) async {
       await mountDual(tester);
 

@@ -138,6 +138,12 @@ class RoleNavigationRail extends StatelessWidget {
                               onSwitch: navigation.onSwitchRole,
                               busy: navigation.switchingRole,
                               extended: extended,
+                              // Jendela pendek: kartu peran menanggalkan
+                              // baris "Peran aktif" supaya kaki rail tidak
+                              // terpotong. NavigationRail tidak menggulung
+                              // daftar menunya, jadi tinggi di sini memang
+                              // harus ikut diperhitungkan.
+                              showActiveRole: context.hasRoomForRoleCaption,
                             ),
                           ),
                           if (name.isNotEmpty)
