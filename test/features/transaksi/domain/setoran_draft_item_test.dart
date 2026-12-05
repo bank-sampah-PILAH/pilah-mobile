@@ -48,4 +48,11 @@ void main() {
     expect(empty.beratKg, 1);
     expect(empty.estimatedSubtotal, 0);
   });
+
+  test('selection depends on the waste type id, not its display name', () {
+    const empty = SetoranDraftItem();
+    expect(empty.hasSelectedJenis, isFalse);
+    expect(empty.copyWith(namaSampah: 'Plastik PET').hasSelectedJenis, isFalse);
+    expect(empty.copyWith(jenisSampahId: 'pet').hasSelectedJenis, isTrue);
+  });
 }
