@@ -13,6 +13,8 @@ class SetoranDraftItem extends Equatable {
     this.hargaPerKg = 0,
     this.beratKg = 1.0,
   });
+  bool get hasSelectedJenis => jenisSampahId != null;
+
   /// Form estimate only; the backend determines the saved transaction total.
   int get estimatedSubtotal => (hargaPerKg * beratKg).round();
 
