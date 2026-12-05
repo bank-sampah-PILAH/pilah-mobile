@@ -19,6 +19,7 @@ import 'package:pilah_mobile/features/transaksi/domain/entities/transaksi_entity
 import 'package:pilah_mobile/features/transaksi/domain/wa_deeplink.dart';
 import 'package:pilah_mobile/core/bases/widgets/custom_primary_button.dart';
 import 'package:pilah_mobile/core/bases/widgets/custom_outlined_button.dart';
+import 'package:pilah_mobile/features/transaksi/domain/entities/setoran_draft_item.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class TransaksiBaruPage extends StatefulWidget {
@@ -32,7 +33,7 @@ class TransaksiBaruPage extends StatefulWidget {
 
 class _TransaksiBaruPageState extends State<TransaksiBaruPage> {
   NasabahEntity? selectedCustomer;
-  List<Map<String, dynamic>> setoranItems = [];
+  final List<SetoranDraftItem> setoranItems = [];
   bool _hasSubmitted = false;
   bool _isSaving = false;
 
@@ -59,7 +60,7 @@ class _TransaksiBaruPageState extends State<TransaksiBaruPage> {
 
   void _addItem() {
     setState(() {
-      setoranItems.add({'jenis': null, 'jenis_sampah_id': null, 'harga': 0, 'berat': 1.0});
+      setoranItems.add(const SetoranDraftItem());
     });
   }
 
@@ -68,7 +69,7 @@ class _TransaksiBaruPageState extends State<TransaksiBaruPage> {
 
     if (selectedCustomer == null ||
         setoranItems.isEmpty ||
-        setoranItems.any((item) => item['jenis_sampah_id'] == null)) {
+        setoranItems.any((item) => !item.hasSelectedJenis)) {
       return;
     }
 
@@ -76,8 +77,8 @@ class _TransaksiBaruPageState extends State<TransaksiBaruPage> {
       nasabahId: selectedCustomer!.id,
       items: setoranItems
           .map((item) => ItemSetoranRequest(
-                jenisSampahId: item['jenis_sampah_id'] as String,
-                berat: (item['berat'] as num?)?.toDouble() ?? 0,
+                jenisSampahId: item.jenisSampahId!,
+                berat: item.beratKg,
               ))
           .toList(),
     );
@@ -85,8 +86,7 @@ class _TransaksiBaruPageState extends State<TransaksiBaruPage> {
     final cubit = context.read<TransaksiCubit>();
     // Resolved before the await, so the WhatsApp template is read without
     // reaching back through a BuildContext across an async gap.
-    final waTemplate =
-        context.read<ProfileCubit>().state.waTemplate?.template;
+    final waTemplate = context.read<ProfileCubit>().state.waTemplate?.template;
     FocusManager.instance.primaryFocus?.unfocus();
 
     setState(() => _isSaving = true);
@@ -124,11 +124,11 @@ class _TransaksiBaruPageState extends State<TransaksiBaruPage> {
       nama: selectedCustomer!.name,
       items: setoranItems
           .map((item) => WaSetoranItem(
-                namaSampah: (item['jenis'] as String?) ?? '',
-                berat: (item['berat'] as num?)?.toDouble() ?? 0,
+                namaSampah: item.namaSampah ?? '',
+                berat: item.beratKg,
                 // Only `{daftar_item_harga}` reads this; the form already holds
                 // the per-kg price it used to compute the running total.
-                hargaPerKg: (item['harga'] as num?)?.toInt() ?? 0,
+                hargaPerKg: item.hargaPerKg,
               ))
           .toList(),
       customTemplate: waTemplate,
@@ -166,7 +166,8 @@ class _TransaksiBaruPageState extends State<TransaksiBaruPage> {
           // than an in-app webview.
           var opened = false;
           try {
-            opened = await launchUrl(waLink, mode: LaunchMode.externalApplication);
+            opened =
+                await launchUrl(waLink, mode: LaunchMode.externalApplication);
           } catch (_) {
             // Neither WhatsApp nor a browser could take the link, or the
             // platform refused the intent outright. Same outcome as `false`:
@@ -214,13 +215,10 @@ class _TransaksiBaruPageState extends State<TransaksiBaruPage> {
     );
   }
 
-  int get grandTotal {
-    return setoranItems.fold(0, (sum, item) {
-      final harga = item['harga'] as int? ?? 0;
-      final berat = item['berat'] as num? ?? 1.0;
-      return sum + (harga * berat).round();
-    });
-  }
+  int get grandTotal => setoranItems.fold(
+        0,
+        (sum, item) => sum + item.estimatedSubtotal,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -243,7 +241,8 @@ class _TransaksiBaruPageState extends State<TransaksiBaruPage> {
                         color: Colors.grey[100],
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Icon(Icons.arrow_back, color: Colors.grey[800], size: 20),
+                      child: Icon(Icons.arrow_back,
+                          color: Colors.grey[800], size: 20),
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -258,10 +257,11 @@ class _TransaksiBaruPageState extends State<TransaksiBaruPage> {
                 ],
               ),
             ),
-            
+
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -321,9 +321,10 @@ class _TransaksiBaruPageState extends State<TransaksiBaruPage> {
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: (_hasSubmitted && setoranItems.isEmpty) ? const Color(0xFFDC2626) : Colors.grey[300]!, 
-                                width: 1.5
-                              ),
+                                  color: (_hasSubmitted && setoranItems.isEmpty)
+                                      ? const Color(0xFFDC2626)
+                                      : Colors.grey[300]!,
+                                  width: 1.5),
                             ),
                             child: Column(
                               children: [
@@ -333,7 +334,8 @@ class _TransaksiBaruPageState extends State<TransaksiBaruPage> {
                                     color: Colors.grey[50],
                                     borderRadius: BorderRadius.circular(16),
                                   ),
-                                  child: Icon(Icons.add, color: Colors.grey[400], size: 24),
+                                  child: Icon(Icons.add,
+                                      color: Colors.grey[400], size: 24),
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
@@ -375,7 +377,8 @@ class _TransaksiBaruPageState extends State<TransaksiBaruPage> {
                           return ItemSetoranCard(
                             index: index,
                             itemData: setoranItems[index],
-                            hasError: _hasSubmitted && setoranItems[index]['jenis'] == null,
+                            hasError: _hasSubmitted &&
+                                !setoranItems[index].hasSelectedJenis,
                             errorText: 'Pilih jenis sampah',
                             onChanged: (updatedItem) {
                               setState(() {
@@ -427,10 +430,10 @@ class _TransaksiBaruPageState extends State<TransaksiBaruPage> {
                 icon: Icons.save_outlined,
                 onPressed: _isSaving ? null : _handleSubmit,
               ),
-        ],
+            ],
+          ),
+        ),
       ),
-    ),
-  ),
-);
+    );
   }
 }

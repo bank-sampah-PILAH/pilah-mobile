@@ -4,20 +4,40 @@ import 'package:pilah_mobile/features/transaksi/domain/entities/setoran_draft_it
 void main() {
   test('draft items compare by all their values, including hash codes', () {
     final first = SetoranDraftItem(
-      jenisSampahId: 'pet', namaSampah: 'Plastik PET',
-      hargaPerKg: 3500, beratKg: 2.5,
+      jenisSampahId: 'pet',
+      namaSampah: 'Plastik PET',
+      hargaPerKg: 3500,
+      beratKg: 2.5,
     );
     final same = SetoranDraftItem(
-      jenisSampahId: 'pet', namaSampah: 'Plastik PET',
-      hargaPerKg: 3500, beratKg: 2.5,
+      jenisSampahId: 'pet',
+      namaSampah: 'Plastik PET',
+      hargaPerKg: 3500,
+      beratKg: 2.5,
     );
     expect(first, same);
     expect(first.hashCode, same.hashCode);
     for (final different in [
-      const SetoranDraftItem(jenisSampahId: 'paper', namaSampah: 'Plastik PET', hargaPerKg: 3500, beratKg: 2.5),
-      const SetoranDraftItem(jenisSampahId: 'pet', namaSampah: 'PET', hargaPerKg: 3500, beratKg: 2.5),
-      const SetoranDraftItem(jenisSampahId: 'pet', namaSampah: 'Plastik PET', hargaPerKg: 4000, beratKg: 2.5),
-      const SetoranDraftItem(jenisSampahId: 'pet', namaSampah: 'Plastik PET', hargaPerKg: 3500, beratKg: 3),
+      const SetoranDraftItem(
+          jenisSampahId: 'paper',
+          namaSampah: 'Plastik PET',
+          hargaPerKg: 3500,
+          beratKg: 2.5),
+      const SetoranDraftItem(
+          jenisSampahId: 'pet',
+          namaSampah: 'PET',
+          hargaPerKg: 3500,
+          beratKg: 2.5),
+      const SetoranDraftItem(
+          jenisSampahId: 'pet',
+          namaSampah: 'Plastik PET',
+          hargaPerKg: 4000,
+          beratKg: 2.5),
+      const SetoranDraftItem(
+          jenisSampahId: 'pet',
+          namaSampah: 'Plastik PET',
+          hargaPerKg: 3500,
+          beratKg: 3),
     ]) {
       expect(first, isNot(different));
     }
@@ -25,21 +45,34 @@ void main() {
 
   test('changing weight preserves the selection and original item', () {
     const original = SetoranDraftItem(
-      jenisSampahId: 'pet', namaSampah: 'Plastik PET',
-      hargaPerKg: 3500, beratKg: 2.5,
+      jenisSampahId: 'pet',
+      namaSampah: 'Plastik PET',
+      hargaPerKg: 3500,
+      beratKg: 2.5,
     );
     final updated = original.copyWith(beratKg: 0);
-    expect(updated, const SetoranDraftItem(
-      jenisSampahId: 'pet', namaSampah: 'Plastik PET',
-      hargaPerKg: 3500, beratKg: 0,
-    ));
+    expect(
+        updated,
+        const SetoranDraftItem(
+          jenisSampahId: 'pet',
+          namaSampah: 'Plastik PET',
+          hargaPerKg: 3500,
+          beratKg: 0,
+        ));
     expect(original.beratKg, 2.5);
     expect(original.copyWith(), original);
-    expect(original.copyWith(jenisSampahId: 'paper', namaSampah: 'Kertas', hargaPerKg: 2000),
-      const SetoranDraftItem(jenisSampahId: 'paper', namaSampah: 'Kertas', hargaPerKg: 2000, beratKg: 2.5));
+    expect(
+        original.copyWith(
+            jenisSampahId: 'paper', namaSampah: 'Kertas', hargaPerKg: 2000),
+        const SetoranDraftItem(
+            jenisSampahId: 'paper',
+            namaSampah: 'Kertas',
+            hargaPerKg: 2000,
+            beratKg: 2.5));
   });
 
-  test('estimated subtotal rounds fractional rupiah and keeps zero amounts', () {
+  test('estimated subtotal rounds fractional rupiah and keeps zero amounts',
+      () {
     const item = SetoranDraftItem(hargaPerKg: 1500, beratKg: 2.333);
     expect(item.estimatedSubtotal, 3500);
     expect(item.copyWith(beratKg: 0).estimatedSubtotal, 0);

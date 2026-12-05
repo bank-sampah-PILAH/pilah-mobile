@@ -1,6 +1,9 @@
 import 'package:equatable/equatable.dart';
 
-/// An immutable item being prepared in the deposit form.
+/// Value Object for an item being prepared in the deposit form.
+///
+/// Equality includes every field; edits create a new item through [copyWith].
+/// An unselected draft is allowed while the user is filling in the form.
 class SetoranDraftItem extends Equatable {
   final String? jenisSampahId;
   final String? namaSampah;
@@ -13,6 +16,7 @@ class SetoranDraftItem extends Equatable {
     this.hargaPerKg = 0,
     this.beratKg = 1.0,
   });
+
   bool get hasSelectedJenis => jenisSampahId != null;
 
   /// Form estimate only; the backend determines the saved transaction total.
@@ -24,12 +28,13 @@ class SetoranDraftItem extends Equatable {
     String? namaSampah,
     int? hargaPerKg,
     double? beratKg,
-  }) => SetoranDraftItem(
-    jenisSampahId: jenisSampahId ?? this.jenisSampahId,
-    namaSampah: namaSampah ?? this.namaSampah,
-    hargaPerKg: hargaPerKg ?? this.hargaPerKg,
-    beratKg: beratKg ?? this.beratKg,
-  );
+  }) =>
+      SetoranDraftItem(
+        jenisSampahId: jenisSampahId ?? this.jenisSampahId,
+        namaSampah: namaSampah ?? this.namaSampah,
+        hargaPerKg: hargaPerKg ?? this.hargaPerKg,
+        beratKg: beratKg ?? this.beratKg,
+      );
 
   @override
   List<Object?> get props => [jenisSampahId, namaSampah, hargaPerKg, beratKg];
