@@ -122,6 +122,9 @@ class _NoopAuthenticationUseCases implements AuthenticationUseCases {
   Future<bool> hasSession() async => false;
 
   @override
+  Future<bool> isActiveRoleConfirmed() async => false;
+
+  @override
   Future<Either<NetworkException, AuthEntity>> getMe() async =>
       Left(GeneralException(message: 'No test session'));
 
@@ -196,6 +199,9 @@ class _NoopAuthRepository implements AuthRepository {
 
   @override
   Future<bool> hasSession() async => false;
+
+  @override
+  Future<bool> isActiveRoleConfirmed() async => false;
 }
 
 AuthEntity testAuth({

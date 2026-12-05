@@ -96,7 +96,7 @@ void main() {
     expect(find.text('Role saya'), findsOneWidget);
     expect(find.text('Daftar sebagai Nasabah'), findsOneWidget);
     expect(find.text('Jadi Pengurus'), findsNothing);
-    expect(find.text('Pindah Role ke Nasabah'), findsNothing);
+    expect(find.text('Ganti ke Nasabah'), findsNothing);
   });
 
   testWidgets('single-role staff sees it on a wide web window as well',
@@ -127,7 +127,7 @@ void main() {
     expect(find.text('Role saya'), findsOneWidget);
     expect(find.text('Daftar sebagai Nasabah'), findsNothing);
     expect(find.text('Jadi Pengurus'), findsNothing);
-    expect(find.text('Pindah Role ke Nasabah'), findsOneWidget);
+    expect(find.text('Ganti ke Nasabah'), findsOneWidget);
   });
 
   testWidgets('a superadmin has no Role saya section', (tester) async {
@@ -158,8 +158,7 @@ void main() {
         isWeb: true,
         authNotifier: authNotifierIn(Authenticated(authEntity: account)),
         extraOverrides: [roleSwitchProvider.overrideWith((_) => coordinator)]);
-    final switchAction =
-        find.widgetWithText(AppButton, 'Pindah Role ke Nasabah');
+    final switchAction = find.widgetWithText(AppButton, 'Ganti ke Nasabah');
     final logout = find.widgetWithText(AppButton, 'Keluar dari Aplikasi');
     expect(logout, findsOneWidget);
     final switchRect = tester.getRect(switchAction);
@@ -197,8 +196,7 @@ void main() {
           extraOverrides: [
             roleSwitchProvider.overrideWith((_) => coordinator)
           ]);
-      final switchAction =
-          find.widgetWithText(AppButton, 'Pindah Role ke Nasabah');
+      final switchAction = find.widgetWithText(AppButton, 'Ganti ke Nasabah');
       final logout = find.widgetWithText(AppButton, 'Keluar dari Aplikasi');
       expect(switchAction, findsOneWidget);
       expect(logout, findsOneWidget);

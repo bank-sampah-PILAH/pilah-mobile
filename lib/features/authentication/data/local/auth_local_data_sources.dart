@@ -2,7 +2,6 @@ import 'package:pilah_mobile/core/constants/app_key.dart';
 import 'package:pilah_mobile/core/database/secure_database.dart';
 import 'package:pilah_mobile/core/client/network_utils.dart';
 import 'package:pilah_mobile/core/client/session_tokens.dart';
-import 'dart:convert';
 import 'package:pilah_mobile/features/authentication/data/remote/model/request/save_token_request.dart';
 import 'package:injectable/injectable.dart';
 import 'package:logger/logger.dart';
@@ -16,6 +15,10 @@ abstract class AuthLocalDataSources {
   Future<String?> readAccessToken();
 
   Future<String?> readRefreshToken();
+
+  /// Whether the stored session's active role is the user's own choice.
+  /// See [SessionTokens.roleConfirmed].
+  Future<bool> readRoleConfirmed();
 }
 
 @LazySingleton(as: AuthLocalDataSources)
@@ -44,10 +47,8 @@ class AuthLocalDataSourcesImpl implements AuthLocalDataSources {
     try {
       await _database.write(
           key: SessionTokens.key,
-          value: jsonEncode({
-            'access_token': request.accessToken,
-            'refresh_token': request.refreshToken,
-          }));
+          value: SessionTokens.record(request.accessToken, request.refreshToken,
+              roleConfirmed: request.roleConfirmed));
       await _database.write(key: AppKey.token, value: request.accessToken);
       await _database.write(
           key: AppKey.refreshToken, value: request.refreshToken);
@@ -78,4 +79,8 @@ class AuthLocalDataSourcesImpl implements AuthLocalDataSources {
   @override
   Future<String?> readRefreshToken() async =>
       (await SessionTokens.read(_database)).refresh;
+
+  @override
+  Future<bool> readRoleConfirmed() async =>
+      (await SessionTokens.read(_database)).roleConfirmed;
 }

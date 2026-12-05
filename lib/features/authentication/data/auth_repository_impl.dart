@@ -42,7 +42,7 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   Future<AuthEntity> _persistSession(AuthResponse response,
-      {required int version}) async {
+      {required int version, bool roleConfirmed = false}) async {
     final entity = AuthMapper.mapResponseToDomain(response);
     if (!entity.hasValidAssignedRoles) {
       throw const FormatException(
@@ -54,6 +54,7 @@ class AuthRepositoryImpl implements AuthRepository {
         SaveTokenRequest(
           accessToken: response.accessToken,
           refreshToken: response.refreshToken,
+          roleConfirmed: roleConfirmed,
         ),
       );
     });
@@ -70,13 +71,20 @@ class AuthRepositoryImpl implements AuthRepository {
         throw const FormatException(
             'Peran aktif tidak sesuai pilihan. Silakan coba lagi.');
       }
-      return Right(await _persistSession(response, version: version));
+      // The user answered the picker, so the role is theirs rather than the
+      // account's primary: a later cold start resumes in it (see
+      // [SessionTokens.roleConfirmed]).
+      return Right(await _persistSession(response,
+          version: version, roleConfirmed: true));
     } on Exception catch (error) {
       return Left(NetworkException.handleException(error));
     } catch (error) {
       return Left(GeneralException(message: error.toString()));
     }
   }
+
+  @override
+  Future<bool> isActiveRoleConfirmed() => _localDataSources.readRoleConfirmed();
 
   @override
   Future<Either<NetworkException, AuthEntity>> postLogin(

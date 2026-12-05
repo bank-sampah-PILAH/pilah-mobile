@@ -54,7 +54,7 @@ void main() {
       expect(find.text('Aktif'), findsOneWidget);
       expect(find.text('Daftar sebagai Nasabah'), findsOneWidget);
       expect(find.text('Jadi Pengurus'), findsNothing);
-      expect(find.text('Pindah Role ke Nasabah'), findsNothing);
+      expect(find.text('Ganti ke Nasabah'), findsNothing);
     });
 
     testWidgets('opens the in-app nasabah form from the action',

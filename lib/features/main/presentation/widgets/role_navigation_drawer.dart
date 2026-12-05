@@ -8,6 +8,7 @@ import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/bank_sampah_label.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_destinations.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_navigation_config.dart';
+import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_transaction_menu.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 
@@ -104,6 +105,21 @@ class RoleNavigationDrawer extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 children: _menuRows(context, destinations),
               ),
+            ),
+            // Sejajar dengan rail: peran aktif dan penggantinya di atas kartu
+            // profil, bukan terkubur di halaman Profil (temuan UAT web).
+            RoleSwitchNavTile(
+              activeRole: navigation.role,
+              targetRole: navigation.switchRoleTarget,
+              busy: navigation.switchingRole,
+              // Tutup drawer dulu: pergantian peran menavigasi di belakangnya,
+              // dan lembarnya akan menutupi halaman peran yang baru.
+              onSwitch: navigation.canSwitchRole
+                  ? () {
+                      Navigator.maybeOf(context)?.maybePop();
+                      navigation.onSwitchRole!();
+                    }
+                  : null,
             ),
             if (name.isNotEmpty)
               _ProfileFooter(

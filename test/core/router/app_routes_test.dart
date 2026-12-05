@@ -95,7 +95,7 @@ void main() {
 
       expect(router.routeInformationProvider.value.uri.path, '/dashboard');
       expect(find.byType(DashboardPage), findsOneWidget);
-      expect(find.text('Pilih Peran'), findsNothing);
+      expect(find.text('Masuk sebagai'), findsNothing);
     });
 
     testWidgets('reaches every staff and onboarding page', (tester) async {

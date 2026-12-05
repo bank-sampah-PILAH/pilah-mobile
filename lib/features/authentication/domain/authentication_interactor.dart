@@ -44,4 +44,7 @@ class AuthenticationInteractor implements AuthenticationUseCases {
 
   @override
   Future<bool> hasSession() => _repository.hasSession();
+
+  @override
+  Future<bool> isActiveRoleConfirmed() => _repository.isActiveRoleConfirmed();
 }
