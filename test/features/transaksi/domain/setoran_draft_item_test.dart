@@ -1,0 +1,25 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pilah_mobile/features/transaksi/domain/entities/setoran_draft_item.dart';
+
+void main() {
+  test('draft items compare by all their values, including hash codes', () {
+    final first = SetoranDraftItem(
+      jenisSampahId: 'pet', namaSampah: 'Plastik PET',
+      hargaPerKg: 3500, beratKg: 2.5,
+    );
+    final same = SetoranDraftItem(
+      jenisSampahId: 'pet', namaSampah: 'Plastik PET',
+      hargaPerKg: 3500, beratKg: 2.5,
+    );
+    expect(first, same);
+    expect(first.hashCode, same.hashCode);
+    for (final different in [
+      const SetoranDraftItem(jenisSampahId: 'paper', namaSampah: 'Plastik PET', hargaPerKg: 3500, beratKg: 2.5),
+      const SetoranDraftItem(jenisSampahId: 'pet', namaSampah: 'PET', hargaPerKg: 3500, beratKg: 2.5),
+      const SetoranDraftItem(jenisSampahId: 'pet', namaSampah: 'Plastik PET', hargaPerKg: 4000, beratKg: 2.5),
+      const SetoranDraftItem(jenisSampahId: 'pet', namaSampah: 'Plastik PET', hargaPerKg: 3500, beratKg: 3),
+    ]) {
+      expect(first, isNot(different));
+    }
+  });
+}
