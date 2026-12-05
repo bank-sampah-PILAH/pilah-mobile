@@ -9,6 +9,9 @@ import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/design/widgets/app_tap_target.dart';
+import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
+import 'package:pilah_mobile/design/constants/spacing.dart';
+import 'package:pilah_mobile/features/main/presentation/widgets/profile_entry_label.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 
 class DashboardHeader extends ConsumerWidget {
@@ -76,21 +79,38 @@ class DashboardHeader extends ConsumerWidget {
           const SizedBox(width: 12),
           AppTapTarget(
             label: 'Buka profil',
-            borderRadius: BorderRadius.circular(AppRadius.xl),
+            borderRadius: BorderRadius.circular(AppRadius.md),
             onTap: () {
               context.push('/profile');
             },
-            child: CircleAvatar(
-              radius: 24,
-              backgroundColor: AppColors.greenDark,
-              child: Text(
-                _initials(name),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: AppFontWeight.bold,
-                  fontSize: AppFontSize.xl,
+            // Di ponsel ini satu-satunya jalan Pengurus ke Profil (dan ke
+            // ganti peran): bilah bawah staf tidak punya tab Profil. Inisial
+            // dalam lingkaran tidak terbaca sebagai tombol (uji usability
+            // 4 Des 2026), jadi avatarnya kini diberi label.
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: AppColors.greenDark,
+                  child: Text(
+                    _initials(name),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: AppFontWeight.bold,
+                      fontSize: AppFontSize.xl,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(height: AppSpacing.xs),
+                FixedText(
+                  ProfileEntryLabel.shortLabel,
+                  style: AppTextStyle.small.copyWith(
+                    color: AppColors.inkSoft,
+                    fontWeight: AppFontWeight.medium,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
