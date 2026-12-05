@@ -300,7 +300,10 @@ class _RegisterBankSampahScreenState
               label: 'NAMA BANK SAMPAH',
               hintText: 'Contoh: Bank Sampah Mekar Jaya',
             ),
-            OnboardingAddressField(controller: _alamatController),
+            OnboardingAddressField(
+              controller: _alamatController,
+              isOptional: false,
+            ),
             OnboardingPhoneField(
               controller: _phoneController,
               label: 'NOMOR TELEPON PENANGGUNG JAWAB',

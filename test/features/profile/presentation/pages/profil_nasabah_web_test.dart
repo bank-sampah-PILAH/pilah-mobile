@@ -146,6 +146,61 @@ void main() {
     });
   }
 
+  testWidgets('a nasabah may remove their address (PIL-565)', (tester) async {
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = StubApi();
+    final identity = <String, dynamic>{
+      'id': 'customer',
+      'nama': 'Siti Aminah',
+      'email': 'siti@example.test',
+      'role': 'nasabah',
+      'no_hp': '081234567890',
+      'jenis_kelamin': 'perempuan',
+      'tanggal_lahir': '1998-05-17',
+      'alamat': 'Jl. Melati',
+    };
+    api.onRequest('GET', '/api/v1/nasabah/me/profil', json: (_) => identity);
+    api.onRequest('PATCH', '/api/v1/nasabah/me/profil', json: (request) {
+      identity
+          .addAll(jsonDecode(request.data as String) as Map<String, dynamic>);
+      return identity;
+    });
+    di.registerSingleton<NasabahRepository>(NasabahRepository(api.network));
+    addTearDown(di.reset);
+    await tester.pumpWidget(withAuthenticationProvider(
+      authNotifierIn(Authenticated(
+          authEntity: const AuthEntity(
+        id: 'customer',
+        name: 'Siti Aminah',
+        email: 'siti@example.test',
+        photoUrl: '',
+        token: 'token',
+        role: 'nasabah',
+      ))),
+      const MaterialApp(home: ProfilePage(isWeb: true)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ubah profil'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Jl. Melati'), '');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Simpan Perubahan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan Perubahan'));
+    await tester.pumpAndSettle();
+
+    expect(
+        api.requests.where((request) => request.method == 'PATCH').single.json,
+        {'alamat': ''});
+    await tester.ensureVisible(find.text('ALAMAT'));
+    expect(find.text('Belum diisi'), findsOneWidget);
+    expect(find.text('Jl. Melati'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
       'desktop Nasabah profile uses the web header and full-width scroll',
       (tester) async {

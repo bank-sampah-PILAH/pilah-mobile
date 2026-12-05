@@ -20,6 +20,7 @@ NasabahEntity _nasabah({
   bool punyaAkun = false,
   String id = 'n1',
   String kode = 'NAS-1',
+  String address = 'Jl. Mawar No. 12',
 }) =>
     NasabahEntity(
       id: id,
@@ -29,7 +30,7 @@ NasabahEntity _nasabah({
       phone: phone,
       balance: 'Rp 450.000',
       isActive: active,
-      address: 'Jl. Mawar No. 12',
+      address: address,
       initials: 'BS',
       avatarColor: const Color(0xFFEAF5EC),
       textColor: const Color(0xFF2F6B45),
@@ -214,6 +215,45 @@ void main() {
       expect(put.json['no_hp'], '+628123456789');
       expect(find.text('Perubahan data nasabah berhasil disimpan.'),
           findsOneWidget);
+      await settleToasts(tester);
+    });
+
+    testWidgets('the address may be removed (PIL-565)', (tester) async {
+      api.on('PUT', '$_path/n1', json: nasabahRow('n1'));
+      await openEdit(tester, _nasabah());
+
+      await tester.enterText(field('Jl. Mawar No. 12'), '');
+      await save(tester);
+
+      final put = api.requests.firstWhere((r) => r.method == 'PUT');
+      expect(put.json, containsPair('alamat', ''));
+      expect(find.text('Perubahan data nasabah berhasil disimpan.'),
+          findsOneWidget);
+      await settleToasts(tester);
+    });
+
+    testWidgets('a nasabah without an address can be edited', (tester) async {
+      api.on('PUT', '$_path/n1', json: nasabahRow('n1'));
+      await openEdit(tester, _nasabah(address: ''));
+
+      await tester.enterText(field('Budi Santoso'), 'Budi Baru');
+      await save(tester);
+
+      final put = api.requests.firstWhere((r) => r.method == 'PUT');
+      expect(put.json['nama'], 'Budi Baru');
+      expect(put.json, containsPair('alamat', ''));
+      await settleToasts(tester);
+    });
+
+    testWidgets('an address shortened below ten characters is refused',
+        (tester) async {
+      await openEdit(tester, _nasabah());
+
+      await tester.enterText(field('Jl. Mawar No. 12'), 'Jl. Mawar');
+      await save(tester);
+
+      expect(find.text('Alamat minimal 10 karakter.'), findsOneWidget);
+      expect(api.requests.where((r) => r.method == 'PUT'), isEmpty);
       await settleToasts(tester);
     });
 

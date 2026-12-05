@@ -512,20 +512,38 @@ void main() {
   });
 
   group('NasabahAddressField', () {
-    testWidgets('is a multi-line field checked by the validator it is given',
+    testWidgets('is a multi-line field that may be left empty (PIL-565)',
         (tester) async {
+      final controller = TextEditingController();
       final key = await _pump(
         tester,
-        NasabahAddressField(
-          controller: TextEditingController(),
-          validator: (_) => 'terlalu pendek',
-        ),
+        NasabahAddressField(controller: controller),
       );
 
       expect(tester.widget<TextField>(find.byType(TextField)).maxLines, 4);
+      expect(key.currentState!.validate(), isTrue);
+
+      controller.text = '   ';
+      expect(key.currentState!.validate(), isTrue);
+    });
+
+    testWidgets('an address that is given needs ten characters',
+        (tester) async {
+      final controller = TextEditingController(text: 'J');
+      final key = await _pump(
+        tester,
+        NasabahAddressField(controller: controller),
+      );
+
       expect(key.currentState!.validate(), isFalse);
       await tester.pump();
-      expect(find.text('terlalu pendek'), findsOneWidget);
+      expect(find.text('Alamat minimal 10 karakter.'), findsOneWidget);
+
+      controller.text = '  Jl. Mawar  ';
+      expect(key.currentState!.validate(), isFalse);
+
+      controller.text = 'Jl. Mawar1';
+      expect(key.currentState!.validate(), isTrue);
     });
   });
 }

@@ -100,13 +100,17 @@ void main() {
   });
 
   group('OnboardingAddressField', () {
-    testWidgets('is required', (tester) async {
+    const hint = 'Jl. Nama Jalan, RT/RW, Kelurahan,\nKecamatan, Kota';
+
+    testWidgets('is required unless it is optional', (tester) async {
       final controller = TextEditingController(text: '  ');
       final key = await _pump(
         tester,
-        OnboardingAddressField(controller: controller),
+        OnboardingAddressField(controller: controller, isOptional: false),
       );
 
+      expect(find.text(hint), findsOneWidget);
+      expect(find.textContaining('*', findRichText: true), findsOneWidget);
       expect(key.currentState!.validate(), isFalse);
       await tester.pump();
       expect(find.text('Alamat wajib diisi'), findsOneWidget);
@@ -115,10 +119,28 @@ void main() {
       expect(key.currentState!.validate(), isTrue);
     });
 
+    testWidgets('a nasabah may leave it empty and the field says so',
+        (tester) async {
+      final controller = TextEditingController(text: '  ');
+      final key = await _pump(
+        tester,
+        OnboardingAddressField(controller: controller, isOptional: true),
+      );
+
+      expect(find.text('$hint (opsional)'), findsOneWidget);
+      expect(find.textContaining('*', findRichText: true), findsNothing);
+      expect(key.currentState!.validate(), isTrue);
+      await tester.pump();
+      expect(find.text('Alamat wajib diisi'), findsNothing);
+    });
+
     testWidgets('is a multi-line field', (tester) async {
       await _pump(
         tester,
-        OnboardingAddressField(controller: TextEditingController()),
+        OnboardingAddressField(
+          controller: TextEditingController(),
+          isOptional: false,
+        ),
       );
 
       final field = tester.widget<TextField>(find.byType(TextField));

@@ -128,10 +128,7 @@ class _TambahNasabahBottomSheetState
             }
           },
         ),
-        NasabahAddressField(
-          controller: _alamatController,
-          validator: _alamatError,
-        ),
+        NasabahAddressField(controller: _alamatController),
       ],
       button: AppButton(
         label: 'Simpan Nasabah',
@@ -139,13 +136,6 @@ class _TambahNasabahBottomSheetState
         onPressed: _handleSimpan,
       ),
     ).heatmapLabel('tambah-nasabah');
-  }
-
-  static String? _alamatError(String? value) {
-    final alamat = value?.trim() ?? '';
-    if (alamat.isEmpty) return 'Bagian ini wajib diisi.';
-    if (alamat.runes.length < 10) return 'Alamat minimal 10 karakter.';
-    return null;
   }
 
   /// The names of the fields the form refused, by the same rules it showed the
@@ -162,7 +152,8 @@ class _TambahNasabahBottomSheetState
                 _whatsappController.text, _serverPhoneError) !=
             null)
           'no_hp',
-        if (_alamatError(_alamatController.text) != null) 'alamat',
+        if (NasabahAddressField.errorFor(_alamatController.text) != null)
+          'alamat',
       ];
 
   Future<void> _handleSimpan() async {
