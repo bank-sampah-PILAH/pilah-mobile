@@ -38,4 +38,14 @@ void main() {
     expect(original.copyWith(jenisSampahId: 'paper', namaSampah: 'Kertas', hargaPerKg: 2000),
       const SetoranDraftItem(jenisSampahId: 'paper', namaSampah: 'Kertas', hargaPerKg: 2000, beratKg: 2.5));
   });
+
+  test('estimated subtotal rounds fractional rupiah and keeps zero amounts', () {
+    const item = SetoranDraftItem(hargaPerKg: 1500, beratKg: 2.333);
+    expect(item.estimatedSubtotal, 3500);
+    expect(item.copyWith(beratKg: 0).estimatedSubtotal, 0);
+    expect(item.copyWith(hargaPerKg: 0).estimatedSubtotal, 0);
+    const empty = SetoranDraftItem();
+    expect(empty.beratKg, 1);
+    expect(empty.estimatedSubtotal, 0);
+  });
 }
