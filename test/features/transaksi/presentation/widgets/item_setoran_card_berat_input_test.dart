@@ -53,6 +53,38 @@ void main() {
   Finder beratField() => find.byType(TextFormField).last;
 
   group('ItemSetoranCard berat input', () {
+    testWidgets('clearing weight reports zero rather than the default weight', (tester) async {
+      final changes = await pumpCard(tester, berat: 2.5);
+      await tester.enterText(beratField(), '');
+      expect(changes.last['berat'], 0);
+    });
+
+    testWidgets('selecting a waste type preserves weight and leaves the original item intact', (tester) async {
+      final type = HargaEntity(
+        id: 'pet', kodeSampah: 'JS-0001', name: 'Plastik PET',
+        price: 3500, priceFormatted: 'Rp 3.500', category: 'plastik',
+        subtitle: '', badgeText: '', icon: Icons.recycling,
+        iconColor: Colors.green, isActive: true,
+      );
+      when(() => hargaCubit.activeJenisSampah).thenReturn([type]);
+      final original = <String, dynamic>{'jenis': null, 'jenis_sampah_id': null, 'harga': 0, 'berat': 2.5};
+      Map<String, dynamic>? updated;
+      await tester.pumpWidget(BlocProvider<HargaCubit>.value(
+        value: hargaCubit,
+        child: MaterialApp(home: Scaffold(body: ItemSetoranCard(
+          index: 0, itemData: original, onChanged: (item) => updated = item,
+          onDelete: () {},
+        ))),
+      ));
+      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Plastik PET').last);
+      await tester.pumpAndSettle();
+      expect(updated, {'jenis': 'Plastik PET', 'jenis_sampah_id': 'pet', 'harga': 3500, 'berat': 2.5});
+      expect(original['jenis_sampah_id'], isNull);
+      expect(original['berat'], 2.5);
+    });
+
     testWidgets('seeds the field with a comma-formatted weight', (tester) async {
       await pumpCard(tester, berat: 2.5);
 
