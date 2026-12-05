@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:pilah_mobile/core/analytics/analytics_consent_store.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_consent_provider.dart';
@@ -13,8 +15,11 @@ import 'package:pilah_mobile/features/bank_sampah_approval/domain/entities/nasab
 import 'package:pilah_mobile/features/bank_sampah_approval/presentation/providers/nasabah_approval_provider.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/presentation/states/nasabah_approval_state.dart';
 import 'package:pilah_mobile/features/main/presentation/pages/main_page.dart';
+import 'package:pilah_mobile/features/authentication/application/role_switch_coordinator.dart';
+import 'package:pilah_mobile/features/authentication/presentation/providers/role_switch_provider.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_navigation_drawer.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_navigation_rail.dart';
+import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
 import 'package:pilah_mobile/features/profile/domain/entities/profile_entities.dart';
 import 'package:pilah_mobile/features/profile/presentation/providers/profile_provider.dart';
 import 'package:pilah_mobile/features/profile/presentation/states/profile_state.dart';
@@ -61,6 +66,7 @@ void main() {
     required String role,
     required Size window,
     required bool isWeb,
+    List<String> roles = const [],
     String initialLocation = '/home',
     ProfileNotifier? profile,
     NasabahApprovalState approvalState =
@@ -76,11 +82,13 @@ void main() {
 
     final state = Authenticated(
       authEntity: AuthEntity(
+        id: 'u1',
         name: 'Sari',
         email: 'sari@example.test',
         photoUrl: '',
         token: 'test',
         role: role,
+        roles: roles,
         nextStep: 'dashboard',
       ),
     );
@@ -685,6 +693,83 @@ void main() {
       expect(logos, contains('https://media.test/late-logo.png'),
           reason: 'the shell must watch the profile, not read it once');
       FakeImageDownload.uninstall();
+    });
+  });
+
+  /// The seam the rail and drawer tests cannot reach: they are handed a
+  /// [RoleNavigationConfig] directly, so nothing checked that the shell builds
+  /// one from the live session and the switch coordinator. A single-role shell
+  /// must not even touch the coordinator, since reading it would construct one
+  /// for an account that can never switch.
+  group('the shell wires the role switch', () {
+    late List<String> asked;
+    late Completer<RoleSwitchSession> pending;
+    late RoleSwitchCoordinator coordinator;
+
+    const dual = AuthEntity(
+      id: 'u1',
+      name: 'Sari',
+      email: 'sari@example.test',
+      photoUrl: '',
+      token: 'test',
+      role: 'pengelola',
+      roles: ['pengelola', 'nasabah'],
+      nextStep: 'dashboard',
+    );
+
+    setUp(() {
+      asked = <String>[];
+      pending = Completer<RoleSwitchSession>();
+      coordinator = RoleSwitchCoordinator(
+        readSession: () => dual,
+        requestRole: (role) {
+          asked.add(role);
+          return pending.future;
+        },
+        persistSession: (_, __) async {},
+        resetRoleState: () {},
+        publishSession: (_) => fail('the shell does not publish the session'),
+      );
+      // No explicit dispose: the ProviderScope owns the coordinator it
+      // overrode.
+    });
+
+    Future<GoRouter> mountDual(WidgetTester tester,
+            {List<String> roles = const []}) =>
+        mountShell(
+          tester,
+          role: 'pengelola',
+          roles: roles,
+          window: const Size(1440, 900),
+          isWeb: true,
+          extraOverrides: [roleSwitchProvider.overrideWith((_) => coordinator)],
+        );
+
+    testWidgets('a dual-role rail switches into the role it offers',
+        (tester) async {
+      await mountDual(tester, roles: const ['pengelola', 'nasabah']);
+
+      expect(find.text('Peran aktif'), findsOneWidget);
+      await tester.tap(find.byKey(RoleSwitchNavTile.buttonKey));
+      await tester.pump();
+
+      expect(asked, ['nasabah']);
+      // Mid-flight the shell passes the coordinator's busy flag down, so the
+      // one control that moves the whole app cannot be fired twice.
+      await tester.tap(find.byKey(RoleSwitchNavTile.buttonKey));
+      await tester.pump();
+      expect(asked, ['nasabah']);
+
+      // The request is still in flight, so the tree comes down rather than
+      // leaving a spinner animating past the end of the test.
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('a single-role rail offers nothing', (tester) async {
+      await mountDual(tester);
+
+      expect(find.byKey(RoleSwitchNavTile.tileKey), findsNothing);
+      expect(asked, isEmpty);
     });
   });
 }

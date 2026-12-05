@@ -1,16 +1,27 @@
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:pilah_mobile/core/client/network_service.dart';
 import 'package:pilah_mobile/core/client/network_utils.dart';
 import 'package:pilah_mobile/core/client/session_tokens.dart';
 import 'package:pilah_mobile/core/constants/app_key.dart';
 import 'package:pilah_mobile/core/database/secure_database.dart';
+import 'package:pilah_mobile/features/authentication/data/auth_repository_impl.dart';
 import 'package:pilah_mobile/features/authentication/data/local/auth_local_data_sources.dart';
+import 'package:pilah_mobile/features/authentication/data/remote/auth_remote_data_sources.dart';
 import 'package:pilah_mobile/features/authentication/data/remote/model/request/save_token_request.dart';
 import 'package:pilah_mobile/features/authentication/data/role_session_store.dart';
+import 'package:pilah_mobile/features/authentication/domain/authentication_interactor.dart';
+import 'package:pilah_mobile/features/authentication/domain/use_cases/login_with_google_usecase.dart';
+import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
+import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 
 class _Database extends Mock implements SecureDatabase {}
+
+class _Network extends Mock implements NetworkService {}
 
 /// Fix 1 of the role-switch clarity work. A dual-role user was asked to pick a
 /// role again on every browser refresh, because the restore could not tell a
@@ -112,6 +123,106 @@ void main() {
       await local.clearToken();
       expect(await local.readRoleConfirmed(), isFalse);
       expect(await local.readAccessToken(), isNull);
+    });
+  });
+
+  /// The gap this closes: a role gained *after* login. `reloadOwnedRoles`
+  /// refreshes the user over the network (`GET /auth/me`) and never rewrites
+  /// the keystore record, so a session stored while the account had one role
+  /// kept `role_confirmed: false` forever. Once a second role arrived --
+  /// through a membership, an invitation, or registering a bank -- the next
+  /// restore saw two roles with no confirmation and opened "Masuk sebagai" to
+  /// someone who had never been offered a choice. Most of our dual-role
+  /// accounts are built this way.
+  ///
+  /// These run the real repository, interactor, and notifier over a mocked
+  /// network and keystore, because the bug lived in the seam between them: the
+  /// record written at login is read back by a restore that happens later.
+  group('a role gained after login', () {
+    late _Network network;
+    late ProviderContainer container;
+    late AuthenticationNotifier notifier;
+
+    Map<String, dynamic> session(List<String> roles) => {
+          'access_token': 'access',
+          'refresh_token': 'refresh',
+          'user': {
+            'id': 'u1',
+            'name': 'Ayu',
+            'email': 'ayu@example.test',
+            'role': roles.first,
+            'roles': roles,
+          },
+        };
+
+    setUp(() {
+      network = _Network();
+      final local = AuthLocalDataSourcesImpl(db, NetworkUtils(db));
+      final repo = AuthRepositoryImpl(AuthRemoteDataSourceImpl(network), local);
+      container = ProviderContainer(overrides: [
+        authenticationProvider.overrideWith(() => AuthenticationNotifier(
+            AuthenticationInteractor(repo), LoginWithGoogleUseCase(repo))),
+      ]);
+      addTearDown(container.dispose);
+      notifier = container.read(authenticationProvider.notifier);
+    });
+
+    void answerLogin(List<String> roles) {
+      when(() => network.post('/api/v1/auth/login', data: any(named: 'data')))
+          .thenAnswer((_) async =>
+              Response(requestOptions: RequestOptions(), data: session(roles)));
+    }
+
+    void answerMe(List<String> roles) {
+      when(() => network.get('/api/v1/auth/me')).thenAnswer(
+          (_) async => Response(requestOptions: RequestOptions(), data: {
+                'id': 'u1',
+                'nama': 'Ayu',
+                'email': 'ayu@example.test',
+                'role': roles.first,
+                'roles': roles,
+              }));
+    }
+
+    test('a single-role login records its role as chosen', () async {
+      answerLogin(['pengelola']);
+      await notifier.postLogin('ayu@example.test', 'secret');
+      expect(container.read(authenticationProvider), isA<Authenticated>());
+      expect((await SessionTokens.read(db)).roleConfirmed, isTrue);
+    });
+
+    test('a second role does not send the next refresh to the picker',
+        () async {
+      answerLogin(['pengelola']);
+      await notifier.postLogin('ayu@example.test', 'secret');
+
+      // The membership is approved: /auth/me now reports both roles, while the
+      // stored session still holds the one the login issued.
+      answerMe(['pengelola', 'nasabah']);
+      await notifier.checkSession();
+
+      expect(
+          container.read(authenticationProvider),
+          isA<Authenticated>()
+              .having((s) => s.authEntity.role, 'active role', 'pengelola'));
+    });
+
+    /// The other half of the rule. A login that *did* have a choice to offer
+    /// must still be gated, so closing the tab on the picker cannot leave the
+    /// user in the primary role the backend defaulted to.
+    test('a dual-role login still meets the picker on the next refresh',
+        () async {
+      answerLogin(['pengelola', 'nasabah']);
+      await notifier.postLogin('ayu@example.test', 'secret');
+      expect(
+          container.read(authenticationProvider), isA<RoleSelectionRequired>());
+      expect((await SessionTokens.read(db)).roleConfirmed, isFalse);
+
+      answerMe(['pengelola', 'nasabah']);
+      await notifier.checkSession();
+
+      expect(
+          container.read(authenticationProvider), isA<RoleSelectionRequired>());
     });
   });
 

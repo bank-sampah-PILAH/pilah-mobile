@@ -48,13 +48,19 @@ class AuthRepositoryImpl implements AuthRepository {
       throw const FormatException(
           'Peran akun tidak valid. Silakan masuk kembali.');
     }
+    // A single-role account has nothing to choose, so the role its session
+    // carries is settled whether or not a picker was ever shown. Recording it
+    // as chosen keeps a role gained later (membership, invitation, or bank
+    // registration) from re-opening "Masuk sebagai" on the next restore: that
+    // path refreshes the user over the network and never rewrites this record.
+    final confirmed = roleConfirmed || entity.ownedRoles.length <= 1;
     await _queueTokenWrite(() async {
       _ensureCurrentSession(version);
       await _localDataSources.saveToken(
         SaveTokenRequest(
           accessToken: response.accessToken,
           refreshToken: response.refreshToken,
-          roleConfirmed: roleConfirmed,
+          roleConfirmed: confirmed,
         ),
       );
     });
