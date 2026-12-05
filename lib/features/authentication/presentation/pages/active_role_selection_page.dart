@@ -79,10 +79,15 @@ class _ActiveRoleSelectionPageState
                   const Icon(Icons.recycling,
                       color: AppColors.greenDark, size: 48),
                   const SizedBox(height: AppSpacing.lg),
-                  Text('Pilih Peran', style: AppTextStyle.headline1),
+                  // "Masuk sebagai", not "Pilih Peran": registration also asks
+                  // the user to pick a role, and the profile offers to add one.
+                  // Three screens saying the same thing is what made the flow
+                  // read as confusing in UAT, so each one names what it does.
+                  Text('Masuk sebagai', style: AppTextStyle.headline1),
                   const SizedBox(height: AppSpacing.sm),
-                  const Text(
-                      'Pilih peran yang ingin Anda gunakan untuk masuk.'),
+                  const Text('Akunmu punya lebih dari satu peran. Pilih yang '
+                      'ingin kamu gunakan sekarang; kamu bisa berganti kapan '
+                      'saja dari menu atau halaman Profil.'),
                   const SizedBox(height: AppSpacing.xl),
                   for (final role in roles) ...[
                     Material(

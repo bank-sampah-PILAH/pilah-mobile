@@ -179,7 +179,7 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
 
   /// Restores a persisted session on app start; rejected tokens are cleared.
   Future<void> checkSession() async {
-    ++_sessionRevision;
+    final revision = ++_sessionRevision;
     _rememberCurrentSession();
     state = AuthenticationLoading();
     if (!await _useCases.hasSession()) {
@@ -194,8 +194,40 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
         await _useCases.logout();
         if (ref.mounted) _emitUnauthenticated();
       },
-      (entity) async => _completeLogin(entity),
+      (entity) async => _restoreSession(entity, revision),
     );
+  }
+
+  /// Publishes a restored session, asking for a role only when the stored one
+  /// was never chosen.
+  ///
+  /// A login gates every multi-role account through the picker
+  /// ([_completeLogin]), but a restore must not: the token already carries the
+  /// role the user committed to, and `GET /auth/me` reports it. Re-asking here
+  /// made every browser refresh throw a dual-role user back to "Masuk sebagai"
+  /// mid-task, since the web shell restores through the splash on each hard
+  /// load (CPBI UAT finding: role switching reads as confusing on web).
+  ///
+  /// What it still cannot trust is the role a login *defaulted* to. The backend
+  /// issues the account's primary role when no choice has been made, so a user
+  /// who closed the tab on the picker must meet it again rather than land in a
+  /// role they never picked. [AuthenticationUseCases.isActiveRoleConfirmed]
+  /// tells the two apart.
+  Future<void> _restoreSession(AuthEntity entity, int revision) async {
+    if (!entity.hasValidAssignedRoles) {
+      state = AuthenticationFailure(
+          message: 'Peran akun tidak valid. Silakan masuk kembali.');
+      return;
+    }
+    if (entity.ownedRoles.length > 1 &&
+        !await _useCases.isActiveRoleConfirmed()) {
+      // Another login or switch may have landed while the keystore was read.
+      if (!ref.mounted || revision != _sessionRevision) return;
+      state = RoleSelectionRequired(authEntity: entity);
+      return;
+    }
+    if (!ref.mounted || revision != _sessionRevision) return;
+    _emitAuthenticated(entity);
   }
 
   Future<void> logout() async {
@@ -274,6 +306,10 @@ class AuthenticationNotifier extends Notifier<AuthenticationStates> {
     if (current is Authenticated) _activeSession = current.authEntity;
   }
 
+  /// Publishes a fresh login, gating a multi-role account through the picker.
+  ///
+  /// A restore goes through [_restoreSession] instead, which honours a role the
+  /// user already chose.
   void _completeLogin(AuthEntity entity) {
     if (!entity.hasValidAssignedRoles) {
       state = AuthenticationFailure(

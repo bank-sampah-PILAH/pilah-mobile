@@ -206,6 +206,11 @@ class TestAuthenticationSession
   @override
   Future<bool> hasSession() async => _user != null;
 
+  /// The shell's fake restores straight into a role, as a session whose role
+  /// the user already chose does.
+  @override
+  Future<bool> isActiveRoleConfirmed() async => true;
+
   @override
   Future<Either<NetworkException, AuthEntity>> getMe() async {
     final user = _user;

@@ -90,10 +90,9 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(
             body: RoleSwitcher(auth: auth, coordinator: coordinator))));
-    await tester.tap(find.text('Pindah Role ke Nasabah'));
+    await tester.tap(find.text('Ganti ke Nasabah'));
     await tester.pump();
-    expect(find.bySemanticsLabel(RegExp('Pindah Role ke Nasabah')),
-        findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Ganti ke Nasabah')), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(tester.widget<AppButton>(find.byType(AppButton)).onPressed, isNull);
     pending.completeError(StateError('connection lost'));
@@ -102,13 +101,13 @@ void main() {
     expect(find.textContaining('Role sebelumnya tetap aktif'), findsNothing);
     expect(
         tester.widget<AppButton>(find.byType(AppButton)).onPressed, isNotNull);
-    expect(find.text('Pindah Role ke Nasabah'), findsOneWidget);
+    expect(find.text('Ganti ke Nasabah'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     semantics.dispose();
     coordinator.dispose();
   });
 
-  testWidgets('one green button switches directly to the other owned role',
+  testWidgets('the switch names the active role and moves to the other one',
       (tester) async {
     for (final (role, owned) in const [
       ('pengelola', ['pengelola', 'nasabah']),
@@ -149,14 +148,16 @@ void main() {
       await tester.pumpWidget(MaterialApp(
           home: Scaffold(
               body: RoleSwitcher(auth: auth, coordinator: coordinator))));
-      final label =
-          'Pindah Role ke ${target == 'nasabah' ? 'Nasabah' : 'Pengurus'}';
+      final label = 'Ganti ke ${target == 'nasabah' ? 'Nasabah' : 'Pengurus'}';
       expect(find.byType(AppButton), findsOneWidget);
       expect(find.byType(Card), findsNothing);
       expect(find.text('Role saya'), findsNothing);
       expect(find.text('Aktif'), findsNothing);
+      // "Ganti ke X" beside the identity badge that names the active role:
+      // the old "Pindah Role ke X" said only where you would go.
+      expect(find.text('Peran aktif'), findsNothing);
       expect(tester.widget<AppButton>(find.byType(AppButton)).variant,
-          AppButtonVariant.primary);
+          AppButtonVariant.outlined);
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
       expect(requested, target);

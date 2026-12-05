@@ -24,6 +24,6 @@ void main() {
     ], child: MaterialApp.router(routerConfig: router)));
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/select-role');
-    expect(find.text('Pilih Peran'), findsOneWidget);
+    expect(find.text('Masuk sebagai'), findsOneWidget);
   });
 }
