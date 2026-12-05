@@ -13,6 +13,9 @@ class SetoranDraftItem extends Equatable {
     this.hargaPerKg = 0,
     this.beratKg = 1.0,
   });
+  /// Form estimate only; the backend determines the saved transaction total.
+  int get estimatedSubtotal => (hargaPerKg * beratKg).round();
+
   /// Null arguments retain their current value.
   SetoranDraftItem copyWith({
     String? jenisSampahId,
