@@ -13,6 +13,19 @@ class SetoranDraftItem extends Equatable {
     this.hargaPerKg = 0,
     this.beratKg = 1.0,
   });
+  /// Null arguments retain their current value.
+  SetoranDraftItem copyWith({
+    String? jenisSampahId,
+    String? namaSampah,
+    int? hargaPerKg,
+    double? beratKg,
+  }) => SetoranDraftItem(
+    jenisSampahId: jenisSampahId ?? this.jenisSampahId,
+    namaSampah: namaSampah ?? this.namaSampah,
+    hargaPerKg: hargaPerKg ?? this.hargaPerKg,
+    beratKg: beratKg ?? this.beratKg,
+  );
+
   @override
   List<Object?> get props => [jenisSampahId, namaSampah, hargaPerKg, beratKg];
 }
