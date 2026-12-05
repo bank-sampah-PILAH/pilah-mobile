@@ -166,11 +166,12 @@ void main() {
   });
 
   group('RoleNavigationRail profile', () {
-    testWidgets('sits at the bottom with the name and email', (tester) async {
+    testWidgets('sits at the bottom with the name, the email on hover',
+        (tester) async {
       await mountRail(tester);
 
       expect(find.text('Sari Dewi'), findsOneWidget);
-      expect(find.text('sari@example.test'), findsOneWidget);
+      expect(find.byTooltip('sari@example.test'), findsOneWidget);
       expect(find.text('SD'), findsOneWidget);
       expect(tester.getBottomLeft(find.byKey(RoleNavigationRail.profileKey)).dy,
           greaterThan(800));
