@@ -9,6 +9,8 @@ import 'package:pilah_mobile/core/router/app_locations.dart';
 import 'package:pilah_mobile/design/constants/nasabah_style.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/widgets/app_tap_target.dart';
+import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
+import 'package:pilah_mobile/features/main/presentation/widgets/profile_entry_label.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_card.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_page_app_bar.dart';
 import 'package:clock/clock.dart';
@@ -138,17 +140,35 @@ class _HomeSessionState extends ConsumerState<_HomeSession>
             IconButton(
               tooltip: 'Profil',
               onPressed: () => context.go(AppLocations.profile),
-              icon: CircleAvatar(
-                radius: 19,
-                backgroundColor: NasabahStyle.emeraldLight,
-                child: Text(
-                  widget.name.isEmpty
-                      ? 'N'
-                      : widget.name.characters.first.toUpperCase(),
-                  style: _text(14,
-                      weight: AppFontWeight.semibold,
-                      color: NasabahStyle.emeraldDark),
-                ),
+              // Inisial saja tidak terbaca sebagai tombol (uji usability
+              // 4 Des 2026), jadi avatar diberi label "Profil" di bawahnya.
+              // Avatar sedikit lebih kecil dan tanpa padding vertikal supaya
+              // keduanya muat di tinggi app bar.
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              icon: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircleAvatar(
+                    radius: 15,
+                    backgroundColor: NasabahStyle.emeraldLight,
+                    child: Text(
+                      widget.name.isEmpty
+                          ? 'N'
+                          : widget.name.characters.first.toUpperCase(),
+                      style: _text(13,
+                          weight: AppFontWeight.semibold,
+                          color: NasabahStyle.emeraldDark),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  FixedText(
+                    ProfileEntryLabel.shortLabel,
+                    style: _text(11,
+                        weight: AppFontWeight.medium,
+                        color: _muted,
+                        height: 1.2),
+                  ),
+                ],
               ),
             ),
           ],

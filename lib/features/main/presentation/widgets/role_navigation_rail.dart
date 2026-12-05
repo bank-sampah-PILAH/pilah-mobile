@@ -8,6 +8,7 @@ import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_destinations.dart';
+import 'package:pilah_mobile/features/main/presentation/widgets/profile_entry_label.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_navigation_config.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_transaction_menu.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
@@ -365,63 +366,62 @@ class _ProfileFooter extends StatelessWidget {
       ),
     );
 
+    // Garis tepi saja, tanpa isi: ripple InkWell digambar di Material di
+    // bawahnya, dan isi yang menutupinya akan menyembunyikan ripple itu.
+    final card = DecoratedBox(
+      key: RoleNavigationRail.profileCardKey,
+      decoration: BoxDecoration(
+        color: selected ? AppColors.greenLight : null,
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: InkWell(
+        key: RoleNavigationRail.profileKey,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: extended
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _leadingMaxWidth),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Row(children: [
+                    avatar,
+                    const SizedBox(width: 12),
+                    Expanded(child: ProfileEntryLabel(name: name)),
+                    ProfileEntryLabel.chevron,
+                  ]),
+                ),
+              )
+            // Rail sempit: cukup satu kata di bawah avatar, seperti label
+            // menu di atasnya.
+            : Padding(
+                padding: const EdgeInsets.all(4),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Tooltip(message: name, child: avatar),
+                  const SizedBox(height: AppSpacing.xs),
+                  FixedText(
+                    ProfileEntryLabel.shortLabel,
+                    style: AppTextStyle.small.copyWith(
+                      color: AppColors.inkSoft,
+                      fontWeight: AppFontWeight.medium,
+                    ),
+                  ),
+                ]),
+              ),
+      ),
+    );
+
     return Padding(
       padding: const EdgeInsets.all(12),
       child: Semantics(
         button: true,
         label: 'Buka profil, $name',
         excludeSemantics: true,
-        // Garis tepi saja, tanpa isi: ripple InkWell digambar di Material di
-        // bawahnya, dan isi yang menutupinya akan menyembunyikan ripple itu.
-        child: DecoratedBox(
-          key: RoleNavigationRail.profileCardKey,
-          decoration: BoxDecoration(
-            color: selected ? AppColors.greenLight : null,
-            border: Border.all(color: AppColors.border),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          child: InkWell(
-            key: RoleNavigationRail.profileKey,
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            child: extended
-                ? ConstrainedBox(
-                    constraints:
-                        const BoxConstraints(maxWidth: _leadingMaxWidth),
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Row(children: [
-                        avatar,
-                        const SizedBox(width: 12),
-                        Flexible(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyle.small.copyWith(
-                                      fontWeight: AppFontWeight.semibold,
-                                      color: AppColors.black)),
-                              if (email.isNotEmpty)
-                                Text(email,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyle.extraSmall
-                                        .copyWith(color: AppColors.grey100)),
-                            ],
-                          ),
-                        ),
-                      ]),
-                    ),
-                  )
-                : Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Tooltip(message: name, child: avatar),
-                  ),
-          ),
-        ),
+        // Email tidak lagi jadi baris kartu ("Profil saya" menggantikannya),
+        // tetapi tetap terbaca saat kursor diarahkan ke kartu.
+        child: extended && email.isNotEmpty
+            ? Tooltip(message: email, child: card)
+            : card,
       ),
     );
   }

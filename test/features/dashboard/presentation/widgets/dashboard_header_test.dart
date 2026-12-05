@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/core/client/network_service.dart';
+import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/design/theme/app_theme.dart';
 import 'package:pilah_mobile/design/widgets/app_tap_target.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
@@ -81,6 +82,35 @@ void main() {
       isSemantics(label: 'Buka profil', isButton: true, hasTapAction: true),
     );
     handle.dispose();
+  });
+
+  // Usability test, 4 Dec 2026: on a phone a Pengurus reaches Profil (and the
+  // role switch) only through this avatar, and clients did not see initials
+  // in a circle as a button. It now says "Profil" under it.
+  testWidgets('the avatar says "Profil" under it, in the screen recording too',
+      (tester) async {
+    await tester.pumpWidget(withAuthenticationProvider(
+      authNotifierIn(
+        Authenticated(authEntity: testAuth(name: 'Siti Aminah')),
+      ),
+      MaterialApp(
+        theme: AppTheme.light,
+        home: const Scaffold(
+          body: Padding(padding: EdgeInsets.all(16), child: DashboardHeader()),
+        ),
+      ),
+    ));
+
+    final entry = find.ancestor(
+      of: find.byType(CircleAvatar),
+      matching: find.byType(AppTapTarget),
+    );
+    final label = find.descendant(of: entry, matching: find.text('Profil'));
+    expect(label, findsOneWidget);
+    expect(tester.getTopLeft(label).dy,
+        greaterThan(tester.getBottomLeft(find.byType(CircleAvatar)).dy - 1));
+    expect(find.ancestor(of: label, matching: find.byType(RevealInReplay)),
+        findsOneWidget);
   });
 
   testWidgets('the notification action is accessible and opens history',

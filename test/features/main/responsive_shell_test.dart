@@ -360,7 +360,9 @@ void main() {
       expect(find.text('PILAH'), findsOneWidget);
       expect(find.text('MENU'), findsOneWidget);
       expect(find.text('Sari'), findsOneWidget);
-      expect(find.text('sari@example.test'), findsOneWidget);
+      // The card says what it opens; the email moved to its tooltip.
+      expect(find.text('Profil saya'), findsOneWidget);
+      expect(find.byTooltip('sari@example.test'), findsOneWidget);
 
       await tester.tap(find.text('Sari'));
       await tester.pumpAndSettle();
