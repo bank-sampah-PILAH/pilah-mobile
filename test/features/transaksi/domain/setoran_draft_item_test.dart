@@ -22,4 +22,20 @@ void main() {
       expect(first, isNot(different));
     }
   });
+
+  test('changing weight preserves the selection and original item', () {
+    const original = SetoranDraftItem(
+      jenisSampahId: 'pet', namaSampah: 'Plastik PET',
+      hargaPerKg: 3500, beratKg: 2.5,
+    );
+    final updated = original.copyWith(beratKg: 0);
+    expect(updated, const SetoranDraftItem(
+      jenisSampahId: 'pet', namaSampah: 'Plastik PET',
+      hargaPerKg: 3500, beratKg: 0,
+    ));
+    expect(original.beratKg, 2.5);
+    expect(original.copyWith(), original);
+    expect(original.copyWith(jenisSampahId: 'paper', namaSampah: 'Kertas', hargaPerKg: 2000),
+      const SetoranDraftItem(jenisSampahId: 'paper', namaSampah: 'Kertas', hargaPerKg: 2000, beratKg: 2.5));
+  });
 }
