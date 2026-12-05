@@ -229,6 +229,19 @@ void main() {
       expect(find.text('siti@example.test'), findsOneWidget);
     });
 
+    // Usability test, 4 Dec 2026: initials in a circle did not read as a
+    // button, so the avatar now says what it opens.
+    testWidgets('avatar Beranda diberi label "Profil" di bawahnya',
+        (tester) async {
+      await openProfile(tester, route: '/dashboard');
+      final label = find.descendant(
+          of: find.byTooltip('Profil'), matching: find.text('Profil'));
+      expect(label, findsOneWidget);
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/profile');
+    });
+
     for (final user in [
       (name: 'Siti Aminah', email: 'siti@example.test'),
       (name: 'Budi Santoso', email: 'budi@example.test'),
