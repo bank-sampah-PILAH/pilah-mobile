@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:pilah_mobile/core/utils/formatter/setoran_subtotal.dart';
 
 /// Value Object for an item being prepared in the deposit form.
 ///
@@ -20,7 +21,7 @@ class SetoranDraftItem extends Equatable {
   bool get hasSelectedJenis => jenisSampahId != null;
 
   /// Form estimate only; the backend determines the saved transaction total.
-  int get estimatedSubtotal => (hargaPerKg * beratKg).round();
+  int get estimatedSubtotal => setoranSubtotal(hargaPerKg, beratKg);
 
   /// Null arguments retain their current value.
   SetoranDraftItem copyWith({
