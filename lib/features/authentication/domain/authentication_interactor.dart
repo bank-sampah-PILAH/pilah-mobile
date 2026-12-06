@@ -12,11 +12,15 @@ class AuthenticationInteractor implements AuthenticationUseCases {
   const AuthenticationInteractor(this._repository);
 
   @override
+  Future<Either<NetworkException, AuthEntity>> selectRole(String role) =>
+      _repository.selectRole(role);
+
+  @override
   Future<Either<NetworkException, AuthEntity>> postLogin(
-    String username,
+    String email,
     String password,
   ) {
-    return _repository.postLogin(username, password);
+    return _repository.postLogin(email, password);
   }
 
   @override
@@ -33,6 +37,10 @@ class AuthenticationInteractor implements AuthenticationUseCases {
 
   @override
   Future<Either<NetworkException, void>> logout() => _repository.logout();
+
+  @override
+  Future<Either<NetworkException, void>> discardRegistration() =>
+      _repository.discardRegistration();
 
   @override
   Future<bool> hasSession() => _repository.hasSession();

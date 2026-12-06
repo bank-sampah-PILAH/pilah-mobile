@@ -1,0 +1,622 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/domain/entities/nasabah_membership_entity.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/domain/use_cases/appeal_membership_usecase.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/pages/approval_bank_sampah_detail_page.dart';
+import 'package:pilah_mobile/features/bank_sampah_approval/presentation/widgets/bank_membership_panel.dart';
+import 'package:pilah_mobile/features/beranda/presentation/pages/nasabah_bank_page.dart';
+import 'package:pilah_mobile/features/jadwal/presentation/pages/jadwal_page.dart';
+import 'package:pilah_mobile/features/draft_pencairan/domain/model/draft_pencairan.dart';
+import 'package:pilah_mobile/features/draft_pencairan/presentation/pages/draft_editor_args.dart';
+import 'package:pilah_mobile/features/draft_pencairan/presentation/pages/draft_editor_page.dart';
+import 'package:pilah_mobile/features/draft_pencairan/presentation/pages/draft_list_page.dart';
+import 'package:pilah_mobile/features/pengumuman/presentation/pages/pengumuman_detail_page.dart';
+import 'package:pilah_mobile/features/pengumuman/presentation/pages/pengumuman_page.dart';
+import 'package:pilah_mobile/features/pengumuman/presentation/pages/pengumuman_form_page.dart';
+import 'package:pilah_mobile/features/pengumuman/presentation/pages/pengumuman_kelola_page.dart';
+import 'package:pilah_mobile/features/draft_pencairan/presentation/pages/pilih_nasabah_pencairan_page.dart';
+import 'package:pilah_mobile/features/pencairan/domain/model/pencairan.dart';
+import 'package:pilah_mobile/features/pencairan/presentation/pages/edit_pencairan_page.dart';
+import 'package:pilah_mobile/features/pencairan/presentation/pages/revisi_pencairan_page.dart';
+import 'package:pilah_mobile/features/riwayat/presentation/pages/nasabah_history_screen.dart';
+import 'package:pilah_mobile/services/di.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/router/app_locations.dart';
+import 'package:pilah_mobile/core/router/app_router_config.dart';
+import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
+import 'package:pilah_mobile/features/authentication/presentation/pages/forgot_password_page.dart';
+import 'package:pilah_mobile/features/authentication/presentation/pages/login_page.dart';
+import 'package:pilah_mobile/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:pilah_mobile/features/harga/domain/entities/harga_entity.dart';
+import 'package:pilah_mobile/features/harga/presentation/pages/harga_page.dart';
+import 'package:pilah_mobile/features/harga/presentation/pages/riwayat_harga_page.dart';
+import 'package:pilah_mobile/features/nasabah/presentation/pages/nasabah_page.dart';
+import 'package:pilah_mobile/features/onboarding/presentation/pages/complete_profile_screen.dart';
+import 'package:pilah_mobile/features/onboarding/presentation/pages/invite_gate_page.dart';
+import 'package:pilah_mobile/features/onboarding/presentation/pages/pending_approval_screen.dart';
+import 'package:pilah_mobile/features/onboarding/presentation/pages/register_bank_sampah_screen.dart';
+import 'package:pilah_mobile/features/onboarding/presentation/pages/register_nasabah_screen.dart';
+import 'package:pilah_mobile/features/profile/presentation/pages/profile_page.dart';
+import 'package:pilah_mobile/features/superadmin/presentation/pages/superadmin_dashboard_screen.dart';
+import 'package:pilah_mobile/features/transaksi/presentation/pages/laporan/laporan_page.dart';
+import 'package:pilah_mobile/features/transaksi/presentation/pages/transaksi_baru_page.dart';
+
+import '../../support/app_shell_support.dart';
+import '../../support/draft_pencairan_support.dart';
+import '../../support/stub_api.dart';
+
+class _MockAppeal extends Mock implements AppealMembershipUseCase {}
+
+void main() {
+  late AppShell shell;
+  late StubApi api;
+
+  setUp(() async {
+    api = StubApi();
+    shell = AppShell(api);
+    await shell.registerDi();
+  });
+
+  tearDown(() => shell.unregisterDi());
+
+  Future<GoRouter> boot(WidgetTester tester, {String? initialLocation}) async {
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final router = AppRouterConfig.getRouter();
+    if (initialLocation != null) router.go(initialLocation);
+    await tester
+        .pumpWidget(shell.wrap(MaterialApp.router(routerConfig: router)));
+    await tester.pump();
+    return router;
+  }
+
+  Future<void> visit(WidgetTester tester, GoRouter router, String path,
+      {bool settle = true}) async {
+    router.go(path);
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      // Pages with an endless animation (a progress spinner) never settle.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+  }
+
+  group('a pengelola', () {
+    setUp(() => shell.signedInAsRole('pengelola', bankStatus: 'active'));
+
+    testWidgets('an activated session cannot reopen the role-selection gate',
+        (tester) async {
+      final router = await boot(tester);
+      await visit(tester, router, '/select-role');
+
+      expect(router.routeInformationProvider.value.uri.path, '/dashboard');
+      expect(find.byType(DashboardPage), findsOneWidget);
+      expect(find.text('Pilih Peran'), findsNothing);
+    });
+
+    testWidgets('reaches every staff and onboarding page', (tester) async {
+      final router = await boot(tester);
+      final pages = <String, Type>{
+        '/dashboard': DashboardPage,
+        '/nasabah': NasabahPage,
+        '/harga': HargaPage,
+        '/laporan': LaporanPage,
+        '/profile': ProfilePage,
+        '/transaksi-baru': TransaksiBaruPage,
+        '/forgot_password': ForgotPasswordPage,
+        '/pending-approval': PendingApprovalScreen,
+        '/register-nasabah': RegisterNasabahScreen,
+        '/complete-profile': CompleteProfileScreen,
+        '/register-bank-sampah': RegisterBankSampahScreen,
+      };
+
+      for (final entry in pages.entries) {
+        await visit(tester, router, entry.key);
+        expect(find.byType(entry.value), findsOneWidget, reason: entry.key);
+      }
+    });
+
+    testWidgets('every pengumuman URL lands on the dashboard, not an error',
+        (tester) async {
+      // The redirect lands on the dashboard, so its own fetches need quiet
+      // stubs.
+      api.on('GET', '/api/v1/dashboard/stats', json: <String, dynamic>{});
+      api.on('GET', '/api/v1/transaksi', json: {'results': []});
+      api.on('GET', '/api/v1/pencairan',
+          json: {'count': 0, 'next': null, 'results': []});
+      final router = await boot(tester);
+
+      for (final path in const [
+        '/pengumuman',
+        '/pengumuman/detail',
+        '/pengumuman/kelola',
+        '/pengumuman/kelola/ubah',
+      ]) {
+        await visit(tester, router, path);
+
+        expect(find.byType(PengumumanPage), findsNothing, reason: path);
+        expect(find.byType(PengumumanDetailPage), findsNothing, reason: path);
+        expect(find.byType(PengumumanKelolaPage), findsNothing, reason: path);
+        expect(find.byType(PengumumanFormPage), findsNothing, reason: path);
+        // A deleted route would show go_router's "page not found" screen,
+        // which PIL-392 forbids as much as it forbids the page itself.
+        expect(find.byType(DashboardPage), findsOneWidget, reason: path);
+        expect(router.routerDelegate.currentConfiguration.uri.path,
+            isNot(startsWith('/pengumuman')),
+            reason: path);
+      }
+    });
+
+    testWidgets('can open the pencairan edit and revision pages',
+        (tester) async {
+      final router = await boot(tester);
+
+      router.go(
+        '/edit-pencairan',
+        extra: const Pencairan(
+          id: 'p1',
+          nasabahNama: 'Budi',
+          nominal: 50000,
+          metode: MetodePencairan.tunai,
+          tanggal: null,
+          keterangan: '',
+          status: 'tercatat',
+          saldoSebelum: 100000,
+          saldoSesudah: 50000,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(EditPencairanPage), findsOneWidget);
+
+      router.go('/riwayat-perubahan-pencairan', extra: 'p1');
+      await tester.pumpAndSettle();
+      expect(find.byType(RevisiPencairanPage), findsOneWidget);
+    });
+
+    testWidgets(
+        'the pencairan edit and revision pages without their pencairan '
+        '(a refreshed web tab) fall back to the laporan', (tester) async {
+      final router = await boot(tester);
+
+      await visit(tester, router, '/edit-pencairan');
+      expect(find.byType(EditPencairanPage), findsNothing);
+      expect(find.byType(LaporanPage), findsOneWidget);
+
+      await visit(tester, router, '/riwayat-perubahan-pencairan');
+      expect(find.byType(RevisiPencairanPage), findsNothing);
+      expect(find.byType(LaporanPage), findsOneWidget);
+    });
+
+    testWidgets('can open the price history of a jenis sampah', (tester) async {
+      final router = await boot(tester);
+
+      router.go(
+        '/riwayat-harga',
+        extra: HargaEntity(
+          id: 'j-1',
+          kodeSampah: 'PLS-001',
+          name: 'Botol PET',
+          price: 3500,
+          priceFormatted: 'Rp 3500',
+          category: 'plastik',
+          subtitle: '',
+          badgeText: 'Anorganik',
+          icon: Icons.recycling,
+          iconColor: Colors.green,
+          isActive: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RiwayatHargaPage), findsOneWidget);
+      expect(find.text('Botol PET'), findsOneWidget);
+    });
+
+    testWidgets(
+        'the price history without a jenis (a refreshed web tab) '
+        'falls back to the harga list', (tester) async {
+      final router = await boot(tester);
+
+      await visit(tester, router, '/riwayat-harga');
+
+      expect(find.byType(RiwayatHargaPage), findsNothing);
+      expect(find.byType(HargaPage), findsOneWidget);
+    });
+
+    /// The dashboard every locked path falls back to does its own fetching.
+    void stubDashboard() {
+      api.on('GET', '/api/v1/dashboard/stats', json: <String, dynamic>{});
+      api.on('GET', '/api/v1/transaksi', json: {'results': []});
+      api.on('GET', '/api/v1/pencairan',
+          json: {'count': 0, 'next': null, 'results': []});
+    }
+
+    testWidgets(
+        'every draft pencairan URL lands on the dashboard, not an '
+        'error', (tester) async {
+      stubDashboard();
+      final router = await boot(tester);
+
+      for (final path in const [
+        '/draft-pencairan',
+        '/draft-pencairan/pilih',
+        '/draft-pencairan/editor',
+      ]) {
+        await visit(tester, router, path);
+
+        expect(find.byType(DraftListPage), findsNothing, reason: path);
+        expect(find.byType(PilihNasabahPencairanPage), findsNothing,
+            reason: path);
+        expect(find.byType(DraftEditorPage), findsNothing, reason: path);
+        // A deleted route would show go_router's "page not found" screen,
+        // which PIL-392 forbids as much as it forbids the page itself.
+        expect(find.byType(DashboardPage), findsOneWidget, reason: path);
+        expect(router.routerDelegate.currentConfiguration.uri.path,
+            isNot(startsWith('/draft-pencairan')),
+            reason: path);
+      }
+    });
+
+    testWidgets('a locked path redirects by name as well as by URL',
+        (tester) async {
+      // The lock keeps the real route's name, so navigation that asks for a
+      // route by name lands on the dashboard too. Without the name,
+      // `goNamed` throws `GoError: no route with name` - a crash where the
+      // lock promises a redirect. Nothing in lib/ navigates by name today;
+      // this holds the stub to the promise for whatever does later.
+      stubDashboard();
+      final router = await boot(tester);
+
+      router.goNamed(DraftListPage.route);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DraftListPage), findsNothing);
+      expect(find.byType(DashboardPage), findsOneWidget);
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/dashboard');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a saved draft cannot be continued from its id either',
+        (tester) async {
+      // The lock sits in front of the guard: args that used to open the
+      // editor - a ?id= a refreshed tab carries, or a draft in extra - do
+      // not get past it, and nothing is fetched for them.
+      stubDashboard();
+      api.on('GET', '/api/v1/draft-pencairan/d-1', json: draftJson());
+      final router = await boot(tester);
+
+      router.go(
+        '/draft-pencairan/editor?id=d-1',
+        extra: const DraftEditorArgs.lanjutkan('d-1'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DraftEditorPage), findsNothing);
+      expect(find.text('Cair Oktober'), findsNothing);
+      expect(find.byType(DashboardPage), findsOneWidget);
+    });
+
+    testWidgets('a new draft in extra cannot open the editor', (tester) async {
+      stubDashboard();
+      final router = await boot(tester);
+
+      router.go(
+        '/draft-pencairan/editor',
+        extra: const DraftEditorArgs.baru([
+          Kandidat(id: 'n-1', kode: 'NAS-1', nama: 'Ahmad', saldo: 1000),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DraftEditorPage), findsNothing);
+      expect(find.text('Ahmad'), findsNothing);
+      expect(find.byType(DashboardPage), findsOneWidget);
+    });
+
+    testWidgets('the editor without a draft does not bounce through the list',
+        (tester) async {
+      // Its own guard sends it to the draft list, which is locked too. The
+      // lock replaces that guard rather than running before it, so there is
+      // one redirect to the dashboard, not a chain through a locked path.
+      stubDashboard();
+      final router = await boot(tester);
+
+      await visit(tester, router, '/draft-pencairan/editor');
+
+      expect(find.byType(DraftListPage), findsNothing);
+      expect(find.byType(DraftEditorPage), findsNothing);
+      expect(find.byType(DashboardPage), findsOneWidget);
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/dashboard');
+    });
+
+    testWidgets('opens the jadwal page, honouring a date in the link',
+        (tester) async {
+      final router = await boot(tester);
+
+      await visit(tester, router, '/jadwal?date=2026-10-12');
+
+      expect(find.byType(JadwalPage), findsOneWidget);
+      expect(tester.widget<JadwalPage>(find.byType(JadwalPage)).customerMode,
+          isFalse);
+    });
+
+    testWidgets('still reaches the setoran panel route', (tester) async {
+      // The panel is now staff-gated by its parent path. Without the entry
+      // argument it still falls back to the page behind it rather than being
+      // refused outright.
+      final router = await boot(tester);
+
+      await visit(tester, router, '/transaksi-baru/panel');
+
+      expect(router.routerDelegate.currentConfiguration.uri.path,
+          TransaksiBaruPage.route);
+    });
+
+    testWidgets('is kept off the customer-only pages', (tester) async {
+      final router = await boot(tester);
+
+      for (final path in ['/riwayat', '/bank-sampah']) {
+        await visit(tester, router, path);
+        expect(find.byType(DashboardPage), findsOneWidget, reason: path);
+      }
+    });
+
+    testWidgets(
+        'a rejected bank sampah opens the registration in re-apply mode',
+        (tester) async {
+      shell.signedInAsRole('pengelola', bankStatus: 'rejected');
+      final router = await boot(tester);
+
+      await visit(tester, router, '/register-bank-sampah');
+
+      expect(
+          tester
+              .widget<RegisterBankSampahScreen>(
+                  find.byType(RegisterBankSampahScreen))
+              .isRejectedReapplication,
+          isTrue);
+    });
+
+    testWidgets(
+        'a browser hash-path invite banks its token and goes through the gate',
+        (tester) async {
+      final router = await boot(tester);
+
+      await visit(tester, router, '/invite/web-token-9');
+
+      expect(shell.invites.token, isNull,
+          reason: 'the gate spends the token on its first attempt');
+      expect(find.byType(DashboardPage), findsOneWidget);
+    });
+  });
+
+  group('a superadmin', () {
+    testWidgets('is sent to the superadmin dashboard from protected pages',
+        (tester) async {
+      shell.signedInAsRole('superadmin', step: 'superadmin_dashboard');
+      final router = await boot(tester);
+
+      for (final path in ['/dashboard', '/nasabah', '/profile', '/riwayat']) {
+        await visit(tester, router, path);
+        expect(find.byType(SuperAdminDashboardScreen), findsOneWidget,
+            reason: path);
+      }
+    });
+
+    testWidgets('can open the superadmin route directly', (tester) async {
+      shell.signedInAsRole('superadmin', step: 'superadmin_dashboard');
+      final router = await boot(tester);
+
+      await visit(tester, router, '/superadmin-dashboard');
+
+      expect(find.byType(SuperAdminDashboardScreen), findsOneWidget);
+    });
+  });
+
+  group('a nasabah', () {
+    setUp(() => shell.signedInAsRole('nasabah', step: 'nasabah_dashboard'));
+
+    testWidgets('is bounced from the staff pages to the home', (tester) async {
+      final router = await boot(tester);
+
+      for (final path in [
+        '/nasabah',
+        '/harga',
+        '/laporan',
+        '/transaksi-baru'
+      ]) {
+        await visit(tester, router, path);
+        expect(find.byType(DashboardPage), findsNothing, reason: path);
+        expect(find.byType(NasabahPage), findsNothing, reason: path);
+      }
+    });
+
+    testWidgets('cannot reach the staff pages that sat outside the guard',
+        (tester) async {
+      // None of these were in the guard's staff set, so each one opened for a
+      // nasabah: the setoran panel is a child path, the superadmin dashboard
+      // was never listed, and the two `extra`-guarded pages only checked
+      // whether they had their argument, not who was asking.
+      final router = await boot(tester);
+
+      for (final path in const [
+        '/transaksi-baru/panel',
+        '/superadmin-dashboard',
+        '/edit-pencairan',
+        '/riwayat-harga',
+      ]) {
+        await visit(tester, router, path);
+        expect(router.routerDelegate.currentConfiguration.uri.path,
+            AppLocations.dashboard,
+            reason: path);
+      }
+    });
+
+    testWidgets('reaches the customer pages', (tester) async {
+      final router = await boot(tester);
+
+      await visit(
+          tester, router, '/riwayat?keanggotaan_id=m1&filter=pencairan');
+      expect(find.byType(NasabahHistoryScreen), findsOneWidget);
+
+      // The bank page is a shell branch no navigation destination points at,
+      // so the shell offers a way back instead of rendering it.
+      await visit(tester, router, '/bank-sampah');
+      expect(find.text('Kembali ke Beranda'), findsOneWidget);
+      expect(find.byType(NasabahBankPage), findsNothing);
+
+      await visit(tester, router, '/approval-bank-sampah');
+      expect(find.byType(BankMembershipPanel), findsOneWidget);
+
+      // PIL-539: applying to another bank sampah from Bank sampah saya.
+      await visit(tester, router, '/ajukan-bank-sampah');
+      expect(find.text('Ajukan bank sampah baru'), findsOneWidget);
+
+      di.registerFactory<AppealMembershipUseCase>(() => _MockAppeal());
+      addTearDown(() => di.unregister<AppealMembershipUseCase>());
+      router.go(
+        '/approval-bank-sampah/detail',
+        extra: const NasabahMembershipEntity(
+          id: 'm1',
+          bankSampahId: 'b1',
+          bankSampahNama: 'Bank Melati',
+          bankSampahKota: 'Bandung',
+          bankSampahAlamat: 'Jl. Melati',
+          status: MembershipStatus.pending,
+          isActive: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ApprovalBankSampahDetailPage), findsOneWidget);
+
+      // The router is a process-wide singleton; leave it somewhere harmless.
+      await visit(tester, router, '/forgot_password');
+    });
+
+    testWidgets('sees the jadwal page in customer mode', (tester) async {
+      final router = await boot(tester);
+
+      await visit(tester, router, '/jadwal');
+
+      expect(tester.widget<JadwalPage>(find.byType(JadwalPage)).customerMode,
+          isTrue);
+    });
+
+    testWidgets('pengumuman URLs no longer open a page for a nasabah',
+        (tester) async {
+      final router = await boot(tester);
+
+      for (final path in const [
+        '/pengumuman?keanggotaan_id=m1',
+        '/pengumuman/detail'
+      ]) {
+        await visit(tester, router, path);
+
+        expect(find.byType(PengumumanPage), findsNothing, reason: path);
+        expect(find.byType(PengumumanDetailPage), findsNothing, reason: path);
+        expect(router.routerDelegate.currentConfiguration.uri.path,
+            isNot(startsWith('/pengumuman')),
+            reason: path);
+      }
+    });
+
+    testWidgets('/nasabah-dashboard is an alias of the home', (tester) async {
+      final router = await boot(tester);
+
+      await visit(tester, router, '/nasabah-dashboard');
+
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/dashboard');
+    });
+  });
+
+  group('without a recognised role', () {
+    testWidgets('protected pages fall back to the login page', (tester) async {
+      shell.signedInAsRole('tamu');
+      final router = await boot(tester);
+
+      await visit(tester, router, '/dashboard');
+
+      expect(find.byType(LoginPage), findsOneWidget);
+    });
+
+    testWidgets('the role chooser route builds its page', (tester) async {
+      shell.signedInAs(Unauthenticated());
+      final router = await boot(tester);
+
+      await visit(tester, router, '/choose-role');
+
+      expect(router.routerDelegate.currentConfiguration.uri.path, isNotEmpty);
+    });
+
+    testWidgets('a signed-out visitor is not redirected by role',
+        (tester) async {
+      shell.signedInAs(Unauthenticated());
+      final router = await boot(tester);
+
+      await visit(tester, router, '/login');
+
+      expect(find.byType(LoginPage), findsOneWidget);
+    });
+
+    testWidgets('an invite token with no session is left banked',
+        (tester) async {
+      shell.signedInAs(Unauthenticated());
+      final router = await boot(tester);
+
+      await visit(tester, router, '/invite?token=abc');
+
+      expect(shell.invites.token, 'abc');
+    });
+
+    testWidgets('a browser hash-path invite token with no session is banked',
+        (tester) async {
+      shell.signedInAs(Unauthenticated());
+      final router = await boot(tester);
+
+      await visit(tester, router, '/invite/web-token-abc');
+
+      expect(shell.invites.token, 'web-token-abc');
+    });
+
+    testWidgets('a cold-start browser hash-path invite banks its token',
+        (tester) async {
+      shell.signedInAs(AuthenticationInitial());
+
+      await boot(tester, initialLocation: '/invite/cold-start-token');
+      await tester.pumpAndSettle();
+
+      expect(shell.invites.token, 'cold-start-token');
+    });
+  });
+
+  group('invites for other roles', () {
+    for (final role in ['nasabah', 'superadmin']) {
+      testWidgets('are discarded for a $role', (tester) async {
+        shell.signedInAsRole(role);
+        final router = await boot(tester);
+        shell.invites.save('tok');
+
+        await visit(tester, router, '/forgot_password');
+
+        expect(shell.invites.token, isNull);
+      });
+    }
+
+    testWidgets('a pengelola on the target page is not redirected again',
+        (tester) async {
+      shell.signedInAsRole('pengelola',
+          step: 'dashboard', bankStatus: 'active');
+      final router = await boot(tester);
+      shell.invites.save('tok');
+
+      await visit(tester, router, '/invite-processing');
+
+      expect(find.byType(InviteGatePage), findsNothing,
+          reason: 'the gate redeems and leaves');
+    });
+  });
+}

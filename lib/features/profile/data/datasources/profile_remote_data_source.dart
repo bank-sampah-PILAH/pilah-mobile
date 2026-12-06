@@ -1,28 +1,51 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:injectable/injectable.dart';
 import 'package:pilah_mobile/core/client/network_service.dart';
 import 'package:pilah_mobile/core/constants/endpoints.dart';
+import 'package:pilah_mobile/core/media/media_url.dart';
+import 'package:pilah_mobile/features/map/presentation/widgets/location_service.dart';
 import 'package:pilah_mobile/features/profile/domain/entities/profile_entities.dart';
 
 abstract class ProfileRemoteDataSource {
   Future<BankSampahProfile> getBankSampah();
 
-  /// Updates the editable bank sampah fields, optionally replacing the logo.
+  /// Updates the editable bank sampah fields, optionally replacing the logo
+  /// or moving the saved map location (PIL-326).
   ///
-  /// [fotoLogoPath] is the absolute path of a freshly picked image. Omitting it
-  /// leaves the stored logo alone — the endpoint patches partially, so a key
-  /// that is not sent is not touched. Sending an empty one would clear it.
+  /// [fotoLogoBytes] is the image to send. Omitting it leaves the stored logo
+  /// alone — the endpoint patches partially, so a key that is not sent is not
+  /// touched. Sending an empty one would clear it.
+  ///
+  /// [lokasi] works the same way but can never clear: a coordinate-less save
+  /// sends nothing, and a null pair is not distinctly expressible here, which
+  /// is fine because clearing a location is not part of this feature.
   Future<BankSampahProfile> updateBankSampah({
     required String nama,
     required String alamat,
     String? kota,
     required String noHpPic,
-    String? fotoLogoPath,
+    Uint8List? fotoLogoBytes,
+    String? fotoLogoFilename,
+    ({double latitude, double longitude})? lokasi,
   });
   Future<WaTemplate> getWaTemplate();
   Future<void> updateWaTemplate(String template);
   Future<List<TeamMember>> getTeam();
-  Future<String> generateInviteUrl();
+
+  /// Hands the Pengurus Utama role to the pengurus [id]; answers the roster as
+  /// it stands afterwards.
+  Future<List<TeamMember>> transferPrimary(String id);
+
+  /// Changes another member's Pengurus Utama status and returns the roster.
+  Future<List<TeamMember>> promotePrimary(String id);
+  Future<List<TeamMember>> demotePrimary(String id);
+
+  /// Removes the pengurus [id] from the bank sampah.
+  Future<void> removeMember(String id);
+  Future<TeamInvite?> getTeamInvite();
+  Future<TeamInvite> createTeamInvite();
 }
 
 @LazySingleton(as: ProfileRemoteDataSource)
@@ -50,17 +73,23 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
     required String alamat,
     String? kota,
     required String noHpPic,
-    String? fotoLogoPath,
+    Uint8List? fotoLogoBytes,
+    String? fotoLogoFilename,
+    ({double latitude, double longitude})? lokasi,
   }) async {
     final formData = FormData.fromMap({
       'nama': nama,
       'alamat': alamat,
       if (kota != null) 'kota': kota,
       'no_hp_pic': noHpPic,
-      if (fotoLogoPath != null && fotoLogoPath.isNotEmpty)
-        'foto_logo': await MultipartFile.fromFile(
-          fotoLogoPath,
-          filename: fotoLogoPath.split(RegExp(r'[\\/]')).last,
+      // Clamped to six decimals — the model stores Decimal(num_digits=9,
+      // places=6), so a longer string would be rejected as "too many digits".
+      if (lokasi != null) 'latitude': lokasi.latitude.toStringAsFixed(6),
+      if (lokasi != null) 'longitude': lokasi.longitude.toStringAsFixed(6),
+      if (fotoLogoBytes != null)
+        'foto_logo': MultipartFile.fromBytes(
+          fotoLogoBytes,
+          filename: fotoLogoFilename ?? 'logo.jpg',
         ),
     });
 
@@ -79,28 +108,20 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
       kota: json['kota']?.toString() ?? '',
       noHpPic: json['no_hp_pic']?.toString() ?? '',
       status: json['status']?.toString() ?? '',
-      fotoLogo: _absoluteMediaUrl(json['foto_logo']?.toString()),
+      // The shared parser returns null unless both boundaries arrived, so a
+      // partially written pair degrades to "no location" instead of crashing
+      // somebody's coordinate math.
+      lokasi: parseLokasi(json['latitude'], json['longitude']),
+      // Which shape `foto_logo` comes back in depends on the backend's
+      // storage: with a GCS bucket configured the field serialises to a full
+      // https URL, while the local FileSystemStorage yields a bare
+      // `/media/...` path, and the view builds its serializer without a
+      // request in context so DRF cannot absolutise it. Resolving here means
+      // the entity carries one kind of value and no widget has to care which
+      // deployment it is talking to.
+      fotoLogo: resolveMediaUrl(json['foto_logo']?.toString(),
+          () => networkService.environment.baseUrl),
     );
-  }
-
-  /// Turns whatever `foto_logo` came back into something `Image.network` can
-  /// fetch, or null when there is no logo.
-  ///
-  /// Which one it is depends on the backend's storage: with a GCS bucket
-  /// configured the field serialises to a full https URL, while the local
-  /// FileSystemStorage yields a bare `/media/...` path, and the view builds
-  /// its serializer without a request in context so DRF cannot absolutise it.
-  /// Resolving here means the entity carries one kind of value and no widget
-  /// has to care which deployment it is talking to.
-  String? _absoluteMediaUrl(String? raw) {
-    final url = raw?.trim();
-    if (url == null || url.isEmpty) return null;
-    if (url.startsWith('http://') || url.startsWith('https://')) return url;
-
-    final origin = networkService.environment.baseUrl;
-    if (origin.isEmpty) return url;
-    return '${origin.replaceAll(RegExp(r'/+$'), '')}'
-        '/${url.replaceAll(RegExp(r'^/+'), '')}';
   }
 
   @override
@@ -119,13 +140,43 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
 
   @override
   Future<void> updateWaTemplate(String template) async {
-    await networkService.put(Endpoints.waTemplate, data: {'template': template});
+    await networkService
+        .put(Endpoints.waTemplate, data: {'template': template});
   }
 
   @override
   Future<List<TeamMember>> getTeam() async {
     final response = await networkService.get(Endpoints.team);
-    final data = response.data;
+    return _mapTeam(response.data);
+  }
+
+  @override
+  Future<List<TeamMember>> transferPrimary(String id) async {
+    final response =
+        await networkService.post(Endpoints.teamTransfer, data: {'id': id});
+    return _mapTeam(response.data);
+  }
+
+  @override
+  Future<List<TeamMember>> promotePrimary(String id) async {
+    final response =
+        await networkService.post(Endpoints.teamPromote, data: {'id': id});
+    return _mapTeam(response.data);
+  }
+
+  @override
+  Future<List<TeamMember>> demotePrimary(String id) async {
+    final response =
+        await networkService.post(Endpoints.teamDemote, data: {'id': id});
+    return _mapTeam(response.data);
+  }
+
+  @override
+  Future<void> removeMember(String id) async {
+    await networkService.delete(Endpoints.teamMember(id));
+  }
+
+  List<TeamMember> _mapTeam(dynamic data) {
     final List<dynamic> members = data is Map<String, dynamic>
         ? (data['members'] as List? ?? [])
         : (data as List? ?? []);
@@ -142,9 +193,27 @@ class ProfileRemoteDataSourceImpl implements ProfileRemoteDataSource {
   }
 
   @override
-  Future<String> generateInviteUrl() async {
-    final response = await networkService.post(Endpoints.teamInvite, data: const {});
+  Future<TeamInvite?> getTeamInvite() async {
+    final response = await networkService.get(Endpoints.teamInvite);
     final json = response.data as Map<String, dynamic>;
-    return json['invite_url']?.toString() ?? '';
+    final invite = _mapTeamInvite(json);
+    return invite.token == null &&
+            invite.url == null &&
+            invite.expiresAt == null
+        ? null
+        : invite;
   }
+
+  @override
+  Future<TeamInvite> createTeamInvite() async {
+    final response =
+        await networkService.post(Endpoints.teamInvite, data: const {});
+    return _mapTeamInvite(response.data as Map<String, dynamic>);
+  }
+
+  TeamInvite _mapTeamInvite(Map<String, dynamic> json) => TeamInvite(
+        token: json['token']?.toString(),
+        url: json['invite_url']?.toString(),
+        expiresAt: DateTime.tryParse(json['expires_at']?.toString() ?? ''),
+      );
 }

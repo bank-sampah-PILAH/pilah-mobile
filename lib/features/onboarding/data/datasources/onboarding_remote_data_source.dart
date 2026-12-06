@@ -6,8 +6,12 @@ import 'package:pilah_mobile/features/onboarding/domain/entities/onboarding_enti
 
 abstract class OnboardingRemoteDataSource {
   Future<OnboardingResult> completeProfile(CompleteProfileRequest request);
-  Future<OnboardingResult> registerBankSampah(RegisterBankSampahRequest request);
+  Future<OnboardingResult> registerBankSampah(
+      RegisterBankSampahRequest request);
   Future<OnboardingResult> acceptInvite(String token);
+  Future<List<BankSampahDirectoryEntity>> listBankSampahDirectory();
+  Future<OnboardingResult> registerNasabah(RegisterNasabahRequest request);
+  Future<List<NasabahMembershipEntity>> listMyMemberships();
 }
 
 @LazySingleton(as: OnboardingRemoteDataSource)
@@ -17,7 +21,8 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
   OnboardingRemoteDataSourceImpl(this.networkService);
 
   @override
-  Future<OnboardingResult> completeProfile(CompleteProfileRequest request) async {
+  Future<OnboardingResult> completeProfile(
+      CompleteProfileRequest request) async {
     final response = await networkService.put(
       Endpoints.onboardingProfile,
       data: request.toJson(),
@@ -29,16 +34,20 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
   @override
   Future<OnboardingResult> registerBankSampah(
       RegisterBankSampahRequest request) async {
-    final fileName = request.fotoKegiatanPath.split(RegExp(r'[\\/]')).last;
     final formData = FormData.fromMap({
       'nama': request.nama,
       'alamat': request.alamat,
       if (request.kota != null && request.kota!.trim().isNotEmpty)
         'kota': request.kota!.trim(),
       'no_hp_pic': request.noHpPic,
-      'foto_kegiatan': await MultipartFile.fromFile(
-        request.fotoKegiatanPath,
-        filename: fileName,
+      if (request.lokasi != null)
+        'latitude': request.lokasi!.latitude.toStringAsFixed(6),
+      if (request.lokasi != null)
+        'longitude': request.lokasi!.longitude.toStringAsFixed(6),
+      if (request.lokasi != null) 'koordinat_sumber': request.lokasi!.sumber,
+      'foto_kegiatan': MultipartFile.fromBytes(
+        request.fotoKegiatanBytes,
+        filename: request.fotoKegiatanFilename,
       ),
     });
 
@@ -73,8 +82,58 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
       // The body is the joined bank sampah serialised, so `nama` is the bank's.
       // Only safe to read here: the profile endpoint returns a `nama` too, and
       // that one is the user's.
-      bankSampahNama:
-          (json['nama'] ?? json['bank_sampah_nama'])?.toString(),
+      bankSampahNama: (json['nama'] ?? json['bank_sampah_nama'])?.toString(),
     );
+  }
+
+  @override
+  Future<List<BankSampahDirectoryEntity>> listBankSampahDirectory() async {
+    // The directory is paginated (PIL-308): {count, previous, next, results}.
+    // Every page is read, because the picker must offer the bank on page 2+
+    // too. A bare list is still accepted so tests can stub either shape.
+    final items = <BankSampahDirectoryEntity>[];
+    String? path = Endpoints.bankSampahDirectory;
+    Map<String, dynamic>? query;
+    while (path != null) {
+      final response = await networkService.get(path, queryParams: query);
+      final data = response.data;
+      if (data is! Map<String, dynamic>) {
+        items.addAll(_mapDirectoryRows(data));
+        break;
+      }
+      items.addAll(_mapDirectoryRows(data['results']));
+      final next = data['next'];
+      if (next is! String || next.isEmpty) break;
+      final uri = Uri.parse(next);
+      path = uri.path;
+      query = uri.queryParameters.isEmpty ? null : {...uri.queryParameters};
+    }
+    return items;
+  }
+
+  List<BankSampahDirectoryEntity> _mapDirectoryRows(Object? rows) => [
+        for (final item in rows as List<dynamic>? ?? const [])
+          BankSampahDirectoryEntity.fromJson(item as Map<String, dynamic>),
+      ];
+
+  @override
+  Future<OnboardingResult> registerNasabah(
+      RegisterNasabahRequest request) async {
+    final response = await networkService.post(
+      Endpoints.onboardingNasabah,
+      data: request.toJson(),
+    );
+    final json = response.data as Map<String, dynamic>;
+    return OnboardingResult(nextStep: json['next_step']?.toString());
+  }
+
+  @override
+  Future<List<NasabahMembershipEntity>> listMyMemberships() async {
+    final response = await networkService.get(Endpoints.nasabahMe);
+    final list = response.data as List<dynamic>;
+    return list
+        .map((item) =>
+            NasabahMembershipEntity.fromJson(item as Map<String, dynamic>))
+        .toList();
   }
 }

@@ -8,6 +8,50 @@ class AuthEntity {
   final String? bankSampahNama;
   final String? bankSampahStatus; // pending | active | rejected | null
   final String? role;
+  final List<String> roles;
+
+  /// Validate the shared owned-role contract, including the token's active role.
+  bool get hasValidAssignedRoles {
+    final assigned = ownedRoles;
+    return assigned.isNotEmpty &&
+        assigned.toSet().length == assigned.length &&
+        assigned.contains(role) &&
+        assigned.every(const {'nasabah', 'pengelola', 'superadmin'}.contains);
+  }
+
+  AuthEntity withRoles(List<String> owned) => AuthEntity(
+        id: id,
+        name: name,
+        email: email,
+        photoUrl: photoUrl,
+        token: token,
+        nextStep: nextStep,
+        bankSampahNama: bankSampahNama,
+        bankSampahStatus: bankSampahStatus,
+        role: role,
+        isPrimaryPengelola: isPrimaryPengelola,
+        roles: List.unmodifiable(owned),
+        noHp: noHp,
+        jenisKelamin: jenisKelamin,
+        tanggalLahir: tanggalLahir,
+        alamat: alamat,
+      );
+
+  List<String> get ownedRoles =>
+      roles.isEmpty ? [if (role != null) role!] : List.unmodifiable(roles);
+
+  /// Whether this pengurus is the Pengurus Utama of their bank sampah. Read
+  /// again after a hand-over so the session never disagrees with the roster.
+  final bool isPrimaryPengelola;
+
+  /// Backend-saved profile fields (empty/null when not yet filled). Lets
+  /// complete_profile prefill from the account's actual data — e.g. a
+  /// nasabah synced from a pengurus-entered record (PIL-154) — instead of
+  /// always starting blank.
+  final String noHp;
+  final String jenisKelamin;
+  final String? tanggalLahir;
+  final String alamat;
 
   const AuthEntity({
     this.id,
@@ -19,5 +63,46 @@ class AuthEntity {
     this.bankSampahNama,
     this.bankSampahStatus,
     this.role,
+    this.roles = const [],
+    this.isPrimaryPengelola = false,
+    this.noHp = '',
+    this.jenisKelamin = '',
+    this.tanggalLahir,
+    this.alamat = '',
   });
+}
+
+sealed class GoogleAuthOutcome {
+  const GoogleAuthOutcome();
+}
+
+class GoogleSession extends GoogleAuthOutcome {
+  final AuthEntity auth;
+
+  const GoogleSession(this.auth);
+}
+
+class GoogleRegistrationRequired extends GoogleAuthOutcome {
+  final String registrationToken;
+  final int expiresIn;
+  final String name;
+  final String email;
+  final String photoUrl;
+
+  const GoogleRegistrationRequired({
+    required this.registrationToken,
+    required this.expiresIn,
+    required this.name,
+    required this.email,
+    required this.photoUrl,
+  });
+}
+
+enum GoogleRegistrationRole {
+  nasabah('nasabah'),
+  pengelola('pengelola');
+
+  const GoogleRegistrationRole(this.wireValue);
+
+  final String wireValue;
 }

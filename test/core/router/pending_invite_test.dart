@@ -49,7 +49,8 @@ void main() {
 
   group('resolvePendingInvite', () {
     test('is null with no token banked', () {
-      expect(resolvePendingInvite(step: 'dashboard', role: 'pengelola'), isNull);
+      expect(
+          resolvePendingInvite(step: 'dashboard', role: 'pengelola'), isNull);
     });
 
     test('points a pengelola at the screen that can redeem the token', () {
@@ -70,26 +71,68 @@ void main() {
       );
     });
 
-    test('discards a token a superadmin session can never spend', () {
+    test('points an onboarded nasabah at the gate and keeps the token', () {
       di<InviteTokenStore>().save('invite-token-abc');
 
       expect(
-        resolvePendingInvite(step: 'superadmin_dashboard', role: 'superadmin'),
-        isNull,
+        resolvePendingInvite(step: 'nasabah_dashboard', role: 'nasabah'),
+        '/invite-processing',
+        reason: 'POST /invites/accept takes a Nasabah session (PIL-542)',
       );
-      expect(
-        di<InviteTokenStore>().hasToken,
-        isFalse,
-        reason: 'a token now survives logout, so one left banked by a superadmin '
-            'would follow the next pengelola signed in on this device',
-      );
+      expect(di<InviteTokenStore>().hasToken, isTrue);
     });
 
-    test('the superadmin role wins even if the step says otherwise', () {
+    test('discards a token a nasabah still mid-onboarding cannot spend', () {
+      for (final step in ['register_nasabah', 'complete_profile']) {
+        di<InviteTokenStore>().save('invite-token-abc');
+
+        expect(resolvePendingInvite(step: step, role: 'nasabah'), isNull);
+        expect(di<InviteTokenStore>().hasToken, isFalse, reason: step);
+      }
+    });
+
+    test('discards a token a role that cannot redeem has no use for', () {
+      for (final role in ['superadmin', 'nasabah']) {
+        di<InviteTokenStore>().save('invite-token-abc');
+
+        expect(
+          resolvePendingInvite(step: 'dashboard', role: role),
+          isNull,
+          reason: '$role has no invite to redeem at this step',
+        );
+        expect(
+          di<InviteTokenStore>().hasToken,
+          isFalse,
+          reason: 'the rejected invite must not follow the next account',
+        );
+      }
+    });
+
+    test('the role gate wins even if the step can otherwise redeem', () {
       di<InviteTokenStore>().save('invite-token-abc');
 
-      expect(resolvePendingInvite(step: 'dashboard', role: 'superadmin'), isNull);
+      expect(
+        resolvePendingInvite(step: 'complete_profile', role: 'nasabah'),
+        isNull,
+      );
       expect(di<InviteTokenStore>().hasToken, isFalse);
+    });
+
+    test('keeps the token when the role is missing or unknown', () {
+      for (final role in [null, 'future_role']) {
+        di<InviteTokenStore>().save('invite-token-abc');
+
+        expect(
+          resolvePendingInvite(step: 'dashboard', role: role),
+          isNull,
+        );
+        expect(
+          di<InviteTokenStore>().hasToken,
+          isTrue,
+          reason: 'the token should remain until the role is known',
+        );
+        di<InviteTokenStore>().clear();
+      }
     });
   });
 }

@@ -6,8 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// Mirrors the `FormField<File>` wiring used for "Foto Kegiatan" in
 /// RegisterBankSampahScreen.
 ///
-/// The real screen needs a cubit, a router and an image picker to build, none of
-/// which this behaviour depends on. What matters — and what QA reported missing
+/// The real screen needs provider state, a router and an image picker to build,
+/// none of which this behaviour depends on. What matters — and what QA reported missing
 /// — is that the photo participates in Form.validate() like every other required
 /// field, rather than failing separately.
 class _PhotoFieldHarness extends StatefulWidget {
@@ -86,7 +86,8 @@ class _PhotoFieldHarnessState extends State<_PhotoFieldHarness> {
 
 void main() {
   group('Foto Kegiatan validation', () {
-    testWidgets('submitting with no photo shows the inline error', (tester) async {
+    testWidgets('submitting with no photo shows the inline error',
+        (tester) async {
       await tester.pumpWidget(const _PhotoFieldHarness());
 
       expect(find.text('Foto kegiatan wajib diunggah'), findsNothing);

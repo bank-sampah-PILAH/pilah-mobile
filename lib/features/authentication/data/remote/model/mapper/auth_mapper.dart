@@ -8,12 +8,19 @@ class AuthMapper {
       id: response.user.id,
       name: response.user.name,
       email: response.user.email,
-      photoUrl: 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(response.user.name)}', // Fallback photo since Django doesn't store it
+      photoUrl:
+          'https://ui-avatars.com/api/?name=${Uri.encodeComponent(response.user.name)}', // Fallback photo since Django doesn't store it
       token: response.accessToken,
       nextStep: response.nextStep,
       bankSampahNama: response.user.bankSampahNama,
       bankSampahStatus: response.user.bankSampahStatus,
       role: response.user.role,
+      roles: response.user.roles,
+      isPrimaryPengelola: response.user.isPrimaryPengelola ?? false,
+      noHp: response.user.noHp,
+      jenisKelamin: response.user.jenisKelamin,
+      tanggalLahir: response.user.tanggalLahir,
+      alamat: response.user.alamat,
     );
   }
 
@@ -35,6 +42,13 @@ class AuthMapper {
       bankSampahNama: json['bank_sampah_nama']?.toString(),
       bankSampahStatus: json['bank_sampah_status']?.toString(),
       role: json['role']?.toString(),
+      roles: (json['roles'] as List?)?.map((role) => role as String).toList() ??
+          const [],
+      isPrimaryPengelola: json['is_primary_pengelola'] == true,
+      noHp: json['no_hp']?.toString() ?? '',
+      jenisKelamin: json['jenis_kelamin']?.toString() ?? '',
+      tanggalLahir: json['tanggal_lahir']?.toString(),
+      alamat: json['alamat']?.toString() ?? '',
     );
   }
 }

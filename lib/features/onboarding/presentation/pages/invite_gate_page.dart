@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pilah_mobile/core/router/app_locations.dart';
 import 'package:pilah_mobile/core/router/auth_routing.dart';
 import 'package:pilah_mobile/core/router/invite_token_store.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
-import 'package:pilah_mobile/features/authentication/presentation/blocs/authentication_bloc.dart';
-import 'package:pilah_mobile/features/authentication/presentation/blocs/authentication_states.dart';
-import 'package:pilah_mobile/features/authentication/presentation/blocs/events/refresh_user_events.dart';
+import 'package:pilah_mobile/features/authentication/application/role_gain.dart';
+import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
+import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:pilah_mobile/features/onboarding/domain/entities/invite_acceptance.dart';
-import 'package:pilah_mobile/features/onboarding/presentation/cubit/onboarding_cubit.dart';
+import 'package:pilah_mobile/features/onboarding/presentation/providers/onboarding_provider.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/widgets/invite_acceptance_notice.dart';
 import 'package:pilah_mobile/services/di.dart';
 
@@ -35,16 +36,16 @@ import 'package:pilah_mobile/services/di.dart';
 /// only authority available: there is no invite-preview endpoint, so the app
 /// cannot compare the invite's target bank against the user's own bank locally.
 /// See [classifyInviteAcceptance] for how the two response shapes are read.
-class InviteGatePage extends StatefulWidget {
+class InviteGatePage extends ConsumerStatefulWidget {
   const InviteGatePage({super.key});
 
   static const route = '/invite-processing';
 
   @override
-  State<InviteGatePage> createState() => _InviteGatePageState();
+  ConsumerState<InviteGatePage> createState() => _InviteGatePageState();
 }
 
-class _InviteGatePageState extends State<InviteGatePage> {
+class _InviteGatePageState extends ConsumerState<InviteGatePage> {
   bool _handled = false;
 
   @override
@@ -61,7 +62,8 @@ class _InviteGatePageState extends State<InviteGatePage> {
     final store = di<InviteTokenStore>();
     final token = store.token ?? '';
 
-    final authState = context.read<AuthenticationBloc>().state;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final authState = ref.read(authenticationProvider);
     final user = authState is Authenticated ? authState.authEntity : null;
     final step = user?.nextStep;
 
@@ -73,7 +75,7 @@ class _InviteGatePageState extends State<InviteGatePage> {
     }
 
     final (:result, :error) =
-        await context.read<OnboardingCubit>().acceptInvite(token);
+        await ref.read(onboardingProvider.notifier).acceptInvite(token);
     if (!mounted) return;
 
     // Always, whatever came back. Redeemed, refused or unreachable, this gate
@@ -83,12 +85,19 @@ class _InviteGatePageState extends State<InviteGatePage> {
     // to retry can tap the link again.
     store.clear();
 
-    final acceptance =
-        classifyInviteAcceptance(result: result, error: error);
+    final acceptance = classifyInviteAcceptance(result: result, error: error);
+
+    // A Nasabah who joins gains the Pengurus role beside its own and stays in
+    // the Nasabah session, so there is no Pengurus dashboard to land on: the
+    // profile shows the new role and the way to switch to it.
+    if (acceptance == InviteAcceptance.joined && user?.role == 'nasabah') {
+      await _landOnProfile(container, result?.bankSampahNama);
+      return;
+    }
 
     if (acceptance == InviteAcceptance.joined) {
       // Refresh the cached user so the dashboard reflects the new association.
-      context.read<AuthenticationBloc>().add(RefreshUserRequested());
+      ref.read(authenticationProvider.notifier).refreshUser();
     }
 
     // Navigate first, then notify: the toast is a pushed route, and raising it
@@ -126,6 +135,27 @@ class _InviteGatePageState extends State<InviteGatePage> {
       // cached entity still predates the join, and the refresh above is async.
       bankSampahNama: result?.bankSampahNama,
     );
+  }
+
+  /// Reloads the account, then shows the profile with the role it gained. When
+  /// the reload shows no new role (it failed, or the roles were already there)
+  /// the join is still reported, as the plain confirmation.
+  Future<void> _landOnProfile(
+    ProviderContainer container,
+    String? bankSampahNama,
+  ) async {
+    final gained = await reloadOwnedRoles(container);
+    if (!mounted) return;
+    context.go(AppLocations.profile);
+    if (gained.isEmpty) {
+      showInviteAcceptanceNotice(
+        InviteAcceptance.joined,
+        backendMessage: '',
+        bankSampahNama: bankSampahNama,
+      );
+      return;
+    }
+    showRoleGain(gained, detail: '${joinedMessage(bankSampahNama)}.');
   }
 
   @override

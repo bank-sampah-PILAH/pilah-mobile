@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <title>PILAH | Beranda</title>
+</head>
+<body>
+  <script>
+    // PostHog opens its toolbar with a link like `/#__posthog={...}`. Flutter's
+    // router would read that as a route, so the state is taken out of the
+    // address before Flutter starts and PosthogWebHeatmap hands it to the
+    // library later. The library reads the state as base64 first and as plain
+    // JSON second, so this does too.
+    (function () {
+      var launch = (location.hash || '').match(/__posthog=([^&]*)/);
+      if (!launch) return;
+      try {
+        var raw = decodeURIComponent(launch[1]);
+        try {
+          window.__phToolbarState = JSON.parse(atob(raw));
+        } catch (e) {
+          window.__phToolbarState = JSON.parse(raw);
+        }
+      } catch (e) {}
+      history.replaceState(null, '', location.pathname + location.search + '#/');
+    })();
+  </script>
+  <script>
+    // "Authenticate" in PostHog's toolbar leaves for PostHog and comes back with
+    // `__posthog_toolbar=code:...` in the address. The toolbar reads it only
+    // when it starts, long after Flutter's router has rewritten the address, so
+    // it is kept aside here and PosthogWebHeatmap puts it back. The address is
+    // tidied the way the toolbar itself does it.
+    (function () {
+      let hash = location.hash || '';
+      try { hash = decodeURIComponent(hash); } catch (e) {}
+      const back = /__posthog_toolbar=([^&]*)/.exec(hash);
+      if (!back) return;
+      window.__phToolbarCallback = back[1];
+      let rest = hash
+        .replaceAll(/[?&]?__posthog_toolbar=[^&]*/g, '')
+        .replaceAll(/&&+/g, '&')
+        .replace(/[?&]$/, '')
+        .replace(/^#&/, '#')
+        .replace(/^#$/, '');
+      if (hash.includes('?__posthog_toolbar=')) {
+        rest = rest.replace(/(^#\/[^?]*)&/, '$1?');
+      }
+      history.replaceState(null, '', location.pathname + location.search + rest);
+    })();
+  </script>
+  <!-- Required by automatic Passkeys plugin registration, before Flutter starts. -->
+  <script src="vendor/passkeys-2.4.0/bundle.js"></script>
+  <script>
+    if (new URLSearchParams(location.search).has('notification')) {
+      sessionStorage.setItem('pilah-notification-open', '1');
+      history.replaceState(null, '', location.pathname + location.hash);
+    }
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data !== 'pilah-notification-open') return;
+        sessionStorage.setItem('pilah-notification-open', '1');
+        window.dispatchEvent(new Event('pilah-notification-open'));
+      });
+    }
+  </script>
+  <script>
+    // PostHog replay reads the canvas between frames. WebKit draws on an on-screen
+    // WebGL canvas whose buffer is cleared after each frame unless it is preserved,
+    // so iOS Safari replays come out blank. Must run before Flutter creates its canvas.
+    // Only WebKit needs it (every iOS browser, iPad and macOS Safari report Apple's
+    // vendor); Chromium and Firefox keep the original getContext and skip the cost.
+    (() => {
+      if (navigator.vendor !== 'Apple Computer, Inc.') return;
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+        if (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl') {
+          attrs = Object.assign({}, attrs, { preserveDrawingBuffer: true });
+        }
+        return original.call(this, type, attrs);
+      };
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

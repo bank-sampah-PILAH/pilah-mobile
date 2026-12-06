@@ -1,22 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pilah_mobile/features/superadmin/domain/entities/bank_sampah_entity.dart';
-import 'package:pilah_mobile/features/superadmin/presentation/cubit/superadmin_cubit.dart';
-import 'package:pilah_mobile/features/superadmin/presentation/cubit/superadmin_state.dart';
+import 'package:pilah_mobile/features/superadmin/presentation/providers/superadmin_provider.dart';
 import 'package:pilah_mobile/features/superadmin/presentation/pages/superadmin_dashboard_screen.dart';
 
-/// PendingBankCard only touches the cubit when its approve/reject buttons are
-/// tapped, so a bare stub is enough to render it.
-class _StubSuperadminCubit extends Cubit<SuperadminState>
-    implements SuperadminCubit {
-  _StubSuperadminCubit() : super(SuperadminInitial());
-
+/// PendingBankCard only uses actions when approve/reject buttons are tapped.
+class _StubSuperadminActions implements SuperadminActions {
   @override
   noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-BankSampahEntity _bank({String kota = '', String alamat = ''}) => BankSampahEntity(
+BankSampahEntity _bank({String kota = '', String alamat = ''}) =>
+    BankSampahEntity(
       id: 'b1',
       nama: 'Bank Sampah BTH',
       alamat: alamat,
@@ -39,14 +34,36 @@ Future<void> _pumpCard(WidgetTester tester, BankSampahEntity bank) async {
 }
 
 void main() {
+  testWidgets('shows every primary manager on the active bank card',
+      (tester) async {
+    final bank = BankSampahEntity(
+      id: 'b1',
+      nama: 'Bank Sampah',
+      alamat: '',
+      kota: '',
+      noHpPic: '',
+      fotoKegiatan: null,
+      status: 'active',
+      createdAt: null,
+      pengelolaNama: 'Ibu Sari',
+      pengelolaEmail: null,
+      pengelolaNoHp: null,
+      pengelolaNamas: const ['Ibu Sari', 'Pak Budi'],
+    );
+    await _pumpCard(tester, bank);
+    expect(find.text('Ibu Sari, Pak Budi (Pengurus Utama)'), findsOneWidget);
+  });
+
   group('bank card location line', () {
     testWidgets('shows the city when one is on record', (tester) async {
-      await _pumpCard(tester, _bank(kota: 'Depok', alamat: 'Jl. Melati 3, Depok'));
+      await _pumpCard(
+          tester, _bank(kota: 'Depok', alamat: 'Jl. Melati 3, Depok'));
 
       expect(find.text('Depok'), findsOneWidget);
     });
 
-    testWidgets('falls back to the address when no city is set', (tester) async {
+    testWidgets('falls back to the address when no city is set',
+        (tester) async {
       // The registration form has no city input — it asks for the city inside
       // the address — so this is what every app-registered bank looks like.
       await _pumpCard(
@@ -79,7 +96,8 @@ void main() {
       await _pumpCard(
         tester,
         _bank(
-          alamat: 'Jl. Raya Margonda No. 525 Blok A2 Lantai 3, RT 004 / RW 011, '
+          alamat:
+              'Jl. Raya Margonda No. 525 Blok A2 Lantai 3, RT 004 / RW 011, '
               'Kelurahan Kemiri Muka, Kecamatan Beji, Kota Depok, Jawa Barat 16423',
         ),
       );
@@ -90,16 +108,15 @@ void main() {
   });
 
   group('PendingBankCard', () {
-    late _StubSuperadminCubit cubit;
+    late _StubSuperadminActions actions;
 
-    setUp(() => cubit = _StubSuperadminCubit());
-    tearDown(() => cubit.close());
+    setUp(() => actions = _StubSuperadminActions());
 
     Future<void> pumpPending(WidgetTester tester, BankSampahEntity bank) async {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: PendingBankCard(bank: bank, cubit: cubit),
+            child: PendingBankCard(bank: bank, actions: actions),
           ),
         ),
       ));

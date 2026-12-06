@@ -1,0 +1,38 @@
+name: Publish production Firebase routing
+
+on:
+  push:
+    tags:
+      - "v*-firebase-routing"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: dashboard-web-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify production target
+        env:
+          ENABLED: ${{ vars.FIREBASE_WEB_ENABLED }}
+        run: |
+          test "$ENABLED" = true
+          test "$PROJECT_ID" = pilah-app
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Publish and verify Firebase routing
+        run: bash scripts/publish_firebase_web.sh

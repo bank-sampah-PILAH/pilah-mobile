@@ -1,0 +1,152 @@
+name: CD - Staging
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: cd-staging-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Keep CD on the same pinned Flutter release as the merge gate.
+  FLUTTER_VERSION: "3.41.3"
+
+jobs:
+  distribute:
+    name: Build staging APK artifact
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Prepare application environment
+        env:
+          APP_ENV_FILE: ${{ secrets.APP_ENV_FILE }}
+          ENABLE_POSTHOG: ${{ secrets.ENABLE_POSTHOG }}
+          POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+          POSTHOG_HOST: ${{ secrets.POSTHOG_HOST }}
+          POSTHOG_ENVIRONMENT: ${{ secrets.POSTHOG_ENVIRONMENT }}
+        run: |
+          if [ -z "$APP_ENV_FILE" ]; then
+            echo "::error::The staging environment secret APP_ENV_FILE is required."
+            exit 1
+          fi
+          printf '%s' "$APP_ENV_FILE" > .env
+          python3 scripts/append_posthog_env.py staging .env
+
+      - name: Prepare Android signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          required_secrets=(
+            ANDROID_KEYSTORE_BASE64
+            ANDROID_KEY_ALIAS
+            ANDROID_KEY_PASSWORD
+            ANDROID_KEYSTORE_PASSWORD
+          )
+          for secret_name in "${required_secrets[@]}"; do
+            if [ -z "${!secret_name}" ]; then
+              echo "::error::The staging environment secret ${secret_name} is required."
+              exit 1
+            fi
+          done
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" \
+            | base64 --decode > android/app/upload-keystore.jks
+          printf '%s\n' \
+            "storePassword=$ANDROID_KEYSTORE_PASSWORD" \
+            "keyPassword=$ANDROID_KEY_PASSWORD" \
+            "keyAlias=$ANDROID_KEY_ALIAS" \
+            "storeFile=upload-keystore.jks" > android/key.properties
+
+      - name: Prepare google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::The staging environment secret GOOGLE_SERVICES_JSON is required."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          jq empty android/app/google-services.json
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Generate code (build_runner)
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      # This project has no Android product flavors. Staging is the existing
+      # development entrypoint built as a signed release APK.
+      - name: Build signed staging APK
+        run: flutter build apk --release -t lib/main_development.dart --split-debug-info=build/symbols
+
+      # The symbols turn the minified Dart frames of an error back into files
+      # and functions. A failed upload must not stop the release.
+      - name: Upload debug symbols to PostHog
+        continue-on-error: true
+        env:
+          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
+          # Not a secret: the id of the one PostHog project (it is in its URL).
+          POSTHOG_CLI_PROJECT_ID: "693641"
+          APP_VERSION_RUN: ${{ github.run_number }}
+        run: |
+          APP_VERSION="$(grep -m1 '^version:' pubspec.yaml | cut -d' ' -f2)-staging.${APP_VERSION_RUN}"
+          if [ -z "$POSTHOG_CLI_API_KEY" ]; then
+            echo "::warning::POSTHOG_CLI_API_KEY is not set; debug symbols were not uploaded."
+            exit 0
+          fi
+          npx --yes @posthog/cli@0.20.1 --host https://us.posthog.com \
+            symbol-sets upload --directory build/symbols \
+            --release-name pilah-android --release-version "$APP_VERSION" \
+            || echo "::warning::Debug symbol upload to PostHog failed; Dart errors will show minified stack traces."
+
+      - name: Upload staging APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-${{ github.run_number }}-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Create staging release with generated notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: staging-${{ github.run_number }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Using existing staging release $RELEASE_TAG."
+          else
+            gh release create "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "Staging build $RELEASE_TAG" \
+              --prerelease \
+              --generate-notes
+          fi
+
+      - name: Attach staging APK to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: staging-${{ github.run_number }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            build/app/outputs/flutter-apk/app-release.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
