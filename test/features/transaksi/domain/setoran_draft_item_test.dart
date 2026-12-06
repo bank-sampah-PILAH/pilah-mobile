@@ -71,7 +71,8 @@ void main() {
             beratKg: 2.5));
   });
 
-  test('estimated subtotal preserves staging backend floor rounding and zero amounts',
+  test(
+      'estimated subtotal preserves staging backend floor rounding and zero amounts',
       () {
     const item = SetoranDraftItem(hargaPerKg: 1500, beratKg: 2.333);
     expect(item.estimatedSubtotal, 3499);
@@ -88,11 +89,11 @@ void main() {
     expect(empty.copyWith(namaSampah: 'Plastik PET').hasSelectedJenis, isFalse);
     expect(empty.copyWith(jenisSampahId: 'pet').hasSelectedJenis, isTrue);
   });
-  test('immutable edits retain the analytics row and distinguish separate rows', () {
+  test('immutable edits retain the analytics row and distinguish separate rows',
+      () {
     const item = SetoranDraftItem(analyticsRow: 0);
     expect(item.copyWith(beratKg: 2.5).analyticsRow, 0);
     expect(item.copyWith(jenisSampahId: 'pet').analyticsRow, 0);
     expect(item, isNot(const SetoranDraftItem(analyticsRow: 1)));
   });
-
 }

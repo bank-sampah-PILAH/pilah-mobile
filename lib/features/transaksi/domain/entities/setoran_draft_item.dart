@@ -43,5 +43,6 @@ class SetoranDraftItem extends Equatable {
       );
 
   @override
-  List<Object?> get props => [jenisSampahId, namaSampah, hargaPerKg, beratKg, analyticsRow];
+  List<Object?> get props =>
+      [jenisSampahId, namaSampah, hargaPerKg, beratKg, analyticsRow];
 }
