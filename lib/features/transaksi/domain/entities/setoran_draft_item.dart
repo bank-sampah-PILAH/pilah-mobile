@@ -11,11 +11,15 @@ class SetoranDraftItem extends Equatable {
   final int hargaPerKg;
   final double beratKg;
 
+  /// Stable form row used only to de-duplicate analytics events.
+  final int? analyticsRow;
+
   const SetoranDraftItem({
     this.jenisSampahId,
     this.namaSampah,
     this.hargaPerKg = 0,
     this.beratKg = 1.0,
+    this.analyticsRow,
   });
 
   bool get hasSelectedJenis => jenisSampahId != null;
@@ -35,8 +39,9 @@ class SetoranDraftItem extends Equatable {
         namaSampah: namaSampah ?? this.namaSampah,
         hargaPerKg: hargaPerKg ?? this.hargaPerKg,
         beratKg: beratKg ?? this.beratKg,
+        analyticsRow: analyticsRow,
       );
 
   @override
-  List<Object?> get props => [jenisSampahId, namaSampah, hargaPerKg, beratKg];
+  List<Object?> get props => [jenisSampahId, namaSampah, hargaPerKg, beratKg, analyticsRow];
 }
