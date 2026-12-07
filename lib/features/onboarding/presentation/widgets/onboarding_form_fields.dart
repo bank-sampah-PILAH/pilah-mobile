@@ -118,6 +118,12 @@ class OnboardingAddressField extends StatelessWidget {
         decoration: appInputDecoration(
           hintText: isOptional ? '$_hint (opsional)' : _hint,
         ),
+        // Presence only, never length. The ten-character minimum is enforced
+        // just where a Pengurus writes the record (`NasabahAddressField`); the
+        // Nasabah's own profile page checks nothing at all. So a Nasabah can
+        // save a short address that the Pengurus's edit sheet then refuses
+        // until it is lengthened or cleared. One rule everywhere is a product
+        // decision, left open on purpose.
         validator: (value) {
           if (!isOptional && (value == null || value.trim().isEmpty)) {
             return 'Alamat wajib diisi';
