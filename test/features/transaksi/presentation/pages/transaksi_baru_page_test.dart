@@ -1095,7 +1095,16 @@ void main() {
       api.latency = const Duration(seconds: 1);
       await tester.ensureVisible(find.text('Simpan Transaksi'));
       await tester.tap(find.text('Simpan Transaksi'));
+      // Answering the confirmation is what starts the POST (PIL-566), so the
+      // in-flight window only opens here. The sheet is given time to animate
+      // away, which still leaves most of the latency to act inside.
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ya, Simpan'));
+      // Several frames, not one jump: the confirmation's route needs a frame
+      // after its exit animation ends before it leaves the tree.
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 200));
     }
 
     /// Lets the held request resolve. The clock has to be advanced explicitly:
@@ -1199,6 +1208,8 @@ void main() {
       await tester.pump();
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Ya, Simpan'));
+      await tester.pumpAndSettle();
 
       expect(api.requests.where((r) => r.method == 'POST').length, 1,
           reason: 'the whole loop should be typeable without the mouse');
@@ -1220,7 +1231,10 @@ void main() {
 
       api.latency = const Duration(seconds: 1);
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pump();
+      await tester.pumpAndSettle();
+      // Confirming is what starts the round trip (PIL-566).
+      await tester.tap(find.text('Ya, Simpan'));
+      await tester.pump(const Duration(milliseconds: 400));
       // The freeze stops pointers, not keys, so this is the path around it.
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump(const Duration(seconds: 2));
@@ -1409,8 +1423,8 @@ void main() {
   });
 
   group('konfirmasi sebelum menyimpan (PIL-566)', () {
-    void stubCreated() => api.on('POST', '/api/v1/transaksi', status: 201,
-        json: {
+    void stubCreated() =>
+        api.on('POST', '/api/v1/transaksi', status: 201, json: {
           'id': 't1',
           'total_nilai': '5000',
           'saldo_setelah_transaksi': '30000',

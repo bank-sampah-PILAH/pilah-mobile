@@ -33,6 +33,7 @@ import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
 import 'package:pilah_mobile/design/layout/picker_presentation.dart';
 import 'package:pilah_mobile/features/transaksi/domain/entities/setoran_draft.dart';
 import 'package:pilah_mobile/features/transaksi/presentation/widgets/item_setoran_problem_reporter.dart';
+import 'package:pilah_mobile/features/transaksi/presentation/widgets/setoran_konfirmasi_simpan.dart';
 import 'package:pilah_mobile/features/transaksi/domain/entities/transaksi_entity.dart';
 import 'package:pilah_mobile/features/transaksi/domain/wa_deeplink.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -383,6 +384,19 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
       return;
     }
 
+    // Sesudah validasi dan sebelum apa pun dikirim. Menyimpan memindahkan saldo
+    // nasabah, jadi pengurus memastikannya sekali lagi di sini. Kunci
+    // idempotency sengaja dibuat setelah jawabannya diketahui: menolak tidak
+    // boleh meninggalkan jejak apa pun untuk percobaan berikutnya.
+    final lanjut = await showSetoranKonfirmasiSimpan(
+      context,
+      namaNasabah: selectedCustomer!.name,
+      jumlahItem: setoranItems.length,
+      totalBeratKg: _totalBeratKg,
+      subtotal: grandTotal,
+    );
+    if (!mounted || !lanjut) return;
+
     final idempotencyKey = _idempotencyKey ?? newTransaksiIdempotencyKey();
     _idempotencyKey = idempotencyKey;
     final request = TransaksiRequest(
@@ -601,6 +615,10 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
 
   int get grandTotal =>
       setoranItems.fold(0, (sum, item) => sum + item.estimatedSubtotal);
+
+  /// Berat seluruh item, untuk ringkasan konfirmasi simpan.
+  double get _totalBeratKg =>
+      setoranItems.fold(0, (sum, item) => sum + item.beratKg);
 
   void _startTutorial() => ShowcaseView.get().startShowCase(_tutorialKeys);
 
