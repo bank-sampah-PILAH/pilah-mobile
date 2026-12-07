@@ -12,9 +12,14 @@ window.posthog = {
     // posthog-js keeps the project token in its config once it is initialised.
     window.posthog.config = Object.assign({}, options, { token: key });
   },
-  opt_out_capturing: function () { window.__calls.push('opt_out_capturing'); },
+  opt_out_capturing: function () {
+    window.__calls.push('opt_out_capturing');
+    window.__optedOut = true;
+  },
+  has_opted_out_capturing: function () { return window.__optedOut === true; },
   opt_in_capturing: function (options) {
     window.__calls.push('opt_in_capturing');
+    window.__optedOut = false;
     window.__optInOptions = (window.__optInOptions || []).concat([options]);
   },
   capture: function (event, props) {
@@ -29,7 +34,11 @@ window.posthog = {
     window.__calls.push('register');
     window.__registered.push(props);
   },
-  reset: function () { window.__calls.push('reset'); },
+  // As the real library does, reset() forgets an opt-out along with the user.
+  reset: function () {
+    window.__calls.push('reset');
+    window.__optedOut = false;
+  },
   // What the heatmap bridge replaces and calls.
   scrollManager: { scrollY: function () { return 0; }, scrollX: function () { return 7; } },
   loadToolbar: function (state) {
