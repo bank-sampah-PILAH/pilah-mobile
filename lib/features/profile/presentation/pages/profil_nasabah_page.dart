@@ -6,6 +6,7 @@ import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher
 import 'package:pilah_mobile/core/bases/widgets/app_confirm_dialog.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_refresh_indicator.dart';
 import 'package:pilah_mobile/design/constants/form_style.dart';
+import 'package:pilah_mobile/design/constants/not_filled.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/features/analytics/presentation/providers/analytics_consent_provider.dart';
@@ -244,14 +245,13 @@ class _LogoutCard extends StatelessWidget {
       ]));
 }
 
-const _profileNotFilled = 'Belum diisi';
 const _maleGenderApiValue = 'laki-laki';
 const _maleGenderLabel = 'Laki-laki';
 
 String _jenisKelaminLabel(String value) => switch (value) {
       _maleGenderApiValue => _maleGenderLabel,
       'perempuan' => 'Perempuan',
-      _ => _profileNotFilled,
+      _ => notFilledLabel,
     };
 
 /// Owns the nasabah's editable fields locally so a save reflects instantly —
@@ -504,7 +504,7 @@ class _ProfileDetailsCard extends StatelessWidget {
           _DetailRow(
               icon: Icons.phone_iphone_outlined,
               label: 'NOMOR HP',
-              value: identity.noHp.isEmpty ? _profileNotFilled : identity.noHp),
+              value: identity.noHp.isEmpty ? notFilledLabel : identity.noHp),
           const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
               child: Divider(height: 1, color: NasabahStyle.line)),
@@ -519,7 +519,7 @@ class _ProfileDetailsCard extends StatelessWidget {
               icon: Icons.cake_outlined,
               label: 'TANGGAL LAHIR',
               value: identity.tanggalLahir == null
-                  ? _profileNotFilled
+                  ? notFilledLabel
                   : nasabahDate(identity.tanggalLahir!)),
           const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
@@ -527,9 +527,8 @@ class _ProfileDetailsCard extends StatelessWidget {
           _DetailRow(
               icon: Icons.location_on_outlined,
               label: 'ALAMAT',
-              value: identity.alamat.isEmpty
-                  ? _profileNotFilled
-                  : identity.alamat),
+              value:
+                  identity.alamat.isEmpty ? notFilledLabel : identity.alamat),
         ]),
       );
 }
