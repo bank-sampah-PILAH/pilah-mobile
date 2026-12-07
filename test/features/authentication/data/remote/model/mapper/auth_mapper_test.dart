@@ -47,6 +47,34 @@ void main() {
     });
   });
 
+  group('a null alamat (PIL-565)', () {
+    test('reads as an empty string from the login answer', () {
+      final response = AuthResponse.fromJson({
+        'access_token': 'token',
+        'refresh_token': 'refresh',
+        'user': {
+          'id': 'u-1',
+          'email': 'p@example.com',
+          'role': 'pengelola',
+          'alamat': null,
+        },
+      });
+
+      expect(AuthMapper.mapResponseToDomain(response).alamat, '');
+    });
+
+    test('reads as an empty string from GET /auth/me', () {
+      final entity = AuthMapper.mapMeResponseToDomain({
+        'id': 'u-1',
+        'email': 'p@example.com',
+        'role': 'pengelola',
+        'alamat': null,
+      });
+
+      expect(entity.alamat, '');
+    });
+  });
+
   group('the Pengurus Utama marker', () {
     test('comes from the login answer', () {
       const response = AuthResponse(
