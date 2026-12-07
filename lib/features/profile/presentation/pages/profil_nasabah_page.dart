@@ -19,6 +19,7 @@ import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/layout/app_page_header.dart';
 import 'package:pilah_mobile/design/layout/content_frame.dart';
 import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
+import 'package:pilah_mobile/design/layout/navigation_form.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/web_content_surface.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/widgets/app_date_picker.dart';
@@ -128,6 +129,7 @@ class _ProfilNasabahBodyState extends State<_ProfilNasabahBody> {
                         builder: (context, identity) => _ProfileBody(
                             key: ObjectKey(identity),
                             identity: identity,
+                            isWeb: widget.isWeb,
                             onLogout: widget.onLogout),
                       ),
                   ])),
@@ -145,8 +147,20 @@ class _ProfilNasabahBodyState extends State<_ProfilNasabahBody> {
 }
 
 class _IdentityCard extends ConsumerWidget {
-  const _IdentityCard({required this.name});
+  const _IdentityCard({required this.name, required this.isWeb});
   final String name;
+  final bool isWeb;
+
+  /// Rail lebar sudah memuat kartu peran, jadi kartu identitas ini tidak
+  /// mengulang "Ganti ke ...". Hanya `railExtended`: rail yang diciutkan
+  /// memegang kontrolnya sebagai ikon bertooltip, dan di lebar itu kontrol
+  /// berlabel di halaman ini masih satu-satunya yang menyebut tujuannya.
+  bool _railShowsRoleCard(BuildContext context) =>
+      NavigationForm.resolve(
+        isWeb: isWeb,
+        width: MediaQuery.sizeOf(context).width,
+      ) ==
+      NavigationForm.railExtended;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(authenticationProvider);
@@ -177,7 +191,8 @@ class _IdentityCard extends ConsumerWidget {
                   style: NasabahStyle.text(13,
                       weight: AppFontWeight.semibold,
                       color: NasabahStyle.emeraldDark))),
-          if (RoleSwitcher.isAvailableFor(auth)) ...[
+          if (RoleSwitcher.isAvailableFor(auth) &&
+              !_railShowsRoleCard(context)) ...[
             const SizedBox(height: AppSpacing.lg),
             const ConnectedRoleSwitcher(),
           ],
@@ -259,8 +274,12 @@ String _jenisKelaminLabel(String value) => switch (value) {
 /// result back into the tree above it.
 class _ProfileBody extends StatefulWidget {
   const _ProfileBody(
-      {super.key, required this.identity, required this.onLogout});
+      {super.key,
+      required this.identity,
+      required this.isWeb,
+      required this.onLogout});
   final NasabahIdentity identity;
+  final bool isWeb;
   final VoidCallback onLogout;
   @override
   State<_ProfileBody> createState() => _ProfileBodyState();
@@ -417,7 +436,7 @@ class _ProfileBodyState extends State<_ProfileBody> {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _IdentityCard(name: _identity.name.trim()),
+          _IdentityCard(name: _identity.name.trim(), isWeb: widget.isWeb),
           const SizedBox(height: 24),
           Text('Informasi Akun',
               style: NasabahStyle.text(17, weight: AppFontWeight.semibold)),
