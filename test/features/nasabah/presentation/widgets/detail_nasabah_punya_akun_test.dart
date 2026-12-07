@@ -84,6 +84,16 @@ void main() {
       expect(find.text('-'), findsNothing);
     });
 
+    testWidgets('alamat yang hanya berisi spasi juga ditulis "Belum diisi"',
+        (tester) async {
+      // Form Pengurus menganggap alamat berspasi sama dengan kosong
+      // (`NasabahAddressField.errorFor` memangkasnya), jadi detail tidak boleh
+      // menggambar kotak kosong untuk nilai yang sama.
+      await tester.pumpWidget(host(_nasabah(address: '   ')));
+
+      expect(find.text('Belum diisi'), findsOneWidget);
+    });
+
     testWidgets('alamat yang diisi ditampilkan apa adanya', (tester) async {
       await tester.pumpWidget(host(_nasabah()));
 
