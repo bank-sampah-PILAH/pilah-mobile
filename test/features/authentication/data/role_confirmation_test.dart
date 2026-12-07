@@ -23,6 +23,9 @@ class _Database extends Mock implements SecureDatabase {}
 
 class _Network extends Mock implements NetworkService {}
 
+/// `saveToken` is a local-only path, so the remote side is never called.
+class _UnusedRemote extends Mock implements AuthRemoteDataSources {}
+
 /// Fix 1 of the role-switch clarity work. A dual-role user was asked to pick a
 /// role again on every browser refresh, because the restore could not tell a
 /// role the user chose from the primary role a login defaults to. The stored
@@ -94,8 +97,8 @@ void main() {
   group('the local data source', () {
     test('a login is stored without a confirmation', () async {
       final local = AuthLocalDataSourcesImpl(db, NetworkUtils(db));
-      await local.saveToken(
-          const SaveTokenRequest(accessToken: 'a', refreshToken: 'r'));
+      await local.saveToken(const SaveTokenRequest(
+          accessToken: 'a', refreshToken: 'r', roleConfirmed: false));
       expect(await local.readRoleConfirmed(), isFalse);
       expect(await local.readAccessToken(), 'a');
     });
@@ -111,8 +114,39 @@ void main() {
       final local = AuthLocalDataSourcesImpl(db, NetworkUtils(db));
       await local.saveToken(const SaveTokenRequest(
           accessToken: 'a', refreshToken: 'r', roleConfirmed: true));
-      await local.saveToken(
-          const SaveTokenRequest(accessToken: 'b', refreshToken: 's'));
+      await local.saveToken(const SaveTokenRequest(
+          accessToken: 'b', refreshToken: 's', roleConfirmed: false));
+      expect(await local.readRoleConfirmed(), isFalse);
+    });
+
+    /// `saveToken` replaces the tokens of a session that already exists and
+    /// never changes the active role, so it has to carry the answer over. It
+    /// used to build its request without the flag, which defaulted it to
+    /// false: a refreshed token would have downgraded a confirmed session and
+    /// re-opened "Masuk sebagai" on the next restore. The flag is a required
+    /// parameter now, so that mistake cannot be made silently again.
+    test('refreshing the tokens keeps an earlier confirmation', () async {
+      final local = AuthLocalDataSourcesImpl(db, NetworkUtils(db));
+      await local.saveToken(const SaveTokenRequest(
+          accessToken: 'a', refreshToken: 'r', roleConfirmed: true));
+      final repository = AuthRepositoryImpl(_UnusedRemote(), local);
+
+      final result = await repository.saveToken('fresh', 'fresh-refresh');
+
+      expect(result.isRight(), isTrue);
+      expect(await local.readRoleConfirmed(), isTrue);
+      expect(await local.readAccessToken(), 'fresh');
+    });
+
+    test('refreshing the tokens keeps an unconfirmed session unconfirmed',
+        () async {
+      final local = AuthLocalDataSourcesImpl(db, NetworkUtils(db));
+      await local.saveToken(const SaveTokenRequest(
+          accessToken: 'a', refreshToken: 'r', roleConfirmed: false));
+      final repository = AuthRepositoryImpl(_UnusedRemote(), local);
+
+      await repository.saveToken('fresh', 'fresh-refresh');
+
       expect(await local.readRoleConfirmed(), isFalse);
     });
 

@@ -50,7 +50,9 @@ void main() {
     await RoleSessionStore(db, network).save('switched', 'switched-refresh');
     final local = AuthLocalDataSourcesImpl(db, network);
     await local.saveToken(const SaveTokenRequest(
-        accessToken: 'login', refreshToken: 'login-refresh'));
+        accessToken: 'login',
+        refreshToken: 'login-refresh',
+        roleConfirmed: false));
     final restored = NetworkUtils(db);
     await restored.init();
     expect(restored.accessToken, 'login');

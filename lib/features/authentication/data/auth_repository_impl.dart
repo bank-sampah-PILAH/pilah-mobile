@@ -181,13 +181,21 @@ class AuthRepositoryImpl implements AuthRepository {
       String accessToken, String refreshToken) async {
     final version = ++_sessionVersion;
     try {
-      final request = SaveTokenRequest(
-        accessToken: accessToken,
-        refreshToken: refreshToken,
-      );
       await _queueTokenWrite(() async {
         _ensureCurrentSession(version);
-        await _localDataSources.saveToken(request);
+        // This path replaces the tokens of a session that already exists; it
+        // never changes which role is active. So the answer to the picker has
+        // to be carried over, not re-defaulted: dropping it would turn a
+        // confirmed session back into an unconfirmed one and re-open "Masuk
+        // sebagai" on the next restore. Read inside the queued write so it
+        // sees the record left by any write already queued ahead of it.
+        final roleConfirmed = await _localDataSources.readRoleConfirmed();
+        _ensureCurrentSession(version);
+        await _localDataSources.saveToken(SaveTokenRequest(
+          accessToken: accessToken,
+          refreshToken: refreshToken,
+          roleConfirmed: roleConfirmed,
+        ));
       });
       return const Right(null);
     } catch (e) {

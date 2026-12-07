@@ -22,7 +22,8 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(
-      const SaveTokenRequest(accessToken: '', refreshToken: ''),
+      const SaveTokenRequest(
+          accessToken: '', refreshToken: '', roleConfirmed: false),
     );
     registerFallbackValue(
       const PostLoginRequest(email: '', password: ''),
@@ -33,6 +34,10 @@ void main() {
     remote = _MockAuthRemote();
     local = _MockAuthLocal();
     repo = AuthRepositoryImpl(remote, local);
+    // `saveToken` carries the stored confirmation over rather than
+    // re-defaulting it, so it reads the flag on every call. Tests that care
+    // about the value stub it again.
+    when(() => local.readRoleConfirmed()).thenAnswer((_) async => false);
   });
 
   test('does not save a session whose active role differs from the selection',
@@ -280,6 +285,20 @@ void main() {
           as SaveTokenRequest;
       expect(saved.accessToken, 'access-x');
       expect(saved.refreshToken, 'refresh-x');
+      // Unconfirmed in, unconfirmed out: the role is untouched by this path.
+      expect(saved.roleConfirmed, isFalse);
+    });
+
+    test('saveToken carries a stored confirmation into the new record',
+        () async {
+      when(() => local.readRoleConfirmed()).thenAnswer((_) async => true);
+      when(() => local.saveToken(any())).thenAnswer((_) async {});
+
+      await repo.saveToken('access-x', 'refresh-x');
+
+      final saved = verify(() => local.saveToken(captureAny())).captured.single
+          as SaveTokenRequest;
+      expect(saved.roleConfirmed, isTrue);
     });
 
     test('a malformed 2xx body is a failure, not a crash', () async {
