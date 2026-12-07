@@ -395,7 +395,9 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
       totalBeratKg: _totalBeratKg,
       subtotal: grandTotal,
     );
-    if (!mounted || !lanjut) return;
+    if (!mounted) return;
+    _analytics.saveDecided(lanjut: lanjut);
+    if (!lanjut) return;
 
     final idempotencyKey = _idempotencyKey ?? newTransaksiIdempotencyKey();
     _idempotencyKey = idempotencyKey;

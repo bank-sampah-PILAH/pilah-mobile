@@ -109,7 +109,8 @@ class _KonfirmasiSimpan extends StatelessWidget {
               AppDetailRow(label: 'Jumlah item', value: '$jumlahItem item'),
               AppDetailRow(
                 label: 'Total berat',
-                value: WeightFormatter.formatKg(totalBeratKg),
+                // formatKg carries no unit; the caller appends it.
+                value: '${WeightFormatter.formatKg(totalBeratKg)} kg',
               ),
               AppDetailRow(
                 label: 'Subtotal item',

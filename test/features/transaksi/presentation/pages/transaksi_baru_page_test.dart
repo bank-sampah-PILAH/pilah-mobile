@@ -803,6 +803,8 @@ void main() {
         'setoran_nasabah_dipilih',
         'setoran_item_diisi',
         'setoran_simpan_ditekan',
+        // Pressing save is intent; this is the commit (PIL-566).
+        'setoran_konfirmasi_simpan',
         'setoran_disimpan',
       ]);
       expect(analytics.events.map((e) => e.properties['alur_id']).toSet(),
@@ -874,7 +876,9 @@ void main() {
 
       await save(tester);
 
-      expect(names(analytics).last, 'setoran_simpan_ditekan');
+      expect(names(analytics).last, 'setoran_konfirmasi_simpan',
+          reason: 'the pengurus got as far as confirming (PIL-566)');
+      expect(analytics.events.last.properties['dilanjutkan'], isTrue);
       expect(names(analytics), isNot(contains('setoran_disimpan')));
       await settleToasts(tester);
     });
@@ -1445,6 +1449,45 @@ void main() {
         isEmpty,
         reason: 'nothing may be sent before the pengurus answers',
       );
+      await settleToasts(tester);
+    });
+
+    /// `setoran_simpan_ditekan` now means intent rather than a commit, so the
+    /// funnel needs the answer that follows it. Without it the drop between
+    /// pressing save and a saved setoran cannot be told from a failed request.
+    testWidgets('the answer to the confirmation is recorded', (tester) async {
+      final analytics = FakeAnalyticsClient();
+      stubCreated();
+      await open(tester, analytics: analytics);
+      await pickNasabah(tester);
+      await addItem(tester, 'Botol PET');
+
+      await save(tester, confirm: false);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+
+      expect(analytics.events.map((e) => e.name).toList(), [
+        'setoran_dimulai',
+        'setoran_nasabah_dipilih',
+        'setoran_item_diisi',
+        'setoran_simpan_ditekan',
+        'setoran_konfirmasi_simpan',
+      ]);
+      expect(analytics.events.last.properties['dilanjutkan'], isFalse);
+      // The nasabah is not named in the answer.
+      expect(
+        analytics.events.last.properties.values.whereType<String>(),
+        isNot(contains(contains('Budi'))),
+      );
+
+      await save(tester);
+
+      expect(analytics.events.map((e) => e.name).toList().sublist(5), [
+        'setoran_simpan_ditekan',
+        'setoran_konfirmasi_simpan',
+        'setoran_disimpan',
+      ]);
+      expect(analytics.events[6].properties['dilanjutkan'], isTrue);
       await settleToasts(tester);
     });
   });
