@@ -169,6 +169,43 @@ void main() {
       expect(find.byKey(RoleSwitchNavTile.buttonKey), findsNothing);
     });
 
+    /// The menu is an `Expanded(ListView)`, so it was always safe. The role
+    /// card and the profile card underneath it were not: as fixed siblings of
+    /// the same Column they had no give, so a browser window that is narrow
+    /// *and* short overflowed the column and clipped both -- silently, in a
+    /// release build. They share a scrollable slot now, so the foot of the
+    /// drawer gives way instead of overflowing.
+    testWidgets('a narrow and short drawer clips nothing', (tester) async {
+      await pumpRouted(
+        tester,
+        Scaffold(
+          drawer: RoleNavigationDrawer(
+            navigation:
+                config(role: 'nasabah', target: 'pengelola', onSwitch: () {}),
+          ),
+          body: Builder(
+            builder: (context) => IconButton(
+              icon: const Icon(Icons.menu),
+              onPressed: Scaffold.of(context).openDrawer,
+            ),
+          ),
+        ),
+        size: const Size(500, 300),
+      );
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      // Both cards are still mounted, and the foot scrolls to reach them.
+      expect(find.byKey(RoleSwitchNavTile.tileKey), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(RoleNavigationDrawer.profileCardKey),
+        120,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.byKey(RoleNavigationDrawer.profileCardKey), findsOneWidget);
+    });
+
     testWidgets('a single-role drawer is untouched', (tester) async {
       await pumpRouted(
         tester,
