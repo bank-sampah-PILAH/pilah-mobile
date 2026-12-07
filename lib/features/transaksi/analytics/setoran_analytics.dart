@@ -85,6 +85,18 @@ class SetoranAnalytics {
     });
   }
 
+  /// What the pengurus answered when asked to confirm the save (PIL-566).
+  ///
+  /// [saveTapped] means intent from here on and no longer a commit, so the
+  /// funnel needs this step between the two: a drop here is someone checking
+  /// their work, which is the step doing its job, while a drop after it is a
+  /// request that failed.
+  void saveDecided({required bool lanjut}) =>
+      _send('setoran_konfirmasi_simpan', {
+        'dilanjutkan': lanjut,
+        'percobaan_ke': _attempts,
+      });
+
   /// The form was refused, with the fixed names of what was wrong.
   void validationFailed(Set<SetoranProblem> problems) {
     final names = [

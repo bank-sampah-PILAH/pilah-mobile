@@ -33,6 +33,7 @@ import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
 import 'package:pilah_mobile/design/layout/picker_presentation.dart';
 import 'package:pilah_mobile/features/transaksi/domain/entities/setoran_draft.dart';
 import 'package:pilah_mobile/features/transaksi/presentation/widgets/item_setoran_problem_reporter.dart';
+import 'package:pilah_mobile/features/transaksi/presentation/widgets/setoran_konfirmasi_simpan.dart';
 import 'package:pilah_mobile/features/transaksi/domain/entities/transaksi_entity.dart';
 import 'package:pilah_mobile/features/transaksi/domain/wa_deeplink.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -168,6 +169,17 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
   List<SetoranDraftItem> setoranItems = [];
   bool _hasSubmitted = false;
   bool _isSaving = false;
+
+  /// Konfirmasi simpan sedang terbuka dan jawabannya belum ada.
+  ///
+  /// [_isSaving] baru menyala sesudah jawabannya diketahui, jadi ia tidak
+  /// menjaga jendela selama lembar konfirmasi terbuka. Hari ini route modal
+  /// itu memegang fokus dan menahan penunjuk, jadi tidak ada yang bisa masuk
+  /// dua kali -- tetapi perlindungannya milik route, bukan kode ini. Dengan
+  /// flag ini penjaganya ada di tempat yang dijaga: masuk kedua kali tidak
+  /// akan bertanya dua kali, dan karena itu tidak akan mengirim dua POST
+  /// dengan dua kunci idempotency.
+  bool _deciding = false;
   bool _saved = false;
   int _nextRow = 0;
   String? _idempotencyKey;
@@ -364,7 +376,7 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
     // Pembekuan form memakai AbsorbPointer, yang menahan penunjuk tetapi bukan
     // tombol. Enter karena itu masih dapat sampai ke sini saat permintaan
     // sedang berjalan, jadi penjaganya ada di handler, bukan hanya di tombol.
-    if (_isSaving) return;
+    if (_isSaving || _deciding) return;
 
     setState(() => _hasSubmitted = true);
     _analytics.saveTapped(itemCount: setoranItems.length);
@@ -382,6 +394,11 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
       );
       return;
     }
+
+    // Sesudah validasi dan sebelum apa pun dikirim: menyimpan memindahkan saldo
+    // nasabah. Kunci idempotency sengaja dibuat setelah jawabannya diketahui,
+    // supaya menolak tidak meninggalkan jejak untuk percobaan berikutnya.
+    if (!await _askToSave()) return;
 
     final idempotencyKey = _idempotencyKey ?? newTransaksiIdempotencyKey();
     _idempotencyKey = idempotencyKey;
@@ -474,6 +491,49 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
       saldo: created.saldoSetelah,
     );
 
+    await _showHasilSimpan(
+      created: created,
+      waLink: waLink,
+      waTemplate: waTemplate,
+    );
+  }
+
+  /// Menanyakan konfirmasi untuk setoran yang sudah lolos validasi, dan
+  /// mencatat jawabannya.
+  ///
+  /// Menjawab false ketika formulir sudah tidak terpasang lagi, supaya
+  /// pemanggilnya berhenti dengan satu penjaga alih-alih dua.
+  Future<bool> _askToSave() async {
+    _deciding = true;
+    try {
+      final lanjut = await showSetoranKonfirmasiSimpan(
+        context,
+        namaNasabah: selectedCustomer!.name,
+        jumlahItem: setoranItems.length,
+        totalBeratKg: _totalBeratKg,
+        subtotal: grandTotal,
+      );
+      if (!mounted) return false;
+      _analytics.saveDecided(lanjut: lanjut);
+      return lanjut;
+    } finally {
+      // Dalam finally: menolak, menutup lembarnya, dan sebuah galat sama-sama
+      // harus membuka kuncinya, kalau tidak formulirnya tidak bisa dicoba
+      // lagi sama sekali.
+      _deciding = false;
+    }
+  }
+
+  /// Panel sukses sesudah setoran tercatat: kirim draft WhatsApp, atau selesai.
+  ///
+  /// Terpisah dari [_handleSubmit] supaya langkahnya terbaca sebagai periksa,
+  /// tanya, kirim, lalu laporkan, dan supaya kedua jalan keluar panel ini
+  /// berdiri sendiri alih-alih bersarang di dalam metode yang mengirimnya.
+  Future<void> _showHasilSimpan({
+    required TransaksiCreated created,
+    required Uri waLink,
+    required String? waTemplate,
+  }) async {
     // Bottom sheet pada telepon, dialog pada peramban — wadahnya dipilih oleh
     // showAdaptiveConfirmation. Tetap tidak dapat ditutup sembarangan: memilih
     // mengirim draft WhatsApp atau tidak adalah inti langkah ini.
@@ -601,6 +661,10 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
 
   int get grandTotal =>
       setoranItems.fold(0, (sum, item) => sum + item.estimatedSubtotal);
+
+  /// Berat seluruh item, untuk ringkasan konfirmasi simpan.
+  double get _totalBeratKg =>
+      setoranItems.fold(0, (sum, item) => sum + item.beratKg);
 
   void _startTutorial() => ShowcaseView.get().startShowCase(_tutorialKeys);
 

@@ -183,10 +183,38 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> save(WidgetTester tester) async {
+  /// Presses save and answers the confirmation a valid form raises before
+  /// anything is sent (PIL-566).
+  ///
+  /// Whether the confirmation is expected is stated by the caller, not
+  /// discovered from the tree. It used to tap the confirmation only if it
+  /// happened to be there, which meant a regression that stopped the dialog
+  /// appearing would have slipped silently past every test that just calls
+  /// `save(tester)` -- the form would simply have saved without asking.
+  ///
+  /// [expectConfirmation] false is for forms that fail validation and so
+  /// never reach the question. [confirm] false raises the question and leaves
+  /// it open for the caller to answer.
+  Future<void> save(
+    WidgetTester tester, {
+    bool confirm = true,
+    bool expectConfirmation = true,
+  }) async {
     await tester.ensureVisible(find.text('Simpan Transaksi'));
     await tester.tap(find.text('Simpan Transaksi'));
     await pumpToast(tester);
+    final question = find.text('Ya, Simpan');
+    if (!expectConfirmation) {
+      expect(question, findsNothing,
+          reason: 'this form cannot be saved, so it must not ask');
+      return;
+    }
+    expect(question, findsOneWidget,
+        reason: 'a valid form must ask before anything is sent');
+    if (confirm) {
+      await tester.tap(question);
+      await pumpToast(tester);
+    }
   }
 
   test('tutorial progress stays in memory on mobile', () async {
@@ -357,7 +385,7 @@ void main() {
       (tester) async {
     await open(tester);
 
-    await save(tester);
+    await save(tester, expectConfirmation: false);
 
     expect(find.text('Nasabah harus dipilih'), findsOneWidget);
     expect(find.text('Daftar setoran tidak boleh kosong'), findsOneWidget);
@@ -438,7 +466,7 @@ void main() {
     await addItem(tester, 'Botol PET');
     await setBerat(tester, '0');
 
-    await save(tester);
+    await save(tester, expectConfirmation: false);
 
     expect(api.requests.where((r) => r.method == 'POST'), isEmpty,
         reason: 'a 0 kg setoran must not be sent at all');
@@ -487,7 +515,7 @@ void main() {
     testWidgets('a blocked save raises a notification', (tester) async {
       await open(tester);
 
-      await save(tester);
+      await save(tester, expectConfirmation: false);
 
       expect(find.text('Belum Bisa Disimpan'), findsOneWidget);
       await settleToasts(tester);
@@ -500,7 +528,7 @@ void main() {
       await tester.tap(find.text('Tambah Item Setoran'));
       await tester.pumpAndSettle();
 
-      await save(tester);
+      await save(tester, expectConfirmation: false);
 
       expect(find.textContaining('ada item tanpa jenis sampah'), findsOneWidget,
           reason: 'wording distinct from the inline "Pilih jenis sampah", so '
@@ -512,12 +540,12 @@ void main() {
         (tester) async {
       await open(tester);
 
-      await save(tester);
+      await save(tester, expectConfirmation: false);
       expect(find.text('Belum Bisa Disimpan'), findsOneWidget);
       await settleToasts(tester);
       expect(find.text('Belum Bisa Disimpan'), findsNothing);
 
-      await save(tester);
+      await save(tester, expectConfirmation: false);
 
       expect(find.text('Belum Bisa Disimpan'), findsOneWidget,
           reason: 'a second press must not be silent just because the first '
@@ -532,7 +560,7 @@ void main() {
     await tester.tap(find.text('Tambah Item Setoran'));
     await tester.pumpAndSettle();
 
-    await save(tester);
+    await save(tester, expectConfirmation: false);
 
     expect(find.text('Pilih jenis sampah'), findsOneWidget);
     expect(api.requests.where((r) => r.method == 'POST'), isEmpty);
@@ -793,6 +821,8 @@ void main() {
         'setoran_nasabah_dipilih',
         'setoran_item_diisi',
         'setoran_simpan_ditekan',
+        // Pressing save is intent; this is the commit (PIL-566).
+        'setoran_konfirmasi_simpan',
         'setoran_disimpan',
       ]);
       expect(analytics.events.map((e) => e.properties['alur_id']).toSet(),
@@ -845,7 +875,7 @@ void main() {
       final analytics = FakeAnalyticsClient();
       await open(tester, analytics: analytics);
 
-      await save(tester);
+      await save(tester, expectConfirmation: false);
 
       expect(names(analytics),
           ['setoran_dimulai', 'setoran_simpan_ditekan', 'validasi_gagal']);
@@ -864,7 +894,9 @@ void main() {
 
       await save(tester);
 
-      expect(names(analytics).last, 'setoran_simpan_ditekan');
+      expect(names(analytics).last, 'setoran_konfirmasi_simpan',
+          reason: 'the pengurus got as far as confirming (PIL-566)');
+      expect(analytics.events.last.properties['dilanjutkan'], isTrue);
       expect(names(analytics), isNot(contains('setoran_disimpan')));
       await settleToasts(tester);
     });
@@ -1085,7 +1117,16 @@ void main() {
       api.latency = const Duration(seconds: 1);
       await tester.ensureVisible(find.text('Simpan Transaksi'));
       await tester.tap(find.text('Simpan Transaksi'));
+      // Answering the confirmation is what starts the POST (PIL-566), so the
+      // in-flight window only opens here. The sheet is given time to animate
+      // away, which still leaves most of the latency to act inside.
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ya, Simpan'));
+      // Several frames, not one jump: the confirmation's route needs a frame
+      // after its exit animation ends before it leaves the tree.
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 200));
     }
 
     /// Lets the held request resolve. The clock has to be advanced explicitly:
@@ -1189,6 +1230,8 @@ void main() {
       await tester.pump();
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Ya, Simpan'));
+      await tester.pumpAndSettle();
 
       expect(api.requests.where((r) => r.method == 'POST').length, 1,
           reason: 'the whole loop should be typeable without the mouse');
@@ -1210,7 +1253,10 @@ void main() {
 
       api.latency = const Duration(seconds: 1);
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pump();
+      await tester.pumpAndSettle();
+      // Confirming is what starts the round trip (PIL-566).
+      await tester.tap(find.text('Ya, Simpan'));
+      await tester.pump(const Duration(milliseconds: 400));
       // The freeze stops pointers, not keys, so this is the path around it.
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump(const Duration(seconds: 2));
@@ -1396,5 +1442,104 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  group('konfirmasi sebelum menyimpan (PIL-566)', () {
+    void stubCreated() =>
+        api.on('POST', '/api/v1/transaksi', status: 201, json: {
+          'id': 't1',
+          'total_nilai': '5000',
+          'saldo_setelah_transaksi': '30000',
+          'items': [{}],
+        });
+
+    testWidgets('a valid form asks before anything is sent', (tester) async {
+      stubCreated();
+      await open(tester);
+      await pickNasabah(tester);
+      await addItem(tester, 'Botol PET');
+
+      await save(tester, confirm: false);
+
+      expect(find.text('Simpan setoran ini?'), findsOneWidget);
+      expect(
+        api.requests.where((r) => r.method == 'POST'),
+        isEmpty,
+        reason: 'nothing may be sent before the pengurus answers',
+      );
+      await settleToasts(tester);
+    });
+
+    /// `setoran_simpan_ditekan` now means intent rather than a commit, so the
+    /// funnel needs the answer that follows it. Without it the drop between
+    /// pressing save and a saved setoran cannot be told from a failed request.
+    testWidgets('the answer to the confirmation is recorded', (tester) async {
+      final analytics = FakeAnalyticsClient();
+      stubCreated();
+      await open(tester, analytics: analytics);
+      await pickNasabah(tester);
+      await addItem(tester, 'Botol PET');
+
+      await save(tester, confirm: false);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+
+      expect(analytics.events.map((e) => e.name).toList(), [
+        'setoran_dimulai',
+        'setoran_nasabah_dipilih',
+        'setoran_item_diisi',
+        'setoran_simpan_ditekan',
+        'setoran_konfirmasi_simpan',
+      ]);
+      expect(analytics.events.last.properties['dilanjutkan'], isFalse);
+      // The nasabah is not named in the answer.
+      expect(
+        analytics.events.last.properties.values.whereType<String>(),
+        isNot(contains(contains('Budi'))),
+      );
+
+      await save(tester);
+
+      expect(analytics.events.map((e) => e.name).toList().sublist(5), [
+        'setoran_simpan_ditekan',
+        'setoran_konfirmasi_simpan',
+        'setoran_disimpan',
+      ]);
+      expect(analytics.events[6].properties['dilanjutkan'], isTrue);
+      await settleToasts(tester);
+    });
+
+    testWidgets('Batal sends nothing and leaves the form ready to try again',
+        (tester) async {
+      stubCreated();
+      await open(tester);
+      await pickNasabah(tester);
+      await addItem(tester, 'Botol PET');
+      await tester.enterText(find.byType(TextFormField).last, '2,5');
+      await tester.pump();
+
+      await save(tester, confirm: false);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+
+      expect(api.requests.where((r) => r.method == 'POST'), isEmpty);
+      expect(find.text('Simpan setoran ini?'), findsNothing);
+      expect(find.byType(ItemSetoranCard), findsOneWidget,
+          reason: 'the item the pengurus entered is still there');
+      expect(find.text('2,5'), findsOneWidget,
+          reason: 'and its weight, exactly as typed');
+
+      await save(tester);
+
+      expect(find.byType(TransaksiBerhasilPanel), findsOneWidget,
+          reason: 'the second attempt goes through');
+      final posts = api.requests
+          .where((r) => r.method == 'POST' && r.path == '/api/v1/transaksi');
+      expect(posts, hasLength(1), reason: 'recorded once, not twice');
+      expect(
+          posts.map((r) => r.headers['Idempotency-Key']).toSet(), hasLength(1),
+          reason: 'the declined attempt left no key behind to reuse');
+      await settleToasts(tester);
+    });
   });
 }
