@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,9 +18,27 @@ import '../states/authentication_states.dart';
 import 'login_page.dart';
 
 class ActiveRoleSelectionPage extends ConsumerStatefulWidget {
-  const ActiveRoleSelectionPage({super.key});
+  const ActiveRoleSelectionPage(
+      {super.key, @visibleForTesting this.isWebOverride});
 
   static const route = '/select-role';
+
+  /// Menggantikan [kIsWeb] pada test, seperti pada `MainPage`: kIsWeb adalah
+  /// konstanta kompilasi, jadi satu suite VM tidak dapat menguji kedua
+  /// kalimatnya tanpa jalan masuk ini.
+  final bool? isWebOverride;
+
+  /// Kalimat penutup pemilih peran, yang menyebut jalan untuk berganti nanti.
+  ///
+  /// Hanya web yang punya menu navigasi: [NavigationForm.resolve] memberi
+  /// aplikasi native bilah bawah, dan bilah itu tidak memuat kartu peran. Jadi
+  /// di ponsel satu-satunya jalan adalah halaman Profil, dan menyebut "menu"
+  /// di sana mengirim pengguna mencari sesuatu yang tidak ada.
+  @visibleForTesting
+  static String switchHintFor({required bool isWeb}) =>
+      'Akunmu punya lebih dari satu peran. Pilih yang ingin kamu gunakan '
+      'sekarang; kamu bisa berganti kapan saja dari '
+      '${isWeb ? 'menu atau halaman Profil' : 'halaman Profil'}.';
 
   @override
   ConsumerState<ActiveRoleSelectionPage> createState() =>
@@ -85,9 +104,8 @@ class _ActiveRoleSelectionPageState
                   // read as confusing in UAT, so each one names what it does.
                   Text('Masuk sebagai', style: AppTextStyle.headline1),
                   const SizedBox(height: AppSpacing.sm),
-                  const Text('Akunmu punya lebih dari satu peran. Pilih yang '
-                      'ingin kamu gunakan sekarang; kamu bisa berganti kapan '
-                      'saja dari menu atau halaman Profil.'),
+                  Text(ActiveRoleSelectionPage.switchHintFor(
+                      isWeb: widget.isWebOverride ?? kIsWeb)),
                   const SizedBox(height: AppSpacing.xl),
                   for (final role in roles) ...[
                     Material(

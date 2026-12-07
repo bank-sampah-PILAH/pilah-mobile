@@ -123,4 +123,42 @@ void main() {
     expect(auth.calls, contains('logout'));
     expect(find.text('route:/login'), findsOneWidget);
   });
+
+  /// Hanya web punya menu navigasi: native dapat bilah bawah, dan bilah itu
+  /// tidak memuat kartu peran. Jadi di ponsel satu-satunya jalan adalah
+  /// halaman Profil, dan menyebut "menu" mengirim pengguna mencari yang tidak
+  /// ada.
+  group('the closing line names only the surfaces that exist', () {
+    testWidgets('web names the menu and Profil', (tester) async {
+      final auth = TestAuthenticationNotifier(
+          initialState: RoleSelectionRequired(
+        authEntity: account(roles: ['pengelola', 'nasabah']),
+      ));
+      await pumpRouted(
+        tester,
+        const ActiveRoleSelectionPage(isWebOverride: true),
+        wrap: (app) => ProviderScope(overrides: [
+          authenticationProvider.overrideWith(() => auth),
+        ], child: app),
+      );
+      expect(
+          find.textContaining('dari menu atau halaman Profil'), findsOneWidget);
+    });
+
+    testWidgets('a phone names Profil alone', (tester) async {
+      final auth = TestAuthenticationNotifier(
+          initialState: RoleSelectionRequired(
+        authEntity: account(roles: ['pengelola', 'nasabah']),
+      ));
+      await pumpRouted(
+        tester,
+        const ActiveRoleSelectionPage(isWebOverride: false),
+        wrap: (app) => ProviderScope(overrides: [
+          authenticationProvider.overrideWith(() => auth),
+        ], child: app),
+      );
+      expect(find.textContaining('dari halaman Profil'), findsOneWidget);
+      expect(find.textContaining('menu'), findsNothing);
+    });
+  });
 }
