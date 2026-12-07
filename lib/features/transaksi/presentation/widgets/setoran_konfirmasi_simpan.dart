@@ -112,8 +112,15 @@ class _KonfirmasiSimpan extends StatelessWidget {
                 // formatKg carries no unit; the caller appends it.
                 value: '${WeightFormatter.formatKg(totalBeratKg)} kg',
               ),
+              // "Perkiraan", karena angka ini dihitung di klien dari harga
+              // yang sedang dipegang formulir, sementara yang benar-benar
+              // masuk ke saldo adalah `totalNilai` dari server. Harga master
+              // yang sudah berubah atau jenis berharga nol membuat keduanya
+              // berbeda, dan baris ini duduk persis di bawah kalimat yang
+              // menjanjikan saldo bertambah -- jadi ia harus mengaku sebagai
+              // perkiraan, bukan sebagai jumlah yang akan dibukukan.
               AppDetailRow(
-                label: 'Subtotal item',
+                label: 'Perkiraan subtotal',
                 value: CurrencyFormatter.formatRupiah(subtotal),
               ),
             ],

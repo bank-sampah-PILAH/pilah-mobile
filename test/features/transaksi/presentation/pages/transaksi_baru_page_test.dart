@@ -183,18 +183,36 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Presses save and, unless [confirm] is false, answers the confirmation
-  /// that a valid form now raises before anything is sent (PIL-566).
+  /// Presses save and answers the confirmation a valid form raises before
+  /// anything is sent (PIL-566).
   ///
-  /// The answer is conditional rather than unconditional: a form that fails
-  /// validation never reaches the confirmation, and the tests about that path
-  /// call this helper too.
-  Future<void> save(WidgetTester tester, {bool confirm = true}) async {
+  /// Whether the confirmation is expected is stated by the caller, not
+  /// discovered from the tree. It used to tap the confirmation only if it
+  /// happened to be there, which meant a regression that stopped the dialog
+  /// appearing would have slipped silently past every test that just calls
+  /// `save(tester)` -- the form would simply have saved without asking.
+  ///
+  /// [expectConfirmation] false is for forms that fail validation and so
+  /// never reach the question. [confirm] false raises the question and leaves
+  /// it open for the caller to answer.
+  Future<void> save(
+    WidgetTester tester, {
+    bool confirm = true,
+    bool expectConfirmation = true,
+  }) async {
     await tester.ensureVisible(find.text('Simpan Transaksi'));
     await tester.tap(find.text('Simpan Transaksi'));
     await pumpToast(tester);
-    if (confirm && find.text('Ya, Simpan').evaluate().isNotEmpty) {
-      await tester.tap(find.text('Ya, Simpan'));
+    final question = find.text('Ya, Simpan');
+    if (!expectConfirmation) {
+      expect(question, findsNothing,
+          reason: 'this form cannot be saved, so it must not ask');
+      return;
+    }
+    expect(question, findsOneWidget,
+        reason: 'a valid form must ask before anything is sent');
+    if (confirm) {
+      await tester.tap(question);
       await pumpToast(tester);
     }
   }
@@ -367,7 +385,7 @@ void main() {
       (tester) async {
     await open(tester);
 
-    await save(tester);
+    await save(tester, expectConfirmation: false);
 
     expect(find.text('Nasabah harus dipilih'), findsOneWidget);
     expect(find.text('Daftar setoran tidak boleh kosong'), findsOneWidget);
@@ -448,7 +466,7 @@ void main() {
     await addItem(tester, 'Botol PET');
     await setBerat(tester, '0');
 
-    await save(tester);
+    await save(tester, expectConfirmation: false);
 
     expect(api.requests.where((r) => r.method == 'POST'), isEmpty,
         reason: 'a 0 kg setoran must not be sent at all');
@@ -497,7 +515,7 @@ void main() {
     testWidgets('a blocked save raises a notification', (tester) async {
       await open(tester);
 
-      await save(tester);
+      await save(tester, expectConfirmation: false);
 
       expect(find.text('Belum Bisa Disimpan'), findsOneWidget);
       await settleToasts(tester);
@@ -510,7 +528,7 @@ void main() {
       await tester.tap(find.text('Tambah Item Setoran'));
       await tester.pumpAndSettle();
 
-      await save(tester);
+      await save(tester, expectConfirmation: false);
 
       expect(find.textContaining('ada item tanpa jenis sampah'), findsOneWidget,
           reason: 'wording distinct from the inline "Pilih jenis sampah", so '
@@ -522,12 +540,12 @@ void main() {
         (tester) async {
       await open(tester);
 
-      await save(tester);
+      await save(tester, expectConfirmation: false);
       expect(find.text('Belum Bisa Disimpan'), findsOneWidget);
       await settleToasts(tester);
       expect(find.text('Belum Bisa Disimpan'), findsNothing);
 
-      await save(tester);
+      await save(tester, expectConfirmation: false);
 
       expect(find.text('Belum Bisa Disimpan'), findsOneWidget,
           reason: 'a second press must not be silent just because the first '
@@ -542,7 +560,7 @@ void main() {
     await tester.tap(find.text('Tambah Item Setoran'));
     await tester.pumpAndSettle();
 
-    await save(tester);
+    await save(tester, expectConfirmation: false);
 
     expect(find.text('Pilih jenis sampah'), findsOneWidget);
     expect(api.requests.where((r) => r.method == 'POST'), isEmpty);
@@ -857,7 +875,7 @@ void main() {
       final analytics = FakeAnalyticsClient();
       await open(tester, analytics: analytics);
 
-      await save(tester);
+      await save(tester, expectConfirmation: false);
 
       expect(names(analytics),
           ['setoran_dimulai', 'setoran_simpan_ditekan', 'validasi_gagal']);

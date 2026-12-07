@@ -169,6 +169,17 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
   List<SetoranDraftItem> setoranItems = [];
   bool _hasSubmitted = false;
   bool _isSaving = false;
+
+  /// Konfirmasi simpan sedang terbuka dan jawabannya belum ada.
+  ///
+  /// [_isSaving] baru menyala sesudah jawabannya diketahui, jadi ia tidak
+  /// menjaga jendela selama lembar konfirmasi terbuka. Hari ini route modal
+  /// itu memegang fokus dan menahan penunjuk, jadi tidak ada yang bisa masuk
+  /// dua kali -- tetapi perlindungannya milik route, bukan kode ini. Dengan
+  /// flag ini penjaganya ada di tempat yang dijaga: masuk kedua kali tidak
+  /// akan bertanya dua kali, dan karena itu tidak akan mengirim dua POST
+  /// dengan dua kunci idempotency.
+  bool _deciding = false;
   bool _saved = false;
   int _nextRow = 0;
   String? _idempotencyKey;
@@ -365,7 +376,7 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
     // Pembekuan form memakai AbsorbPointer, yang menahan penunjuk tetapi bukan
     // tombol. Enter karena itu masih dapat sampai ke sini saat permintaan
     // sedang berjalan, jadi penjaganya ada di handler, bukan hanya di tombol.
-    if (_isSaving) return;
+    if (_isSaving || _deciding) return;
 
     setState(() => _hasSubmitted = true);
     _analytics.saveTapped(itemCount: setoranItems.length);
@@ -493,16 +504,24 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
   /// Menjawab false ketika formulir sudah tidak terpasang lagi, supaya
   /// pemanggilnya berhenti dengan satu penjaga alih-alih dua.
   Future<bool> _askToSave() async {
-    final lanjut = await showSetoranKonfirmasiSimpan(
-      context,
-      namaNasabah: selectedCustomer!.name,
-      jumlahItem: setoranItems.length,
-      totalBeratKg: _totalBeratKg,
-      subtotal: grandTotal,
-    );
-    if (!mounted) return false;
-    _analytics.saveDecided(lanjut: lanjut);
-    return lanjut;
+    _deciding = true;
+    try {
+      final lanjut = await showSetoranKonfirmasiSimpan(
+        context,
+        namaNasabah: selectedCustomer!.name,
+        jumlahItem: setoranItems.length,
+        totalBeratKg: _totalBeratKg,
+        subtotal: grandTotal,
+      );
+      if (!mounted) return false;
+      _analytics.saveDecided(lanjut: lanjut);
+      return lanjut;
+    } finally {
+      // Dalam finally: menolak, menutup lembarnya, dan sebuah galat sama-sama
+      // harus membuka kuncinya, kalau tidak formulirnya tidak bisa dicoba
+      // lagi sama sekali.
+      _deciding = false;
+    }
   }
 
   /// Panel sukses sesudah setoran tercatat: kirim draft WhatsApp, atau selesai.

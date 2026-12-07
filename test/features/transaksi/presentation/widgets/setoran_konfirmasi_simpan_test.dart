@@ -52,6 +52,11 @@ void main() {
             reason: 'berat berkoma lewat WeightFormatter, dengan satuannya');
         expect(find.text('Rp 7.000'), findsOneWidget,
             reason: 'rupiah bertitik ribuan lewat CurrencyFormatter');
+        // Angkanya dihitung di klien; yang masuk ke saldo adalah totalNilai
+        // dari server. Labelnya harus mengaku perkiraan, karena ia duduk di
+        // bawah kalimat yang menjanjikan saldo bertambah.
+        expect(find.text('Perkiraan subtotal'), findsOneWidget);
+        expect(find.text('Subtotal item'), findsNothing);
       });
 
       testWidgets('menyebut akibatnya, bukan sekadar bertanya', (tester) async {
