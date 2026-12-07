@@ -384,20 +384,10 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
       return;
     }
 
-    // Sesudah validasi dan sebelum apa pun dikirim. Menyimpan memindahkan saldo
-    // nasabah, jadi pengurus memastikannya sekali lagi di sini. Kunci
-    // idempotency sengaja dibuat setelah jawabannya diketahui: menolak tidak
-    // boleh meninggalkan jejak apa pun untuk percobaan berikutnya.
-    final lanjut = await showSetoranKonfirmasiSimpan(
-      context,
-      namaNasabah: selectedCustomer!.name,
-      jumlahItem: setoranItems.length,
-      totalBeratKg: _totalBeratKg,
-      subtotal: grandTotal,
-    );
-    if (!mounted) return;
-    _analytics.saveDecided(lanjut: lanjut);
-    if (!lanjut) return;
+    // Sesudah validasi dan sebelum apa pun dikirim: menyimpan memindahkan saldo
+    // nasabah. Kunci idempotency sengaja dibuat setelah jawabannya diketahui,
+    // supaya menolak tidak meninggalkan jejak untuk percobaan berikutnya.
+    if (!await _askToSave()) return;
 
     final idempotencyKey = _idempotencyKey ?? newTransaksiIdempotencyKey();
     _idempotencyKey = idempotencyKey;
@@ -490,6 +480,41 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
       saldo: created.saldoSetelah,
     );
 
+    await _showHasilSimpan(
+      created: created,
+      waLink: waLink,
+      waTemplate: waTemplate,
+    );
+  }
+
+  /// Menanyakan konfirmasi untuk setoran yang sudah lolos validasi, dan
+  /// mencatat jawabannya.
+  ///
+  /// Menjawab false ketika formulir sudah tidak terpasang lagi, supaya
+  /// pemanggilnya berhenti dengan satu penjaga alih-alih dua.
+  Future<bool> _askToSave() async {
+    final lanjut = await showSetoranKonfirmasiSimpan(
+      context,
+      namaNasabah: selectedCustomer!.name,
+      jumlahItem: setoranItems.length,
+      totalBeratKg: _totalBeratKg,
+      subtotal: grandTotal,
+    );
+    if (!mounted) return false;
+    _analytics.saveDecided(lanjut: lanjut);
+    return lanjut;
+  }
+
+  /// Panel sukses sesudah setoran tercatat: kirim draft WhatsApp, atau selesai.
+  ///
+  /// Terpisah dari [_handleSubmit] supaya langkahnya terbaca sebagai periksa,
+  /// tanya, kirim, lalu laporkan, dan supaya kedua jalan keluar panel ini
+  /// berdiri sendiri alih-alih bersarang di dalam metode yang mengirimnya.
+  Future<void> _showHasilSimpan({
+    required TransaksiCreated created,
+    required Uri waLink,
+    required String? waTemplate,
+  }) async {
     // Bottom sheet pada telepon, dialog pada peramban — wadahnya dipilih oleh
     // showAdaptiveConfirmation. Tetap tidak dapat ditutup sembarangan: memilih
     // mengirim draft WhatsApp atau tidak adalah inti langkah ini.
