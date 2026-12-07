@@ -1490,5 +1490,38 @@ void main() {
       expect(analytics.events[6].properties['dilanjutkan'], isTrue);
       await settleToasts(tester);
     });
+
+    testWidgets('Batal sends nothing and leaves the form ready to try again',
+        (tester) async {
+      stubCreated();
+      await open(tester);
+      await pickNasabah(tester);
+      await addItem(tester, 'Botol PET');
+      await tester.enterText(find.byType(TextFormField).last, '2,5');
+      await tester.pump();
+
+      await save(tester, confirm: false);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+
+      expect(api.requests.where((r) => r.method == 'POST'), isEmpty);
+      expect(find.text('Simpan setoran ini?'), findsNothing);
+      expect(find.byType(ItemSetoranCard), findsOneWidget,
+          reason: 'the item the pengurus entered is still there');
+      expect(find.text('2,5'), findsOneWidget,
+          reason: 'and its weight, exactly as typed');
+
+      await save(tester);
+
+      expect(find.byType(TransaksiBerhasilPanel), findsOneWidget,
+          reason: 'the second attempt goes through');
+      final posts = api.requests
+          .where((r) => r.method == 'POST' && r.path == '/api/v1/transaksi');
+      expect(posts, hasLength(1), reason: 'recorded once, not twice');
+      expect(
+          posts.map((r) => r.headers['Idempotency-Key']).toSet(), hasLength(1),
+          reason: 'the declined attempt left no key behind to reuse');
+      await settleToasts(tester);
+    });
   });
 }
