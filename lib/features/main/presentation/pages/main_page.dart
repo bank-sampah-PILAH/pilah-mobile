@@ -8,6 +8,8 @@ import 'package:pilah_mobile/features/analytics/presentation/widgets/analytics_c
 import 'package:pilah_mobile/features/beranda/analytics/beranda_analytics.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
+import 'package:pilah_mobile/features/authentication/presentation/providers/role_switch_provider.dart';
+import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/login_page.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/domain/entities/nasabah_membership_entity.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/presentation/providers/nasabah_approval_provider.dart';
@@ -330,6 +332,15 @@ class _ShellContent extends ConsumerWidget {
         account is Authenticated ? account.authEntity.email : null;
     final limitedNasabah =
         _isLimitedNasabah(ref.watch(nasabahApprovalProvider));
+    // Peran aktif dan penggantinya ikut ke rail dan drawer. Dibaca di sini,
+    // bukan di dalam widget navigasinya, supaya widget itu tetap murni; dan
+    // koordinatornya hanya disentuh ketika akun memang punya dua peran, jadi
+    // shell satu peran tidak perlu kontainer apa pun.
+    final switchTarget = account is Authenticated
+        ? RoleSwitcher.targetRoleFor(account.authEntity)
+        : null;
+    final roleSwitch =
+        switchTarget == null ? null : ref.watch(roleSwitchProvider);
     final routeInformationProvider =
         GoRouter.of(context).routeInformationProvider;
     return AnimatedBuilder(
@@ -355,6 +366,11 @@ class _ShellContent extends ConsumerWidget {
               ref.watch(setoranSheetProvider),
           profileSelected: currentPath == AppLocations.profile,
           onSelected: onSelected,
+          switchRoleTarget: switchTarget,
+          switchingRole: roleSwitch?.busy ?? false,
+          onSwitchRole: roleSwitch == null || switchTarget == null
+              ? null
+              : () => roleSwitch.switchTo(switchTarget),
         );
         if (form.isOverlay) {
           return Scaffold(

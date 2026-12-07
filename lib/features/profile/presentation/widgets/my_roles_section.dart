@@ -158,6 +158,14 @@ class _RoleOffer extends StatelessWidget {
         children: [
           const Divider(height: 1, color: AppColors.border),
           const SizedBox(height: AppSpacing.lg),
+          // "Tambah peran" so this half is not read as another way to switch:
+          // it registers for a role the account does not have yet.
+          Text('Tambah peran',
+              style: AppTextStyle.small.copyWith(
+                color: AppColors.black,
+                fontWeight: AppFontWeight.semibold,
+              )),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             description,
             style: AppTextStyle.small.copyWith(

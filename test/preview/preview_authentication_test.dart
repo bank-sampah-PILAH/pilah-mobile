@@ -23,6 +23,10 @@ void main() {
     expect(container.read(authenticationProvider), isA<Authenticated>());
     expect((container.read(authenticationProvider) as Authenticated).authEntity,
         PreviewAuthenticationSession.auth);
+    // The preview account holds one role, so its session answers the restore's
+    // role question without ever showing the picker.
+    expect(
+        await PreviewAuthenticationSession().isActiveRoleConfirmed(), isTrue);
 
     await container.read(authenticationProvider.notifier).refreshUser();
     await container.read(authenticationProvider.notifier).logout();

@@ -86,7 +86,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Pindah Role ke Nasabah'));
+      await tester.tap(find.text('Ganti ke Nasabah'));
       await tester.pumpAndSettle();
 
       expect(requested, 'nasabah');
@@ -96,7 +96,7 @@ void main() {
     testWidgets('a single-role Pengurus is offered no switch', (tester) async {
       await open(tester, authNotifierIn(Authenticated(authEntity: testAuth())));
 
-      expect(find.textContaining('Pindah Role'), findsNothing);
+      expect(find.textContaining('Ganti ke'), findsNothing);
     });
   });
 

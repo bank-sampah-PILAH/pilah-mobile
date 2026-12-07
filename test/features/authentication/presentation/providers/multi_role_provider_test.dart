@@ -106,19 +106,62 @@ void main() {
     }
   });
 
-  test('Google login and session restore also gate multi-role accounts',
-      () async {
+  test('Google login gates a multi-role account too', () async {
     final auth = account(roles: ['pengelola', 'nasabah']);
     when(() => google.execute('google-token'))
         .thenAnswer((_) async => Right(GoogleSession(auth)));
     await notifier.loginWithGoogle('google-token');
     expect(
         container.read(authenticationProvider), isA<RoleSelectionRequired>());
-    when(() => useCases.hasSession()).thenAnswer((_) async => true);
-    when(() => useCases.getMe()).thenAnswer((_) async => Right(auth));
-    await notifier.checkSession();
-    expect(
-        container.read(authenticationProvider), isA<RoleSelectionRequired>());
+  });
+
+  /// A restore is not a login. The stored token carries whichever role the
+  /// picker or a switch committed, so re-asking threw a dual-role user back to
+  /// the picker on every browser refresh; what it must still not trust is the
+  /// primary role a login defaulted to.
+  group('session restore', () {
+    setUp(() {
+      when(() => useCases.hasSession()).thenAnswer((_) async => true);
+    });
+
+    test('resumes a role the user confirmed, without asking again', () async {
+      final auth = account(roles: ['pengelola', 'nasabah']);
+      when(() => useCases.getMe()).thenAnswer((_) async => Right(auth));
+      when(() => useCases.isActiveRoleConfirmed())
+          .thenAnswer((_) async => true);
+      await notifier.checkSession();
+      expect(
+          container.read(authenticationProvider),
+          isA<Authenticated>()
+              .having((s) => s.authEntity.role, 'role', 'pengelola'));
+    });
+
+    test('still gates a role the account never chose', () async {
+      final auth = account(roles: ['pengelola', 'nasabah']);
+      when(() => useCases.getMe()).thenAnswer((_) async => Right(auth));
+      when(() => useCases.isActiveRoleConfirmed())
+          .thenAnswer((_) async => false);
+      await notifier.checkSession();
+      expect(
+          container.read(authenticationProvider), isA<RoleSelectionRequired>());
+    });
+
+    test('a single-role account never consults the flag', () async {
+      when(() => useCases.getMe())
+          .thenAnswer((_) async => Right(account(roles: ['pengelola'])));
+      await notifier.checkSession();
+      expect(container.read(authenticationProvider), isA<Authenticated>());
+      verifyNever(() => useCases.isActiveRoleConfirmed());
+    });
+
+    test('an invalid role set fails the restore rather than gating it',
+        () async {
+      when(() => useCases.getMe()).thenAnswer(
+          (_) async => Right(account(role: 'nasabah', roles: ['pengelola'])));
+      await notifier.checkSession();
+      expect(
+          container.read(authenticationProvider), isA<AuthenticationFailure>());
+    });
   });
 
   test('an earlier user refresh cannot bypass a new role selection', () async {

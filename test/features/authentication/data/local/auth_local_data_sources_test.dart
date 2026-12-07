@@ -16,6 +16,7 @@ void main() {
   const request = SaveTokenRequest(
     accessToken: 'access-123',
     refreshToken: 'refresh-456',
+    roleConfirmed: false,
   );
 
   setUp(() {

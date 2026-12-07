@@ -28,7 +28,8 @@ class PendingNotifier extends AuthenticationNotifier {
 
 void main() {
   setUpAll(() => registerFallbackValue(
-        const SaveTokenRequest(accessToken: '', refreshToken: ''),
+        const SaveTokenRequest(
+            accessToken: '', refreshToken: '', roleConfirmed: false),
       ));
 
   test('logout wins over an activation response that arrives later', () async {

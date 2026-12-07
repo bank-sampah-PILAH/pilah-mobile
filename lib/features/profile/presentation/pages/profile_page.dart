@@ -120,6 +120,21 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
       ) !=
       NavigationForm.bottomBar;
 
+  /// Apakah rail sudah memuat kartu peran berlabel, sehingga halaman ini tidak
+  /// perlu mengulanginya.
+  ///
+  /// Hanya `railExtended`. Rail yang diciutkan memang juga memegang kontrolnya,
+  /// tetapi sebagai ikon bertooltip, dan temuan UAT yang melahirkan kartu peran
+  /// justru bahwa pengguna tidak menemukan jalan untuk berganti. Jadi di lebar
+  /// medium kontrol berlabel di halaman ini tetap digambar; yang dihapus hanya
+  /// dua kontrol berlabel sama yang tampil berdampingan di desktop.
+  bool get _railShowsRoleCard =>
+      NavigationForm.resolve(
+        isWeb: widget.isWeb,
+        width: MediaQuery.sizeOf(context).width,
+      ) ==
+      NavigationForm.railExtended;
+
   double get _gutter => _webShell ? AppSpacing.webGutter : 16;
 
   // Isi form saat dimuat atau terakhir disimpan; pembanding untuk [_dirty].
@@ -894,19 +909,30 @@ class _ProfileViewState extends ConsumerState<_ProfileView>
     );
   }
 
+  /// Kontrol di bawah blok identitas: ganti peran dan keluar, atau keluar
+  /// saja.
+  ///
+  /// Rail lebar sudah memegang kartu peran, jadi di desktop halaman ini tidak
+  /// menggambar "Ganti ke ..." untuk kedua kalinya di sebelahnya.
+  Widget _roleActions(Widget logout, double width) {
+    if (_railShowsRoleCard) return logout;
+    if (width >= LayoutBreakpoint.mediumMinWidth) {
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Expanded(child: ConnectedRoleSwitcher()),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(child: logout),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const ConnectedRoleSwitcher(),
+      const SizedBox(height: AppSpacing.md),
+      logout,
+    ]);
+  }
+
   Widget _buildRoleAccountContent(Widget identity, double width) {
     final logout = _buildLogoutButton();
-    final actions = width >= LayoutBreakpoint.mediumMinWidth
-        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Expanded(child: ConnectedRoleSwitcher()),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(child: logout),
-          ])
-        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const ConnectedRoleSwitcher(),
-            const SizedBox(height: AppSpacing.md),
-            logout,
-          ]);
+    final actions = _roleActions(logout, width);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       identity,
       const SizedBox(height: AppSpacing.lg),

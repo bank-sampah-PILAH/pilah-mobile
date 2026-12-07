@@ -96,7 +96,7 @@ void main() {
     expect(find.text('Role saya'), findsOneWidget);
     expect(find.text('Daftar sebagai Nasabah'), findsOneWidget);
     expect(find.text('Jadi Pengurus'), findsNothing);
-    expect(find.text('Pindah Role ke Nasabah'), findsNothing);
+    expect(find.text('Ganti ke Nasabah'), findsNothing);
   });
 
   testWidgets('single-role staff sees it on a wide web window as well',
@@ -127,7 +127,7 @@ void main() {
     expect(find.text('Role saya'), findsOneWidget);
     expect(find.text('Daftar sebagai Nasabah'), findsNothing);
     expect(find.text('Jadi Pengurus'), findsNothing);
-    expect(find.text('Pindah Role ke Nasabah'), findsOneWidget);
+    expect(find.text('Ganti ke Nasabah'), findsOneWidget);
   });
 
   testWidgets('a superadmin has no Role saya section', (tester) async {
@@ -137,8 +137,47 @@ void main() {
     expect(find.text('Role saya'), findsNothing);
   });
 
-  testWidgets(
-      'dual-role desktop actions fill two columns below account identity',
+  /// Lebar, tetapi bukan browser: tanpa rail halaman ini tetap satu-satunya
+  /// tempat kontrolnya, jadi dua kolomnya dipertahankan di sini.
+  testWidgets('dual-role wide actions fill two columns below account identity',
+      (tester) async {
+    const account = AuthEntity(
+        name: 'Siti',
+        email: 'siti@example.test',
+        photoUrl: '',
+        token: 'old',
+        role: 'pengelola',
+        roles: ['pengelola', 'nasabah']);
+    final coordinator = RoleSwitchCoordinator(
+        readSession: () => account,
+        requestRole: (_) => throw StateError('not used'),
+        persistSession: (_, __) async {},
+        resetRoleState: () {},
+        publishSession: (_) {});
+    await openPage(tester,
+        size: const Size(1440, 900),
+        isWeb: false,
+        authNotifier: authNotifierIn(Authenticated(authEntity: account)),
+        extraOverrides: [roleSwitchProvider.overrideWith((_) => coordinator)]);
+    final switchAction = find.widgetWithText(AppButton, 'Ganti ke Nasabah');
+    final logout = find.widgetWithText(AppButton, 'Keluar dari Aplikasi');
+    expect(logout, findsOneWidget);
+    final switchRect = tester.getRect(switchAction);
+    final logoutRect = tester.getRect(logout);
+    expect(switchRect.top,
+        greaterThan(tester.getBottomLeft(find.text('siti@example.test')).dy));
+    expect(switchRect.top, logoutRect.top);
+    expect(switchRect.width, logoutRect.width);
+    expect(switchRect.width, greaterThan(400));
+    expect(logoutRect.left - switchRect.right, AppSpacing.md);
+    expect(tester.takeException(), isNull);
+  });
+
+  /// Rail lebar sudah memuat kartu peran, jadi halaman ini tidak menggambar
+  /// "Ganti ke ..." untuk kedua kalinya di sebelahnya. Yang hilang hanya
+  /// duplikatnya: rail yang diciutkan memegang kontrolnya sebagai ikon, jadi
+  /// di lebar medium kontrol berlabel di halaman ini tetap ada.
+  testWidgets('a wide browser leaves the role card to the rail',
       (tester) async {
     const account = AuthEntity(
         name: 'Siti',
@@ -158,19 +197,39 @@ void main() {
         isWeb: true,
         authNotifier: authNotifierIn(Authenticated(authEntity: account)),
         extraOverrides: [roleSwitchProvider.overrideWith((_) => coordinator)]);
-    final switchAction =
-        find.widgetWithText(AppButton, 'Pindah Role ke Nasabah');
+
+    expect(find.widgetWithText(AppButton, 'Ganti ke Nasabah'), findsNothing);
     final logout = find.widgetWithText(AppButton, 'Keluar dari Aplikasi');
     expect(logout, findsOneWidget);
-    final switchRect = tester.getRect(switchAction);
-    final logoutRect = tester.getRect(logout);
-    expect(switchRect.top,
+    // Still the section's own control, below the identity block.
+    expect(find.text('Role saya'), findsOneWidget);
+    expect(tester.getRect(logout).top,
         greaterThan(tester.getBottomLeft(find.text('siti@example.test')).dy));
-    expect(switchRect.top, logoutRect.top);
-    expect(switchRect.width, logoutRect.width);
-    expect(switchRect.width, greaterThan(400));
-    expect(logoutRect.left - switchRect.right, AppSpacing.md);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a collapsed rail keeps the labelled control on the page',
+      (tester) async {
+    const account = AuthEntity(
+        name: 'Siti',
+        email: 'siti@example.test',
+        photoUrl: '',
+        token: 'old',
+        role: 'pengelola',
+        roles: ['pengelola', 'nasabah']);
+    final coordinator = RoleSwitchCoordinator(
+        readSession: () => account,
+        requestRole: (_) => throw StateError('not used'),
+        persistSession: (_, __) async {},
+        resetRoleState: () {},
+        publishSession: (_) {});
+    await openPage(tester,
+        size: const Size(760, 2400),
+        isWeb: true,
+        authNotifier: authNotifierIn(Authenticated(authEntity: account)),
+        extraOverrides: [roleSwitchProvider.overrideWith((_) => coordinator)]);
+
+    expect(find.widgetWithText(AppButton, 'Ganti ke Nasabah'), findsOneWidget);
   });
 
   for (final web in [true, false]) {
@@ -197,8 +256,7 @@ void main() {
           extraOverrides: [
             roleSwitchProvider.overrideWith((_) => coordinator)
           ]);
-      final switchAction =
-          find.widgetWithText(AppButton, 'Pindah Role ke Nasabah');
+      final switchAction = find.widgetWithText(AppButton, 'Ganti ke Nasabah');
       final logout = find.widgetWithText(AppButton, 'Keluar dari Aplikasi');
       expect(switchAction, findsOneWidget);
       expect(logout, findsOneWidget);

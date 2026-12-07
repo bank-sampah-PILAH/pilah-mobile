@@ -9,6 +9,7 @@ import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_destinations.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_navigation_config.dart';
+import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_transaction_menu.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 
@@ -113,19 +114,49 @@ class RoleNavigationRail extends StatelessWidget {
               color: AppColors.inkSoft,
               fontWeight: AppFontWeight.medium,
             ),
-            trailing: name.isEmpty
+            // Peran aktif dan penggantinya duduk di atas kartu profil: satu
+            // blok konteks di kaki rail, bukan tombol yang terkubur di
+            // halaman Profil (temuan UAT web). Tetap null bila tak ada
+            // keduanya, supaya rail tanpa kaki tidak berubah tata letaknya.
+            trailing: name.isEmpty && !navigation.canSwitchRole
                 ? null
                 : Expanded(
                     child: Align(
                       alignment: Alignment.bottomCenter,
-                      child: _ProfileFooter(
-                        name: name,
-                        email: navigation.profileEmail?.trim() ?? '',
-                        extended: extended,
-                        onTap: navigation.profileSelected
-                            ? null
-                            : navigation.onProfile,
-                        selected: navigation.profileSelected,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Slot `trailing` memberi constraint lebar tak terbatas,
+                          // sama seperti `leading`; kartu peran harus dibatasi
+                          // seperti kartu profil di bawahnya.
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                                maxWidth: _leadingMaxWidth),
+                            child: RoleSwitchNavTile(
+                              activeRole: navigation.role,
+                              targetRole: navigation.switchRoleTarget,
+                              onSwitch: navigation.onSwitchRole,
+                              busy: navigation.switchingRole,
+                              extended: extended,
+                              // Jendela pendek: kartu peran menanggalkan
+                              // baris "Peran aktif" supaya kaki rail tidak
+                              // terpotong. NavigationRail tidak menggulung
+                              // daftar menunya, jadi tinggi di sini memang
+                              // harus ikut diperhitungkan.
+                              showActiveRole: context.hasRoomForRoleCaption,
+                            ),
+                          ),
+                          if (name.isNotEmpty)
+                            _ProfileFooter(
+                              name: name,
+                              email: navigation.profileEmail?.trim() ?? '',
+                              extended: extended,
+                              onTap: navigation.profileSelected
+                                  ? null
+                                  : navigation.onProfile,
+                              selected: navigation.profileSelected,
+                            ),
+                        ],
                       ),
                     ),
                   ),

@@ -53,6 +53,22 @@ enum LayoutBreakpoint {
   /// panel.
   static const double sidePanelWidth = 340;
 
+  /// Tinggi jendela minimum yang masih memuat kaki rail selengkapnya, dalam
+  /// logical pixel.
+  ///
+  /// Hampir seluruh layout PILAH hanya bertanya soal lebar, tetapi rail web
+  /// adalah satu kolom penuh: header bank, daftar menu, kartu peran, lalu
+  /// kartu profil. `NavigationRail` tidak menggulung daftar menunya, jadi
+  /// isinya terpotong begitu jendelanya terlalu pendek, dan kartu peran yang
+  /// baru itulah yang paling akhir ditambahkan ke kolom tersebut.
+  ///
+  /// Diukur, bukan ditebak: rail Pengurus dua peran dengan kartu peran
+  /// lengkap masih muat pada 760 dan mulai terpotong pada 720. Di bawah batas
+  /// ini kartu peran menanggalkan baris "Peran aktif" dan menyisakan
+  /// tombolnya, yang menurunkan kebutuhannya ke sekitar 660 -- cukup untuk
+  /// jendela browser pada layar 768 dan 800 piksel.
+  static const double railRoleCaptionMinHeight = 760;
+
   /// Mengklasifikasikan [width] logical pixel ke dalam satu blok.
   ///
   /// Batas dimiliki oleh blok yang lebih lebar: tepat 600 adalah [medium] dan
@@ -77,4 +93,13 @@ extension LayoutBreakpointContext on BuildContext {
   /// diubah ukurannya; itulah yang dijaga oleh test resize.
   LayoutBreakpoint get layoutBreakpoint =>
       LayoutBreakpoint.fromWidth(MediaQuery.sizeOf(this).width);
+
+  /// Apakah jendela ini cukup tinggi untuk kaki rail selengkapnya.
+  ///
+  /// Lihat [LayoutBreakpoint.railRoleCaptionMinHeight]. Dibaca lewat
+  /// `MediaQuery.sizeOf` seperti [layoutBreakpoint], jadi mengubah ukuran
+  /// jendela ikut membangun ulang rail.
+  bool get hasRoomForRoleCaption =>
+      MediaQuery.sizeOf(this).height >=
+      LayoutBreakpoint.railRoleCaptionMinHeight;
 }
