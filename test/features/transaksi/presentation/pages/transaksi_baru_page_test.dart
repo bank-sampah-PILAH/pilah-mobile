@@ -183,10 +183,20 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> save(WidgetTester tester) async {
+  /// Presses save and, unless [confirm] is false, answers the confirmation
+  /// that a valid form now raises before anything is sent (PIL-566).
+  ///
+  /// The answer is conditional rather than unconditional: a form that fails
+  /// validation never reaches the confirmation, and the tests about that path
+  /// call this helper too.
+  Future<void> save(WidgetTester tester, {bool confirm = true}) async {
     await tester.ensureVisible(find.text('Simpan Transaksi'));
     await tester.tap(find.text('Simpan Transaksi'));
     await pumpToast(tester);
+    if (confirm && find.text('Ya, Simpan').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Ya, Simpan'));
+      await pumpToast(tester);
+    }
   }
 
   test('tutorial progress stays in memory on mobile', () async {
@@ -1396,5 +1406,32 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  group('konfirmasi sebelum menyimpan (PIL-566)', () {
+    void stubCreated() => api.on('POST', '/api/v1/transaksi', status: 201,
+        json: {
+          'id': 't1',
+          'total_nilai': '5000',
+          'saldo_setelah_transaksi': '30000',
+          'items': [{}],
+        });
+
+    testWidgets('a valid form asks before anything is sent', (tester) async {
+      stubCreated();
+      await open(tester);
+      await pickNasabah(tester);
+      await addItem(tester, 'Botol PET');
+
+      await save(tester, confirm: false);
+
+      expect(find.text('Simpan setoran ini?'), findsOneWidget);
+      expect(
+        api.requests.where((r) => r.method == 'POST'),
+        isEmpty,
+        reason: 'nothing may be sent before the pengurus answers',
+      );
+      await settleToasts(tester);
+    });
   });
 }
