@@ -70,8 +70,9 @@ class _DetailNasabahBottomSheetState
     final String jenisKelamin = _orDash(nasabah.jenisKelamin);
     final String tanggalLahir = _orDash(nasabah.tanggalLahir);
     // Optional since PIL-565, so say it was not given rather than draw a dash.
+    // Trimmed like `NasabahAddressField.errorFor`: spaces alone are no address.
     final String address =
-        nasabah.address.isEmpty ? 'Belum diisi' : nasabah.address;
+        nasabah.address.trim().isEmpty ? 'Belum diisi' : nasabah.address;
     final String tanggalDaftar = _orDash(nasabah.tanggalDaftar);
     // Email nasabah berakun menjadi kunci penautan ke akunnya dan tidak dapat
     // diubah pengurus (PIL-288). Tanpa penanda ini, pengurus baru tahu batas
