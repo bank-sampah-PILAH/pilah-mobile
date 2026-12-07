@@ -79,6 +79,18 @@ void main() {
     expect(model.email, 'budi@example.com');
   });
 
+  test('fromJson reads a null alamat as an empty string (PIL-565)', () {
+    // The server may answer `"alamat": null` for a Nasabah who gave none.
+    final model = NasabahModel.fromJson({
+      'id': 'abc',
+      'kode': 'NAS-0001',
+      'nama': 'Budi Santoso',
+      'alamat': null,
+    });
+
+    expect(model.address, '');
+  });
+
   test('fromJson tolerates missing email', () {
     final model = NasabahModel.fromJson({
       'id': 'abc',
