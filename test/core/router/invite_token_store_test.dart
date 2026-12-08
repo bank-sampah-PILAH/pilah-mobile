@@ -62,6 +62,48 @@ void main() {
     expect(await storage.read(key: key), isNull);
   });
 
+  test('a failed account rebind removes the unbound durable copy', () async {
+    final store = InviteTokenStore();
+    await store.accept('accepted-demo', 'Bank Demo');
+    void refuseWrite(String? value) {
+      if (value != null) throw StateError('demo write failure');
+    }
+
+    storage.registerListener(key: key, listener: refuseWrite);
+    addTearDown(
+        () => storage.unregisterListener(key: key, listener: refuseWrite));
+    store.bindAccount('joined-account');
+    await Future<void>.delayed(Duration.zero);
+
+    final recovered = InviteTokenStore();
+    await recovered.restore();
+    expect(recovered.hasToken, isFalse);
+    expect(store.belongsTo('other-account'), isFalse);
+    expect(store.hasToken, isTrue,
+        reason: 'the same account can still redeem now');
+  });
+
+  test('a failed deletion is retried on subsequent cleanup', () async {
+    final store = InviteTokenStore();
+    await store.accept('accepted-demo', 'Bank Demo');
+    var attempts = 0;
+    void refuseFirstDeletion(String? value) {
+      if (value == null && ++attempts == 1)
+        throw StateError('demo delete failure');
+    }
+
+    storage.registerListener(key: key, listener: refuseFirstDeletion);
+    addTearDown(() =>
+        storage.unregisterListener(key: key, listener: refuseFirstDeletion));
+    store.clear();
+    await Future<void>.delayed(Duration.zero);
+    expect(store.hasToken, isFalse);
+    store.clear();
+    await Future<void>.delayed(Duration.zero);
+    expect(attempts, 2);
+    expect(await storage.read(key: key), isNull);
+  });
+
   test('drops corrupt storage without exposing it', () async {
     await storage.write(key: key, value: 'malformed');
     final store = InviteTokenStore();

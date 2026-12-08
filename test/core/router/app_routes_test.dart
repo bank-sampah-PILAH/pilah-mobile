@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pilah_mobile/core/router/invite_token_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +51,17 @@ import '../../support/draft_pencairan_support.dart';
 import '../../support/stub_api.dart';
 
 class _MockAppeal extends Mock implements AppealMembershipUseCase {}
+
+const _otherInviteAccount = AuthEntity(
+  id: 'other-account',
+  name: 'Ayu Demo',
+  email: 'ayu@example.test',
+  photoUrl: '',
+  token: 'demo-session',
+  role: 'pengelola',
+  roles: ['pengelola', 'nasabah'],
+  nextStep: 'complete_profile',
+);
 
 void main() {
   late AppShell shell;
@@ -700,27 +712,124 @@ void main() {
       expect(shell.invites.hasToken, isFalse);
     });
 
-    testWidgets('a fresh launch resumes an explicitly accepted invitation',
+    for (final startupPath in ['/splash', '/invite-registration']) {
+      testWidgets('a fresh launch at $startupPath resumes explicit consent',
+          (tester) async {
+        shell.signedInAs(Unauthenticated());
+        api.on('POST', '/api/v1/invites/preview',
+            json: {'bank_sampah_nama': 'Bank Cempaka'});
+        final messenger = tester.binding.defaultBinaryMessenger;
+        final updates = <Map<Object?, Object?>>[];
+        messenger.setMockMethodCallHandler(SystemChannels.navigation,
+            (call) async {
+          if (call.method == 'routeInformationUpdated') {
+            updates.add(call.arguments as Map<Object?, Object?>);
+          }
+          return null;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(
+            SystemChannels.navigation, null));
+        final router =
+            await boot(tester, initialLocation: '/invite/reload-demo');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Terima undangan'));
+        await tester.pumpAndSettle();
+        expect(router.routerDelegate.currentConfiguration.uri.toString(),
+            '/invite-registration');
+
+        expect(updates.last['uri'], '/invite-registration');
+        expect(updates.last['replace'], isTrue);
+        expect(
+            updates.last['state'].toString(), isNot(contains('reload-demo')));
+
+        await di.unregister<InviteTokenStore>();
+        di.registerSingleton(InviteTokenStore());
+        shell.auth.restoredState = Unauthenticated();
+        shell.signedInAs(AuthenticationInitial());
+        await visit(tester, router, startupPath);
+
+        expect(find.text('Bank Cempaka'), findsOneWidget);
+        expect(router.routerDelegate.currentConfiguration.uri.toString(),
+            '/invite-registration');
+        expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
+      });
+    }
+
+    for (final (restored, destination) in [
+      (Unauthenticated(), '/login'),
+      (Authenticated(authEntity: _otherInviteAccount), '/complete-profile'),
+      (RoleSelectionRequired(authEntity: _otherInviteAccount), '/select-role'),
+    ]) {
+      testWidgets('cold $destination cannot claim another account’s invite',
+          (tester) async {
+        await shell.invites.accept('accepted-demo', 'Bank Cempaka',
+            accountId: 'original-account');
+        await di.unregister<InviteTokenStore>();
+        final store = InviteTokenStore();
+        di.registerSingleton(store);
+        shell.auth.restoredState = restored;
+        final router =
+            await boot(tester, initialLocation: '/invite-registration');
+        await tester.pumpAndSettle();
+
+        expect(
+            router.routerDelegate.currentConfiguration.uri.path, destination);
+        expect(find.textContaining('Bank Cempaka'), findsNothing);
+        expect(store.hasToken, isFalse);
+        expect(api.requests.where((r) => r.path.endsWith('/invites/accept')),
+            isEmpty);
+      });
+    }
+
+    for (final (state, destination) in [
+      (Unauthenticated(), '/login'),
+      (Authenticated(authEntity: _otherInviteAccount), '/complete-profile'),
+    ]) {
+      testWidgets(
+          'account changes in the live flow clear earlier consent ($destination)',
+          (tester) async {
+        shell.signedInAsRole('pengelola', step: 'complete_profile');
+        final router = await boot(tester);
+        await shell.invites
+            .accept('accepted-demo', 'Bank Cempaka', accountId: 'u1');
+        await visit(tester, router, '/complete-profile');
+        expect(find.textContaining('Bank Cempaka'), findsOneWidget);
+
+        shell.signedInAs(state);
+        await visit(tester, router, '/complete-profile');
+        expect(
+            router.routerDelegate.currentConfiguration.uri.path, destination);
+        expect(find.textContaining('Bank Cempaka'), findsNothing);
+        expect(shell.invites.hasToken, isFalse);
+      });
+    }
+
+    testWidgets('an account change while saving invalidates the decision',
         (tester) async {
+      const storage = FlutterSecureStorage();
+      const key = 'pilah.accepted_invite';
       shell.signedInAs(Unauthenticated());
       api.on('POST', '/api/v1/invites/preview',
           json: {'bank_sampah_nama': 'Bank Cempaka'});
-      final router = await boot(tester, initialLocation: '/invite/reload-demo');
+      final router =
+          await boot(tester, initialLocation: '/invite/account-change');
       await tester.pumpAndSettle();
+      void switchAccount(String? value) {
+        if (value != null) shell.signedInAsRole('pengelola');
+      }
+
+      storage.registerListener(key: key, listener: switchAccount);
+      addTearDown(
+          () => storage.unregisterListener(key: key, listener: switchAccount));
       await tester.tap(find.text('Terima undangan'));
       await tester.pumpAndSettle();
-      expect(router.routerDelegate.currentConfiguration.uri.toString(),
-          '/invite-registration');
 
-      await di.unregister<InviteTokenStore>();
-      di.registerSingleton(InviteTokenStore());
-      shell.auth.restoredState = Unauthenticated();
-      shell.signedInAs(AuthenticationInitial());
-      await visit(tester, router, '/splash');
-
-      expect(find.text('Bank Cempaka'), findsOneWidget);
-      expect(router.routerDelegate.currentConfiguration.uri.toString(),
-          '/invite-registration');
+      expect(find.text('Persetujuan belum tersimpan. Silakan coba lagi.'),
+          findsOneWidget);
+      expect(router.routerDelegate.currentConfiguration.uri.path,
+          '/invite/account-change');
+      expect(shell.invites.hasToken, isFalse);
+      expect(await storage.read(key: key), isNull);
       expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
     });
 
@@ -940,7 +1049,7 @@ void main() {
       api.on('POST', '/api/v1/invites/preview',
           json: {'bank_sampah_nama': 'Bank Cempaka'});
 
-      await boot(tester, initialLocation: '/invite/cold-start-token');
+      await boot(tester, initialLocation: '/invite?token=cold-start-token');
       await tester.pumpAndSettle();
 
       expect(shell.auth.calls, ['checkSession']);
