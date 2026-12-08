@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:pilah_mobile/core/router/invite_token_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:pilah_mobile/features/bank_sampah_approval/domain/entities/nasabah_membership_entity.dart';
@@ -54,6 +56,7 @@ void main() {
   late StubApi api;
 
   setUp(() async {
+    FlutterSecureStorage.setMockInitialValues({});
     api = StubApi();
     shell = AppShell(api);
     await shell.registerDi();
@@ -645,6 +648,30 @@ void main() {
       expect(find.byType(CompleteProfileScreen), findsOneWidget);
       expect(find.textContaining('Bank Cempaka'), findsOneWidget);
       expect(find.text('Simpan & Masuk Dashboard'), findsOneWidget);
+      expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
+    });
+
+    testWidgets('a fresh launch resumes an explicitly accepted invitation',
+        (tester) async {
+      shell.signedInAs(Unauthenticated());
+      api.on('POST', '/api/v1/invites/preview',
+          json: {'bank_sampah_nama': 'Bank Cempaka'});
+      final router = await boot(tester, initialLocation: '/invite/reload-demo');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Terima undangan'));
+      await tester.pumpAndSettle();
+      expect(router.routerDelegate.currentConfiguration.uri.toString(),
+          '/invite-registration');
+
+      await di.unregister<InviteTokenStore>();
+      di.registerSingleton(InviteTokenStore());
+      shell.auth.restoredState = Unauthenticated();
+      shell.signedInAs(AuthenticationInitial());
+      await visit(tester, router, '/splash');
+
+      expect(find.text('Bank Cempaka'), findsOneWidget);
+      expect(router.routerDelegate.currentConfiguration.uri.toString(),
+          '/invite-registration');
       expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
     });
 
