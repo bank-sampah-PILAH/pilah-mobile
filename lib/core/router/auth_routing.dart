@@ -77,12 +77,14 @@ const _publicPaths = {
   '/login',
   '/choose-role',
   '/forgot_password',
-  '/invite',
   inviteRegistrationLocation,
 };
 
+bool isInviteDecisionPath(String path) =>
+    path == '/invite' || path.startsWith('/invite/');
+
 bool _isPublicPath(String path) =>
-    _publicPaths.contains(path) || path.startsWith('/invite/');
+    _publicPaths.contains(path) || isInviteDecisionPath(path);
 
 /// Sends a cold start that landed straight on a protected path to the splash.
 ///
@@ -130,8 +132,8 @@ String locationAfterRestore({required String target, String? from}) {
 /// user should land on. Shared by the splash (session restore) and login flows
 /// so onboarding routing stays consistent.
 ///
-/// [hasPendingInvite] reports whether an invite token was captured from a deep
-/// link and is still waiting to be redeemed. [role] gates invite routing to
+/// [hasPendingInvite] reports whether an explicitly accepted invitation
+/// is still waiting to be redeemed. [role] gates invite routing to
 /// the role accepted by the backend.
 String locationForAuthStep(
   String? step, {

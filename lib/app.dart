@@ -24,6 +24,8 @@ import 'package:pilah_mobile/services/di.dart';
 import 'core/router/app_router_config.dart';
 
 String browserTitleForPath(String path) {
+  if (isInviteDecisionPath(path)) return 'PILAH | Undangan';
+  if (path == inviteRegistrationLocation) return 'PILAH | Daftar Akun';
   final words = path
       .split('/')
       .where((segment) => segment.isNotEmpty)

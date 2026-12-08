@@ -103,7 +103,7 @@ class AppRouterConfig {
       }
 
       final store = di<InviteTokenStore>();
-      if (path == '/invite' || path.startsWith('/invite/')) {
+      if (isInviteDecisionPath(path)) {
         store.clear();
         return null;
       }
@@ -112,17 +112,17 @@ class AppRouterConfig {
         store.clear();
       }
 
+      final accountState = ProviderScope.containerOf(context, listen: false)
+          .read(authenticationProvider);
       final restore = sessionRestoreRedirect(
-        sessionChecked: ProviderScope.containerOf(context, listen: false)
-            .read(authenticationProvider) is! AuthenticationInitial,
+        sessionChecked: accountState is! AuthenticationInitial,
         path: path,
         query: state.uri.query,
       );
       if (restore != null) return restore;
 
       final signedOut = signedOutRedirect(
-        signedOut: ProviderScope.containerOf(context, listen: false)
-            .read(authenticationProvider) is Unauthenticated,
+        signedOut: accountState is Unauthenticated,
         path: path,
       );
       if (signedOut != null) {
@@ -130,32 +130,7 @@ class AppRouterConfig {
         return signedOut;
       }
 
-      final accountState = ProviderScope.containerOf(context, listen: false)
-          .read(authenticationProvider);
-      if (accountState is RoleSelectionRequired) {
-        return path == ActiveRoleSelectionPage.route
-            ? null
-            : ActiveRoleSelectionPage.route;
-      }
-      if (path == ActiveRoleSelectionPage.route &&
-          accountState is Authenticated) {
-        return locationForAuthStep(
-          accountState.authEntity.nextStep,
-          role: accountState.authEntity.role,
-          hasPendingInvite: di<InviteTokenStore>().hasToken,
-        );
-      }
-
-      if (!store.hasToken) return _roleRedirect(context, path);
-
-      if (accountState is! Authenticated) return null;
-
-      final target = resolvePendingInvite(
-        step: accountState.authEntity.nextStep,
-        role: accountState.authEntity.role,
-      );
-      if (target == null || target == path) return _roleRedirect(context, path);
-      return target;
+      return _accountRedirect(context, path, accountState);
     },
     routes: <RouteBase>[
       GoRoute(
@@ -550,6 +525,23 @@ class AppRouterConfig {
   static String? currentPath() {
     final shown = _router.routerDelegate.currentConfiguration;
     return shown.isEmpty ? null : shown.fullPath;
+  }
+
+  static String? _accountRedirect(
+      BuildContext context, String path, AuthenticationStates state) {
+    if (state is RoleSelectionRequired &&
+        path != ActiveRoleSelectionPage.route) {
+      return ActiveRoleSelectionPage.route;
+    }
+    if (state is! Authenticated) return null;
+
+    final user = state.authEntity;
+    final target = resolvePendingInvite(step: user.nextStep, role: user.role);
+    if (path == ActiveRoleSelectionPage.route) {
+      return target ?? locationForAuthStep(user.nextStep, role: user.role);
+    }
+    if (target != null && target != path) return target;
+    return _roleRedirect(context, path);
   }
 
   static String? _roleRedirect(BuildContext context, String path) {
