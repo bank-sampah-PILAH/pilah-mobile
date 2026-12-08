@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -82,36 +83,48 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
   void _leave(String location) =>
       Router.neglect(context, () => context.go(location));
 
-  Widget _failure(AuthenticationStates auth) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            container: true,
-            headingLevel: 1,
-            liveRegion: true,
-            child: Text('Undangan tidak dapat dibuka.',
-                style: AppTextStyle.headline1),
+  Widget _failure(AuthenticationStates auth, Object? error) {
+    final status = error is DioException ? error.response?.statusCode : null;
+    final invalid = widget.token.isEmpty || status == 400;
+    final retryable =
+        !invalid && (status == null || status == 429 || status >= 500);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          container: true,
+          headingLevel: 1,
+          liveRegion: true,
+          child: Text(
+            invalid
+                ? 'Tautan undangan tidak valid atau sudah kedaluwarsa.'
+                : 'Undangan tidak dapat dibuka.',
+            style: AppTextStyle.headline1,
           ),
-          const SizedBox(height: AppSpacing.lg),
-          const Text('Periksa koneksi Anda atau minta tautan undangan baru.'),
-          const SizedBox(height: AppSpacing.xl),
-          if (_preview != null) ...[
-            AppButton(
-              label: 'Coba lagi',
-              onPressed: () => setState(() {
-                _preview = _loadPreview();
-              }),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Text(retryable
+            ? 'Periksa koneksi Anda atau coba lagi sebentar lagi.'
+            : 'Minta tautan undangan baru kepada pengirim.'),
+        const SizedBox(height: AppSpacing.xl),
+        if (retryable) ...[
           AppButton(
-            label: 'Kembali',
-            variant: AppButtonVariant.neutral,
-            onPressed: () => _leave(_destination(auth, accepted: false)),
+            label: 'Coba lagi',
+            onPressed: () => setState(() {
+              _preview = _loadPreview();
+            }),
           ),
+          const SizedBox(height: AppSpacing.sm),
         ],
-      );
+        AppButton(
+          label: 'Kembali',
+          variant: AppButtonVariant.neutral,
+          onPressed: () => _leave(_destination(auth, accepted: false)),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -130,7 +143,9 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
             );
           }
           final bankName = snapshot.data;
-          return bankName == null ? _failure(auth) : _decision(auth, bankName);
+          return bankName == null
+              ? _failure(auth, snapshot.error)
+              : _decision(auth, bankName);
         },
       ),
     );
