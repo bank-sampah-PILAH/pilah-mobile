@@ -67,7 +67,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final router = AppRouterConfig.getRouter();
-    if (initialLocation != null) router.go(initialLocation);
+    router.go(initialLocation ?? '/login');
     await tester
         .pumpWidget(shell.wrap(MaterialApp.router(routerConfig: router)));
     await tester.pump();
@@ -384,16 +384,22 @@ void main() {
 
     testWidgets('a warm browser invite waits for an explicit decision',
         (tester) async {
+      final semantics = tester.ensureSemantics();
+      addTearDown(semantics.dispose);
       stubDashboard();
       api.on('POST', '/api/v1/invites/preview',
           json: {'bank_sampah_nama': 'Bank Cempaka'});
       api.on('POST', '/api/v1/invites/accept',
           json: {'next_step': 'dashboard', 'nama': 'Bank Cempaka'});
-      final router = await boot(tester);
+      final router = await boot(tester, initialLocation: '/dashboard');
+      await tester.pumpAndSettle();
 
       await visit(tester, router, '/invite/web-token-9?bank=Nama Palsu');
 
-      expect(find.text('Bank Cempaka'), findsOneWidget);
+      final bankHeading =
+          tester.getSemantics(find.text('Bank Cempaka')).getSemanticsData();
+      expect(bankHeading.label, 'Bank Cempaka');
+      expect(bankHeading.headingLevel, 1);
       expect(find.text('Nama Palsu'), findsNothing);
       expect(find.text('Lanjutkan dengan akun yang sedang Anda gunakan.'),
           findsOneWidget);
@@ -608,6 +614,10 @@ void main() {
       expect(find.text('Masuk dengan Email'), findsNothing);
       expect(shell.invites.token, 'abc');
 
+      shell.signedInAs(AuthenticationLoading());
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
       shell.signedInAs(GoogleRegistrationPending(
         registration: GoogleRegistrationRequired(
           registrationToken: 'registration-token',
@@ -685,6 +695,81 @@ void main() {
       expect(shell.invites.hasToken, isFalse);
       expect(api.requests.map((r) => r.path),
           List.filled(2, '/api/v1/invites/preview'));
+    });
+
+    testWidgets('leaving registration cancels the accepted invite',
+        (tester) async {
+      shell.signedInAs(Unauthenticated());
+      api.on('POST', '/api/v1/invites/preview',
+          json: {'bank_sampah_nama': 'Bank Cempaka'});
+      final router = await boot(tester);
+      await visit(tester, router, '/invite/token-for-cancel');
+      await tester.tap(find.text('Terima undangan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Batalkan pendaftaran'));
+      await tester.pumpAndSettle();
+
+      expect(shell.invites.hasToken, isFalse);
+      await visit(tester, router, '/invite-registration');
+      expect(find.text('Masuk dengan Email'), findsOneWidget);
+      expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
+    });
+
+    testWidgets('a missing token never sends a preview request',
+        (tester) async {
+      shell.signedInAs(Unauthenticated());
+      final router = await boot(tester);
+      await visit(tester, router, '/invite?token=%20');
+      expect(find.text('Undangan tidak dapat dibuka.'), findsOneWidget);
+      expect(find.text('Coba lagi'), findsNothing);
+      expect(find.text('Terima undangan'), findsNothing);
+      await tester.tap(find.text('Kembali'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(api.requests, isEmpty);
+    });
+
+    for (final (status, payload) in <(int, Object)>[
+      (400, {'error': 'Tautan undangan sudah kedaluwarsa'}),
+      (200, {'bank_sampah_nama': ' '}),
+      (200, {'nama': 'Nama palsu'}),
+    ]) {
+      testWidgets('invalid preview ($status, $payload) offers no decision',
+          (tester) async {
+        shell.signedInAs(Unauthenticated());
+        api.on('POST', '/api/v1/invites/preview',
+            status: status, json: payload);
+        final router = await boot(tester);
+        await visit(tester, router, '/invite/bad-token');
+        expect(find.text('Undangan tidak dapat dibuka.'), findsOneWidget);
+        expect(find.text('Terima undangan'), findsNothing);
+        expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
+        expect(shell.invites.hasToken, isFalse);
+      });
+    }
+
+    testWidgets(
+        'an account still choosing a session role sees the decision first',
+        (tester) async {
+      const user = AuthEntity(
+          name: 'Ayu Demo',
+          email: 'ayu@example.test',
+          photoUrl: '',
+          token: 'demo-session',
+          role: 'pengelola',
+          roles: ['pengelola', 'nasabah']);
+      shell.signedInAs(RoleSelectionRequired(authEntity: user));
+      api.on('POST', '/api/v1/invites/preview',
+          json: {'bank_sampah_nama': 'Bank Cempaka'});
+      final router = await boot(tester, initialLocation: '/invite/role-token');
+      await tester.pumpAndSettle();
+      expect(find.text('Lanjutkan dengan akun yang sedang Anda gunakan.'),
+          findsOneWidget);
+      await tester.tap(find.text('Terima undangan'));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/select-role');
+      expect(shell.invites.token, 'role-token');
+      expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
     });
 
     testWidgets('a cold invite restores the saved account before the choice',
