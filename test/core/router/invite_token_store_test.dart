@@ -88,8 +88,9 @@ void main() {
     await store.accept('accepted-demo', 'Bank Demo');
     var attempts = 0;
     void refuseFirstDeletion(String? value) {
-      if (value == null && ++attempts == 1)
+      if (value == null && ++attempts == 1) {
         throw StateError('demo delete failure');
+      }
     }
 
     storage.registerListener(key: key, listener: refuseFirstDeletion);
