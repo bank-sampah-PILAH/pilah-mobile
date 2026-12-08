@@ -664,6 +664,27 @@ void main() {
           List.filled(3, '/api/v1/invites/preview'));
     });
 
+    testWidgets('a failed preview can be retried without accepting it',
+        (tester) async {
+      shell.signedInAs(Unauthenticated());
+      api.fail('POST', '/api/v1/invites/preview');
+      final router = await boot(tester);
+      await visit(tester, router, '/invite/preview-retry');
+      expect(find.text('Undangan tidak dapat dibuka.'), findsOneWidget);
+      expect(find.text('Terima undangan'), findsNothing);
+      expect(shell.invites.hasToken, isFalse);
+
+      api.on('POST', '/api/v1/invites/preview',
+          json: {'bank_sampah_nama': 'Bank Cempaka'});
+      await tester.tap(find.text('Coba lagi'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bank Cempaka'), findsOneWidget);
+      expect(shell.invites.hasToken, isFalse);
+      expect(api.requests.map((r) => r.path),
+          List.filled(2, '/api/v1/invites/preview'));
+    });
+
     testWidgets('a cold invite restores the saved account before the choice',
         (tester) async {
       shell.auth.restoredState = Authenticated(
