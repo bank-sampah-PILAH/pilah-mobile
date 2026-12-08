@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -51,6 +53,14 @@ import '../../support/draft_pencairan_support.dart';
 import '../../support/stub_api.dart';
 
 class _MockAppeal extends Mock implements AppealMembershipUseCase {}
+
+class _SavingInviteStore extends InviteTokenStore {
+  final pending = Completer<bool>();
+
+  @override
+  Future<bool> accept(String token, String bankName, {String? accountId}) =>
+      pending.future;
+}
 
 const _otherInviteAccount = AuthEntity(
   id: 'other-account',
@@ -803,6 +813,41 @@ void main() {
         expect(shell.invites.hasToken, isFalse);
       });
     }
+
+    testWidgets('a signed-out visit cannot continue another account’s consent',
+        (tester) async {
+      shell.signedInAs(Unauthenticated());
+      final router = await boot(tester);
+      await shell.invites.accept('accepted-demo', 'Bank Cempaka',
+          accountId: 'original-account');
+      await visit(tester, router, '/invite-registration');
+
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/login');
+      expect(find.text('Bank Cempaka'), findsNothing);
+      expect(shell.invites.hasToken, isFalse);
+    });
+
+    testWidgets('a late persistence result cannot reopen an exited decision',
+        (tester) async {
+      await di.unregister<InviteTokenStore>();
+      final store = _SavingInviteStore();
+      di.registerSingleton<InviteTokenStore>(store);
+      shell.signedInAs(Unauthenticated());
+      api.on('POST', '/api/v1/invites/preview',
+          json: {'bank_sampah_nama': 'Bank Cempaka'});
+      final router = await boot(tester, initialLocation: '/invite/slow-save');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Terima undangan'));
+      await tester.pump();
+
+      await visit(tester, router, '/forgot_password');
+      store.pending.complete(true);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ForgotPasswordPage), findsOneWidget);
+      expect(store.hasToken, isFalse);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('an account change while saving invalidates the decision',
         (tester) async {
