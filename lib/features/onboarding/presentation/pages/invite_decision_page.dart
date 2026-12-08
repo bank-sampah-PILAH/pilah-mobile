@@ -6,6 +6,7 @@ import 'package:pilah_mobile/core/router/invite_token_store.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
+import 'package:pilah_mobile/features/authentication/presentation/pages/active_role_selection_page.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/login_page.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
@@ -26,16 +27,31 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
   late final _preview =
       di<OnboardingRemoteDataSource>().previewInvite(widget.token);
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          ref.read(authenticationProvider) is AuthenticationInitial) {
+        ref.read(authenticationProvider.notifier).checkSession();
+      }
+    });
+  }
+
+  String _destination(AuthenticationStates auth, {required bool accepted}) =>
+      switch (auth) {
+        Authenticated(:final authEntity) => locationForAuthStep(
+            authEntity.nextStep,
+            hasPendingInvite: accepted,
+            role: authEntity.role,
+          ),
+        RoleSelectionRequired() => ActiveRoleSelectionPage.route,
+        _ => accepted ? inviteRegistrationLocation : LoginPage.route,
+      };
+
   void _continue(AuthenticationStates auth, String bankName) {
     di<InviteTokenStore>().save(widget.token, bankName: bankName);
-    final location = auth is Authenticated
-        ? locationForAuthStep(
-            auth.authEntity.nextStep,
-            hasPendingInvite: true,
-            role: auth.authEntity.role,
-          )
-        : inviteRegistrationLocation;
-    _leave(location);
+    _leave(_destination(auth, accepted: true));
   }
 
   void _leave(String location) =>
@@ -44,12 +60,14 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authenticationProvider);
+    final restoring =
+        auth is AuthenticationInitial || auth is AuthenticationLoading;
     return InvitePanel(
       child: FutureBuilder<String>(
         future: _preview,
         builder: (context, snapshot) {
           final bankName = snapshot.data;
-          if (bankName == null) {
+          if (bankName == null || restoring) {
             return snapshot.hasError
                 ? const Text('Undangan tidak dapat dibuka.')
                 : const Center(
@@ -68,7 +86,7 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
                 child: Text(bankName, style: AppTextStyle.headline1),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text(auth is Authenticated
+              Text(auth is Authenticated || auth is RoleSelectionRequired
                   ? 'Lanjutkan dengan akun yang sedang Anda gunakan.'
                   : 'Anda akan melanjutkan pendaftaran atau masuk dengan Google.'),
               const SizedBox(height: AppSpacing.xl),
@@ -80,9 +98,7 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
               AppButton(
                 label: 'Tolak undangan',
                 variant: AppButtonVariant.neutral,
-                onPressed: () => _leave(auth is Authenticated
-                    ? locationForAuthStep(auth.authEntity.nextStep)
-                    : LoginPage.route),
+                onPressed: () => _leave(_destination(auth, accepted: false)),
               ),
             ],
           );
