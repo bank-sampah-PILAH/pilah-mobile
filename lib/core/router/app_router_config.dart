@@ -69,6 +69,13 @@ class _AuthStateListenable extends ChangeNotifier {
 
 class AppRouterConfig {
   static final _AuthStateListenable _authStateChanges = _AuthStateListenable();
+  static const _inviteFlowPaths = {
+    inviteRegistrationLocation,
+    RoleSelectionPage.route,
+    ActiveRoleSelectionPage.route,
+    completeProfileLocation,
+    inviteProcessingLocation,
+  };
 
   static Listenable get authStateRefreshListenable => _authStateChanges;
 
@@ -89,11 +96,20 @@ class AppRouterConfig {
     navigatorKey: rootNavigatorKey,
     redirect: (context, state) {
       final path = state.uri.path;
-      if (path == '/invite' || path.startsWith('/invite/')) return null;
-      // Registration must be able to open these without a session or redeeming an invite.
+      // The agreement pages are part of registration, not an exit from it.
       if (path == LegalInformationPage.route ||
           LegalDocument.values.any((document) => document.path == path)) {
         return null;
+      }
+
+      final store = di<InviteTokenStore>();
+      if (path == '/invite' || path.startsWith('/invite/')) {
+        store.clear();
+        return null;
+      }
+      if (store.bankName != null && !_inviteFlowPaths.contains(path)) {
+        // Back, ordinary login, or a different onboarding path abandons consent.
+        store.clear();
       }
 
       final restore = sessionRestoreRedirect(
@@ -109,7 +125,10 @@ class AppRouterConfig {
             .read(authenticationProvider) is Unauthenticated,
         path: path,
       );
-      if (signedOut != null) return signedOut;
+      if (signedOut != null) {
+        store.clear();
+        return signedOut;
+      }
 
       final accountState = ProviderScope.containerOf(context, listen: false)
           .read(authenticationProvider);
@@ -127,7 +146,6 @@ class AppRouterConfig {
         );
       }
 
-      final store = di<InviteTokenStore>();
       if (!store.hasToken) return _roleRedirect(context, path);
 
       if (accountState is! Authenticated) return null;
