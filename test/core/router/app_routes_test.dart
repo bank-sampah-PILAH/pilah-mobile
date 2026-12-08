@@ -635,6 +635,35 @@ void main() {
       expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
     });
 
+    testWidgets('declining does not carry an earlier invite into login',
+        (tester) async {
+      shell.signedInAs(Unauthenticated());
+      api.on('POST', '/api/v1/invites/preview',
+          json: {'bank_sampah_nama': 'Bank Cempaka'});
+      final router = await boot(tester);
+      await visit(tester, router, '/invite/earlier-token');
+      await tester.tap(find.text('Terima undangan'));
+      await tester.pumpAndSettle();
+      expect(shell.invites.token, 'earlier-token');
+
+      await visit(tester, router, '/invite?token=declined-token');
+      await tester.tap(find.text('Tolak undangan'));
+      await tester.pumpAndSettle();
+
+      expect(router.routeInformationProvider.value.uri.path, '/login');
+      expect(shell.invites.hasToken, isFalse);
+      expect(shell.invites.bankName, isNull);
+      await visit(tester, router, '/invite-registration');
+      expect(find.text('Daftar Akun'), findsNothing);
+
+      // Back can reopen a shared link, but it still requires a fresh decision.
+      await visit(tester, router, '/invite?token=declined-token');
+      expect(find.text('Terima undangan'), findsOneWidget);
+      expect(shell.invites.hasToken, isFalse);
+      expect(api.requests.map((r) => r.path),
+          List.filled(3, '/api/v1/invites/preview'));
+    });
+
     testWidgets('a cold invite restores the saved account before the choice',
         (tester) async {
       shell.auth.restoredState = Authenticated(
