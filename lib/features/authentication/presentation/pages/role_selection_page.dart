@@ -22,7 +22,9 @@ import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
 import 'package:pilah_mobile/services/di.dart';
 
 class RoleSelectionPage extends ConsumerStatefulWidget {
-  const RoleSelectionPage({super.key});
+  const RoleSelectionPage({super.key, this.inviteBankName});
+
+  final String? inviteBankName;
 
   static const route = '/choose-role';
 
@@ -77,6 +79,9 @@ class _RoleSelectionPageState extends ConsumerState<RoleSelectionPage> {
     super.initState();
     final state = ref.read(authenticationProvider);
     _registration = _registrationFrom(state);
+    if (_registration != null && widget.inviteBankName != null) {
+      _selectedRole = GoogleRegistrationRole.pengelola;
+    }
     if (_registration == null &&
         state is Authenticated &&
         state.authEntity.nextStep == 'complete_profile') {
@@ -185,17 +190,19 @@ class _RoleSelectionPageState extends ConsumerState<RoleSelectionPage> {
 
     final isLoading = state is GoogleRegistrationSubmitting || _isChangingRole;
     final isBusy = isLoading || _isChangingAccount;
-    final roleOptions = _roleOptions
-        .where((option) => isRoleSupportedOnPlatform(
-              option.value.wireValue,
-              isWeb: kIsWeb,
-            ))
-        .toList();
+    final bankName = widget.inviteBankName;
+    final roleOptions = _roleOptions.where((option) {
+      return bankName == null
+          ? isRoleSupportedOnPlatform(option.value.wireValue, isWeb: kIsWeb)
+          : option.value == GoogleRegistrationRole.pengelola;
+    }).toList();
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: OnboardingFlowLayout(
         title: 'Daftar Akun',
-        subtitle: 'Pilih peran yang sesuai untuk melanjutkan pendaftaran.',
+        subtitle: bankName == null
+            ? 'Pilih peran yang sesuai untuk melanjutkan pendaftaran.'
+            : 'Daftar sebagai Pengurus untuk bergabung dengan $bankName.',
         // The account already exists once a role was saved; leaving it is
         // the profile step's logout, not a Google account switch.
         onExit: isBusy
@@ -276,7 +283,8 @@ class _RoleSelectionPageState extends ConsumerState<RoleSelectionPage> {
 
   Widget _buildRoleOptions(List<_RoleOption> roleOptions, bool isBusy) {
     return LayoutBuilder(builder: (context, constraints) {
-      final paired = constraints.maxWidth >= LayoutBreakpoint.mediumMinWidth &&
+      final paired = roleOptions.length > 1 &&
+          constraints.maxWidth >= LayoutBreakpoint.mediumMinWidth &&
           MediaQuery.textScalerOf(context).scale(16) <= 24;
       Widget roleCard(_RoleOption option) => _RoleCard(
             option: option,

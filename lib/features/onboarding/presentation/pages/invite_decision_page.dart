@@ -3,15 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/core/router/auth_routing.dart';
 import 'package:pilah_mobile/core/router/invite_token_store.dart';
-import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
-import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/login_page.dart';
 import 'package:pilah_mobile/features/authentication/presentation/providers/authentication_provider.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/onboarding/data/datasources/onboarding_remote_data_source.dart';
+import 'package:pilah_mobile/features/onboarding/presentation/widgets/invite_panel.dart';
 import 'package:pilah_mobile/services/di.dart';
 
 class InviteDecisionPage extends ConsumerStatefulWidget {
@@ -27,82 +26,67 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
   late final _preview =
       di<OnboardingRemoteDataSource>().previewInvite(widget.token);
 
-  void _continue(Authenticated auth) {
-    final user = auth.authEntity;
-    di<InviteTokenStore>().save(widget.token);
-    context.replace(locationForAuthStep(
-      user.nextStep,
-      hasPendingInvite: true,
-      role: user.role,
-    ));
+  void _continue(AuthenticationStates auth, String bankName) {
+    di<InviteTokenStore>().save(widget.token, bankName: bankName);
+    final location = auth is Authenticated
+        ? locationForAuthStep(
+            auth.authEntity.nextStep,
+            hasPendingInvite: true,
+            role: auth.authEntity.role,
+          )
+        : inviteRegistrationLocation;
+    _leave(location);
   }
+
+  void _leave(String location) =>
+      Router.neglect(context, () => context.go(location));
 
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authenticationProvider);
-    return Scaffold(
-      backgroundColor: AppColors.surface,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                  maxWidth: LayoutBreakpoint.mediumMinWidth),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: FutureBuilder<String>(
-                    future: _preview,
-                    builder: (context, snapshot) {
-                      final bankName = snapshot.data;
-                      if (bankName == null) {
-                        return snapshot.hasError
-                            ? const Text('Undangan tidak dapat dibuka.')
-                            : const Center(
-                                child: CircularProgressIndicator(
-                                semanticsLabel: 'Memeriksa undangan',
-                              ));
-                      }
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Text('Anda diundang untuk bergabung dengan'),
-                          const SizedBox(height: AppSpacing.xs),
-                          Semantics(
-                            header: true,
-                            child:
-                                Text(bankName, style: AppTextStyle.headline1),
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
-                          const Text(
-                              'Lanjutkan dengan akun yang sedang Anda gunakan.'),
-                          const SizedBox(height: AppSpacing.xl),
-                          AppButton(
-                            label: 'Terima undangan',
-                            onPressed: auth is Authenticated
-                                ? () => _continue(auth)
-                                : null,
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          AppButton(
-                            label: 'Tolak undangan',
-                            variant: AppButtonVariant.neutral,
-                            onPressed: () => context.replace(auth
-                                    is Authenticated
-                                ? locationForAuthStep(auth.authEntity.nextStep)
-                                : LoginPage.route),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
+    return InvitePanel(
+      child: FutureBuilder<String>(
+        future: _preview,
+        builder: (context, snapshot) {
+          final bankName = snapshot.data;
+          if (bankName == null) {
+            return snapshot.hasError
+                ? const Text('Undangan tidak dapat dibuka.')
+                : const Center(
+                    child: CircularProgressIndicator(
+                    semanticsLabel: 'Memeriksa undangan',
+                  ));
+          }
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Anda diundang untuk bergabung dengan'),
+              const SizedBox(height: AppSpacing.xs),
+              Semantics(
+                header: true,
+                child: Text(bankName, style: AppTextStyle.headline1),
               ),
-            ),
-          ),
-        ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(auth is Authenticated
+                  ? 'Lanjutkan dengan akun yang sedang Anda gunakan.'
+                  : 'Anda akan melanjutkan pendaftaran atau masuk dengan Google.'),
+              const SizedBox(height: AppSpacing.xl),
+              AppButton(
+                label: 'Terima undangan',
+                onPressed: () => _continue(auth, bankName),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              AppButton(
+                label: 'Tolak undangan',
+                variant: AppButtonVariant.neutral,
+                onPressed: () => _leave(auth is Authenticated
+                    ? locationForAuthStep(auth.authEntity.nextStep)
+                    : LoginPage.route),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

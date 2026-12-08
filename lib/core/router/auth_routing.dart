@@ -14,6 +14,7 @@ const completeProfileLocation = '/complete-profile';
 /// The invite gate — redeems a token for a user who already has a complete
 /// profile, then routes onward.
 const inviteProcessingLocation = '/invite-processing';
+const inviteRegistrationLocation = '/invite-registration';
 
 const superadminDashboardLocation = '/superadmin-dashboard';
 
@@ -77,6 +78,7 @@ const _publicPaths = {
   '/choose-role',
   '/forgot_password',
   '/invite',
+  inviteRegistrationLocation,
 };
 
 bool _isPublicPath(String path) =>

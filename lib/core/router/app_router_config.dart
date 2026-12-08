@@ -161,13 +161,21 @@ class AppRouterConfig {
         builder: (context, state) => const LoginPage(),
       ),
       GoRoute(
+        path: inviteRegistrationLocation,
+        builder: (context, state) =>
+            LoginPage(inviteBankName: di<InviteTokenStore>().bankName),
+        redirect: (context, state) =>
+            di<InviteTokenStore>().bankName == null ? LoginPage.route : null,
+      ),
+      GoRoute(
         path: ActiveRoleSelectionPage.route,
         builder: (context, state) => const ActiveRoleSelectionPage(),
       ),
       GoRoute(
         path: RoleSelectionPage.route,
         name: RoleSelectionPage.route,
-        builder: (context, state) => const RoleSelectionPage(),
+        builder: (context, state) =>
+            RoleSelectionPage(inviteBankName: di<InviteTokenStore>().bankName),
       ),
       GoRoute(path: '/invite', builder: _inviteDecision),
       GoRoute(path: '/invite/:token', builder: _inviteDecision),
