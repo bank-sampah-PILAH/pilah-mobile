@@ -199,6 +199,10 @@ class _RoleSelectionPageState extends ConsumerState<RoleSelectionPage> {
           ? isRoleSupportedOnPlatform(option.value.wireValue, isWeb: kIsWeb)
           : option.value == GoogleRegistrationRole.pengelola;
     }).toList();
+    // An existing account needs the profile step's logout, not a Google switch.
+    final onExit = account == null
+        ? _changeAccount
+        : () => confirmExitOnboarding(context, title: 'Batal Lengkapi Profil?');
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: OnboardingFlowLayout(
@@ -206,14 +210,7 @@ class _RoleSelectionPageState extends ConsumerState<RoleSelectionPage> {
         subtitle: bankName == null
             ? 'Pilih peran yang sesuai untuk melanjutkan pendaftaran.'
             : 'Daftar sebagai Pengurus untuk bergabung dengan $bankName.',
-        // The account already exists once a role was saved; leaving it is
-        // the profile step's logout, not a Google account switch.
-        onExit: isBusy
-            ? null
-            : account != null
-                ? () => confirmExitOnboarding(context,
-                    title: 'Batal Lengkapi Profil?')
-                : _changeAccount,
+        onExit: isBusy ? null : onExit,
         progress: const OnboardingProgress(currentStep: 0),
         actions: OnboardingActions(
             secondary: account == null ? null : _backToProfile(isBusy),
