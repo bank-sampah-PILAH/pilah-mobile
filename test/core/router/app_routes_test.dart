@@ -895,6 +895,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, '/select-role');
       expect(shell.invites.token, 'role-token');
+      expect(find.text('Bank Cempaka'), findsOneWidget);
       await visit(tester, router, '/complete-profile');
       expect(router.routeInformationProvider.value.uri.path, '/select-role');
 
@@ -933,6 +934,32 @@ void main() {
   });
 
   group('invites for other roles', () {
+    for (final (role, step) in [
+      ('superadmin', 'superadmin_dashboard'),
+      ('nasabah', 'register_nasabah'),
+    ]) {
+      testWidgets('explains why a $role at $step cannot accept',
+          (tester) async {
+        shell.signedInAsRole(role, step: step);
+        api.on('POST', '/api/v1/invites/preview',
+            json: {'bank_sampah_nama': 'Bank Cempaka'});
+        final router = await boot(tester, initialLocation: '/invite/role-demo');
+        await tester.pumpAndSettle();
+
+        expect(find.text('Bank Cempaka'), findsOneWidget);
+        expect(find.textContaining('Akun ini belum dapat menerima undangan'),
+            findsOneWidget);
+        expect(find.text('Terima undangan'), findsNothing);
+        expect(shell.invites.hasToken, isFalse);
+        expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
+
+        await tester.tap(find.text('Kembali'));
+        await tester.pumpAndSettle();
+        expect(router.routerDelegate.currentConfiguration.uri.path,
+            role == 'nasabah' ? '/register-nasabah' : '/superadmin-dashboard');
+      });
+    }
+
     for (final role in ['nasabah', 'superadmin']) {
       testWidgets('are discarded for a $role', (tester) async {
         shell.signedInAsRole(role);
