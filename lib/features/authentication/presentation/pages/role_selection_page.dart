@@ -179,15 +179,18 @@ class _RoleSelectionPageState extends ConsumerState<RoleSelectionPage> {
       _listen(context, state);
     });
     final state = ref.watch(authenticationProvider);
-    final registration = _registration;
-    final account = _account;
-    if (registration == null && account == null) {
+    if (_registration == null && _account == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) context.go(LoginPage.route);
       });
       return const Scaffold(body: SizedBox.shrink());
     }
+    return _buildRegistrationForm(state);
+  }
 
+  Widget _buildRegistrationForm(AuthenticationStates state) {
+    final registration = _registration;
+    final account = _account;
     final isLoading = state is GoogleRegistrationSubmitting || _isChangingRole;
     final isBusy = isLoading || _isChangingAccount;
     final bankName = widget.inviteBankName;
