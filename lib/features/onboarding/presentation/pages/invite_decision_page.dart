@@ -24,7 +24,9 @@ class InviteDecisionPage extends ConsumerStatefulWidget {
 }
 
 class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
-  late final _preview =
+  late Future<String>? _preview = widget.token.isEmpty ? null : _loadPreview();
+
+  Future<String> _loadPreview() =>
       di<OnboardingRemoteDataSource>().previewInvite(widget.token);
 
   @override
@@ -57,6 +59,36 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
   void _leave(String location) =>
       Router.neglect(context, () => context.go(location));
 
+  Widget _failure(AuthenticationStates auth) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            liveRegion: true,
+            child: Text('Undangan tidak dapat dibuka.',
+                style: AppTextStyle.headline1),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          const Text('Periksa koneksi Anda atau minta tautan undangan baru.'),
+          const SizedBox(height: AppSpacing.xl),
+          if (_preview != null) ...[
+            AppButton(
+              label: 'Coba lagi',
+              onPressed: () => setState(() {
+                _preview = _loadPreview();
+              }),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          AppButton(
+            label: 'Kembali',
+            variant: AppButtonVariant.neutral,
+            onPressed: () => _leave(_destination(auth, accepted: false)),
+          ),
+        ],
+      );
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authenticationProvider);
@@ -66,15 +98,15 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
       child: FutureBuilder<String>(
         future: _preview,
         builder: (context, snapshot) {
-          final bankName = snapshot.data;
-          if (bankName == null || restoring) {
-            return snapshot.hasError
-                ? const Text('Undangan tidak dapat dibuka.')
-                : const Center(
-                    child: CircularProgressIndicator(
-                    semanticsLabel: 'Memeriksa undangan',
-                  ));
+          if (restoring ||
+              snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(
+                  semanticsLabel: 'Memeriksa undangan'),
+            );
           }
+          final bankName = snapshot.data;
+          if (bankName == null) return _failure(auth);
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
