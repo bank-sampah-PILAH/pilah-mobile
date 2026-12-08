@@ -384,8 +384,6 @@ void main() {
 
     testWidgets('a warm browser invite waits for an explicit decision',
         (tester) async {
-      final semantics = tester.ensureSemantics();
-      addTearDown(semantics.dispose);
       stubDashboard();
       api.on('POST', '/api/v1/invites/preview',
           json: {'bank_sampah_nama': 'Bank Cempaka'});
@@ -396,8 +394,11 @@ void main() {
 
       await visit(tester, router, '/invite/web-token-9?bank=Nama Palsu');
 
+      final semantics = tester.ensureSemantics();
+      await tester.pump();
       final bankHeading =
           tester.getSemantics(find.text('Bank Cempaka')).getSemanticsData();
+      semantics.dispose();
       expect(bankHeading.label, 'Bank Cempaka');
       expect(bankHeading.headingLevel, 1);
       expect(find.text('Nama Palsu'), findsNothing);

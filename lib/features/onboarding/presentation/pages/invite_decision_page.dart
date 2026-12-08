@@ -64,7 +64,8 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
-            header: true,
+            container: true,
+            headingLevel: 1,
             liveRegion: true,
             child: Text('Undangan tidak dapat dibuka.',
                 style: AppTextStyle.headline1),
@@ -114,7 +115,8 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
               const Text('Anda diundang untuk bergabung dengan'),
               const SizedBox(height: AppSpacing.xs),
               Semantics(
-                header: true,
+                container: true,
+                headingLevel: 1,
                 child: Text(bankName, style: AppTextStyle.headline1),
               ),
               const SizedBox(height: AppSpacing.lg),

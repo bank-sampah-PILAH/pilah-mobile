@@ -145,7 +145,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
-            header: true,
+            container: true,
+            headingLevel: 1,
             child: Text('Daftar Akun', style: AppTextStyle.headline1),
           ),
           const SizedBox(height: AppSpacing.lg),
