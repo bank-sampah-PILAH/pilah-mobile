@@ -153,9 +153,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           const Text('Untuk bergabung dengan'),
           Text(bankName, style: AppTextStyle.title1),
           const SizedBox(height: AppSpacing.lg),
-          const Text('Daftar atau masuk ke akun PILAH Anda dengan Google.'),
+          const Text(
+              'Daftar dengan Google, atau masuk dengan akun PILAH Anda.'),
           const SizedBox(height: AppSpacing.xl),
           LoginButton(isLoading: isLoading),
+          const SizedBox(height: AppSpacing.lg),
+          _EmailPasswordLoginForm(
+            isLoading: isLoading,
+            emailController: _emailController,
+            passwordController: _passwordController,
+          ),
           const SizedBox(height: AppSpacing.sm),
           AppButton(
             label: 'Batalkan pendaftaran',

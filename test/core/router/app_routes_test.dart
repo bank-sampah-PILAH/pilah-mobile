@@ -607,7 +607,7 @@ void main() {
       expect(find.text('Bank Cempaka'), findsOneWidget);
       expect(
           find.text(
-              'Anda akan melanjutkan pendaftaran atau masuk dengan Google.'),
+              'Anda akan melanjutkan pendaftaran atau masuk ke akun PILAH.'),
           findsOneWidget);
       await tester.tap(find.text('Terima undangan'));
       await tester.pumpAndSettle();
@@ -620,7 +620,7 @@ void main() {
 
       shell.signedInAs(AuthenticationLoading());
       await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsWidgets);
 
       shell.signedInAs(GoogleRegistrationPending(
         registration: GoogleRegistrationRequired(
@@ -669,6 +669,7 @@ void main() {
           ' demo@example.test ');
       await tester.enterText(
           find.byKey(const ValueKey('login-password-field')), 'demo-password');
+      await tester.pump();
       final submit = find.byKey(const ValueKey('login-email-submit'));
       await tester.tap(submit);
       expect(shell.auth.lastEmail, 'demo@example.test');

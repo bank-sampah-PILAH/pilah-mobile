@@ -145,7 +145,7 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
               const SizedBox(height: AppSpacing.lg),
               Text(auth is Authenticated || auth is RoleSelectionRequired
                   ? 'Lanjutkan dengan akun yang sedang Anda gunakan.'
-                  : 'Anda akan melanjutkan pendaftaran atau masuk dengan Google.'),
+                  : 'Anda akan melanjutkan pendaftaran atau masuk ke akun PILAH.'),
               const SizedBox(height: AppSpacing.xl),
               if (_saveFailed) ...[
                 Semantics(
