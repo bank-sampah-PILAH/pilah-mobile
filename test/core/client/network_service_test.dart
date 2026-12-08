@@ -184,12 +184,13 @@ void main() {
     expect(logs.join('\n'), isNot(contains('do-not-log')));
   });
 
-  test('does not log invitation tokens from preview or acceptance', () async {
+  test('does not log invite tokens or bank names from preview or acceptance',
+      () async {
     const preview = '/api/v1/invites/preview';
     const accept = '/api/v1/invites/accept';
     api.on('POST', preview, json: {'bank_sampah_nama': 'Bank Cempaka'});
     api.on('POST', accept,
-        status: 400, json: {'error': 'Undangan tidak valid'});
+        status: 400, json: {'error': 'Sudah terdaftar di Bank Anggrek'});
     final logs = <String>[];
     void capture(LogEvent event) => logs.add(event.message.toString());
     Logger.addLogListener(capture);
@@ -202,7 +203,10 @@ void main() {
     } finally {
       Logger.removeLogListener(capture);
     }
-    expect(logs.join('\n'), isNot(contains('private-invite-token')));
+    final output = logs.join('\n');
+    expect(output, isNot(contains('private-invite-token')));
+    expect(output, isNot(contains('Bank Cempaka')));
+    expect(output, isNot(contains('Bank Anggrek')));
   });
 
   test('redacts device tokens from request and response logs', () async {
