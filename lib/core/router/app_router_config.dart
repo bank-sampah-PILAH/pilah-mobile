@@ -103,17 +103,31 @@ class AppRouterConfig {
       }
 
       final store = di<InviteTokenStore>();
-      if (isInviteDecisionPath(path)) {
-        store.clear();
-        return null;
-      }
-      if (store.bankName != null && !_inviteFlowPaths.contains(path)) {
-        // Back, ordinary login, or a different onboarding path abandons consent.
-        store.clear();
-      }
-
+      if (isInviteDecisionPath(path) || path == SplashPage.route) return null;
       final accountState = ProviderScope.containerOf(context, listen: false)
           .read(authenticationProvider);
+      if (!_inviteFlowPaths.contains(path)) {
+        // Back, ordinary login, or a different onboarding path abandons consent.
+        store.clear();
+      } else if (accountState is AuthenticationInitial) {
+        return '${SplashPage.route}?from=${Uri.encodeComponent(path)}';
+      }
+
+      final account = switch (accountState) {
+        Authenticated(:final authEntity) ||
+        RoleSelectionRequired(:final authEntity) =>
+          authEntity,
+        _ => null,
+      };
+      if (account != null) {
+        if (store.belongsTo(account.id)) {
+          store.bindAccount(account.id);
+        } else {
+          store.clear();
+        }
+      } else if (accountState is Unauthenticated && store.isBoundToAccount) {
+        store.clear();
+      }
       final restore = sessionRestoreRedirect(
         sessionChecked: accountState is! AuthenticationInitial,
         path: path,
@@ -145,8 +159,12 @@ class AppRouterConfig {
       GoRoute(
         path: SplashPage.route,
         name: SplashPage.route,
-        builder: (context, state) =>
-            SplashPage(from: state.uri.queryParameters['from']),
+        builder: (context, state) => SplashPage(
+          from: state.uri.queryParameters['from'],
+          restoreInvite:
+              _inviteFlowPaths.contains(state.uri.queryParameters['from']) ||
+                  (!kIsWeb && !state.uri.queryParameters.containsKey('from')),
+        ),
       ),
       GoRoute(
         path: LoginPage.route,

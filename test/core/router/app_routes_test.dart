@@ -675,6 +675,55 @@ void main() {
       expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
     });
 
+    testWidgets('a failed keystore write leaves the decision open to retry',
+        (tester) async {
+      const storage = FlutterSecureStorage();
+      const key = 'pilah.accepted_invite';
+      void failWrite(String? value) {
+        if (value != null) throw StateError('demo keystore failure');
+      }
+
+      storage.registerListener(key: key, listener: failWrite);
+      addTearDown(
+          () => storage.unregisterListener(key: key, listener: failWrite));
+      shell.signedInAs(Unauthenticated());
+      api.on('POST', '/api/v1/invites/preview',
+          json: {'bank_sampah_nama': 'Bank Cempaka'});
+      final router =
+          await boot(tester, initialLocation: '/invite/write-failure');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Terima undangan'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Persetujuan belum tersimpan. Silakan coba lagi.'),
+          findsOneWidget);
+      expect(shell.invites.hasToken, isFalse);
+      expect(await storage.read(key: key), isNull);
+
+      storage.unregisterListener(key: key, listener: failWrite);
+      await tester.tap(find.text('Terima undangan'));
+      await tester.pumpAndSettle();
+      expect(router.routerDelegate.currentConfiguration.uri.path,
+          '/invite-registration');
+    });
+
+    testWidgets('unrelated navigation discards consent before a fresh launch',
+        (tester) async {
+      shell.signedInAs(Unauthenticated());
+      api.on('POST', '/api/v1/invites/preview',
+          json: {'bank_sampah_nama': 'Bank Cempaka'});
+      final router = await boot(tester, initialLocation: '/invite/exit-demo');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Terima undangan'));
+      await tester.pumpAndSettle();
+      await visit(tester, router, '/forgot_password');
+
+      expect(shell.invites.hasToken, isFalse);
+      final fresh = InviteTokenStore();
+      await fresh.restore();
+      expect(fresh.hasToken, isFalse);
+    });
+
     testWidgets('declining does not carry an earlier invite into login',
         (tester) async {
       shell.signedInAs(Unauthenticated());

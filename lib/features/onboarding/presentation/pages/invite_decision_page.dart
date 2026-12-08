@@ -25,6 +25,8 @@ class InviteDecisionPage extends ConsumerStatefulWidget {
 
 class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
   late Future<String>? _preview = widget.token.isEmpty ? null : _loadPreview();
+  bool _saving = false;
+  bool _saveFailed = false;
 
   Future<String> _loadPreview() =>
       di<OnboardingRemoteDataSource>().previewInvite(widget.token);
@@ -32,6 +34,7 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
   @override
   void initState() {
     super.initState();
+    di<InviteTokenStore>().clear();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted &&
           ref.read(authenticationProvider) is AuthenticationInitial) {
@@ -51,9 +54,29 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
         _ => accepted ? inviteRegistrationLocation : LoginPage.route,
       };
 
-  void _continue(AuthenticationStates auth, String bankName) {
-    di<InviteTokenStore>().save(widget.token, bankName: bankName);
-    _leave(_destination(auth, accepted: true));
+  Future<void> _continue(AuthenticationStates auth, String bankName) async {
+    setState(() {
+      _saving = true;
+      _saveFailed = false;
+    });
+    final accountId = switch (auth) {
+      Authenticated(:final authEntity) ||
+      RoleSelectionRequired(:final authEntity) =>
+        authEntity.id,
+      _ => null,
+    };
+    final saved = await di<InviteTokenStore>()
+        .accept(widget.token, bankName, accountId: accountId);
+    if (!mounted) return;
+    if (saved && identical(ref.read(authenticationProvider), auth)) {
+      _leave(_destination(auth, accepted: true));
+      return;
+    }
+    if (saved) di<InviteTokenStore>().clear();
+    setState(() {
+      _saving = false;
+      _saveFailed = true;
+    });
   }
 
   void _leave(String location) =>
@@ -124,15 +147,26 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
                   ? 'Lanjutkan dengan akun yang sedang Anda gunakan.'
                   : 'Anda akan melanjutkan pendaftaran atau masuk dengan Google.'),
               const SizedBox(height: AppSpacing.xl),
+              if (_saveFailed) ...[
+                Semantics(
+                  liveRegion: true,
+                  child: const Text(
+                      'Persetujuan belum tersimpan. Silakan coba lagi.'),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
               AppButton(
                 label: 'Terima undangan',
-                onPressed: () => _continue(auth, bankName),
+                isLoading: _saving,
+                onPressed: _saving ? null : () => _continue(auth, bankName),
               ),
               const SizedBox(height: AppSpacing.sm),
               AppButton(
                 label: 'Tolak undangan',
                 variant: AppButtonVariant.neutral,
-                onPressed: () => _leave(_destination(auth, accepted: false)),
+                onPressed: _saving
+                    ? null
+                    : () => _leave(_destination(auth, accepted: false)),
               ),
             ],
           );

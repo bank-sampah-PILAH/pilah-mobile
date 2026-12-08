@@ -16,7 +16,9 @@ import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 
 class SplashPage extends ConsumerStatefulWidget {
-  const SplashPage({super.key, this.from});
+  const SplashPage({super.key, this.from, this.restoreInvite = false});
+
+  final bool restoreInvite;
 
   /// The page a web refresh interrupted, restored once the session is back.
   final String? from;
@@ -45,7 +47,8 @@ class _SplashPageState extends ConsumerState<SplashPage> {
 
     // Restore persisted session after the first frame so Riverpod can notify
     // listeners without mutating provider state during tree construction.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (widget.restoreInvite) await di<InviteTokenStore>().restore();
       if (mounted) ref.read(authenticationProvider.notifier).checkSession();
     });
   }
@@ -58,20 +61,34 @@ class _SplashPageState extends ConsumerState<SplashPage> {
 
     if (state is Authenticated) {
       _navigated = true;
+      final store = di<InviteTokenStore>();
+      if (!store.belongsTo(state.authEntity.id,
+          restoring: widget.restoreInvite)) {
+        store.clear();
+      }
       context.go(locationAfterRestore(
         target: locationForAuthStep(
           state.authEntity.nextStep,
-          hasPendingInvite: di<InviteTokenStore>().hasToken,
+          hasPendingInvite: store.hasToken,
           role: state.authEntity.role,
         ),
         from: widget.from,
       ));
     } else if (state is RoleSelectionRequired) {
       _navigated = true;
+      final store = di<InviteTokenStore>();
+      if (!store.belongsTo(state.authEntity.id,
+          restoring: widget.restoreInvite)) {
+        store.clear();
+      }
       context.go(ActiveRoleSelectionPage.route);
     } else if (state is Unauthenticated || state is AuthenticationFailure) {
       _navigated = true;
-      context.go(LoginPage.route);
+      final store = di<InviteTokenStore>();
+      if (store.isBoundToAccount) store.clear();
+      context.go(store.bankName == null
+          ? LoginPage.route
+          : inviteRegistrationLocation);
     }
   }
 
