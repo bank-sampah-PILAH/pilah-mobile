@@ -802,6 +802,19 @@ void main() {
           List.filled(3, '/api/v1/invites/preview'));
     });
 
+    for (final status in [429, 503]) {
+      testWidgets('a $status preview offers a retry without accepting',
+          (tester) async {
+        shell.signedInAs(Unauthenticated());
+        api.on('POST', '/api/v1/invites/preview', status: status, json: {});
+        final router = await boot(tester);
+        await visit(tester, router, '/invite/retry-demo');
+        expect(find.text('Coba lagi'), findsOneWidget);
+        expect(find.text('Terima undangan'), findsNothing);
+        expect(shell.invites.hasToken, isFalse);
+      });
+    }
+
     testWidgets('a failed preview can be retried without accepting it',
         (tester) async {
       shell.signedInAs(Unauthenticated());
@@ -846,7 +859,8 @@ void main() {
       shell.signedInAs(Unauthenticated());
       final router = await boot(tester);
       await visit(tester, router, '/invite?token=%20');
-      expect(find.text('Undangan tidak dapat dibuka.'), findsOneWidget);
+      expect(find.text('Tautan undangan tidak valid atau sudah kedaluwarsa.'),
+          findsOneWidget);
       expect(find.text('Coba lagi'), findsNothing);
       expect(find.text('Terima undangan'), findsNothing);
       await tester.tap(find.text('Kembali'));
@@ -867,7 +881,12 @@ void main() {
             status: status, json: payload);
         final router = await boot(tester);
         await visit(tester, router, '/invite/bad-token');
-        expect(find.text('Undangan tidak dapat dibuka.'), findsOneWidget);
+        expect(
+            find.text(status == 400
+                ? 'Tautan undangan tidak valid atau sudah kedaluwarsa.'
+                : 'Undangan tidak dapat dibuka.'),
+            findsOneWidget);
+        if (status == 400) expect(find.text('Coba lagi'), findsNothing);
         expect(find.text('Terima undangan'), findsNothing);
         expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
         expect(shell.invites.hasToken, isFalse);
