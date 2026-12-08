@@ -19,7 +19,9 @@ import 'login_page.dart';
 
 class ActiveRoleSelectionPage extends ConsumerStatefulWidget {
   const ActiveRoleSelectionPage(
-      {super.key, @visibleForTesting this.isWebOverride});
+      {super.key, this.inviteBankName, @visibleForTesting this.isWebOverride});
+
+  final String? inviteBankName;
 
   static const route = '/select-role';
 
@@ -80,6 +82,7 @@ class _ActiveRoleSelectionPageState
     ref.listen(authenticationProvider, _onAuthenticationChanged);
     final state = ref.watch(authenticationProvider);
     final busy = state is RoleSelectionRequired && state.isSubmitting;
+    final bankName = widget.inviteBankName;
     final roles = state is RoleSelectionRequired
         ? state.authEntity.ownedRoles.toSet()
         : <String>{};
@@ -104,6 +107,11 @@ class _ActiveRoleSelectionPageState
                   // read as confusing in UAT, so each one names what it does.
                   Text('Masuk sebagai', style: AppTextStyle.headline1),
                   const SizedBox(height: AppSpacing.sm),
+                  if (bankName != null) ...[
+                    const Text('Untuk bergabung dengan'),
+                    Text(bankName, style: AppTextStyle.title1),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
                   Text(ActiveRoleSelectionPage.switchHintFor(
                       isWeb: widget.isWebOverride ?? kIsWeb)),
                   const SizedBox(height: AppSpacing.xl),

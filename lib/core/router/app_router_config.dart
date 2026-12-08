@@ -180,7 +180,8 @@ class AppRouterConfig {
       ),
       GoRoute(
         path: ActiveRoleSelectionPage.route,
-        builder: (context, state) => const ActiveRoleSelectionPage(),
+        builder: (context, state) => ActiveRoleSelectionPage(
+            inviteBankName: di<InviteTokenStore>().bankName),
       ),
       GoRoute(
         path: RoleSelectionPage.route,

@@ -130,48 +130,62 @@ class _InviteDecisionPageState extends ConsumerState<InviteDecisionPage> {
             );
           }
           final bankName = snapshot.data;
-          if (bankName == null) return _failure(auth);
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('Anda diundang untuk bergabung dengan'),
-              const SizedBox(height: AppSpacing.xs),
-              Semantics(
-                container: true,
-                headingLevel: 1,
-                child: Text(bankName, style: AppTextStyle.headline1),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(auth is Authenticated || auth is RoleSelectionRequired
-                  ? 'Lanjutkan dengan akun yang sedang Anda gunakan.'
-                  : 'Anda akan melanjutkan pendaftaran atau masuk ke akun PILAH.'),
-              const SizedBox(height: AppSpacing.xl),
-              if (_saveFailed) ...[
-                Semantics(
-                  liveRegion: true,
-                  child: const Text(
-                      'Persetujuan belum tersimpan. Silakan coba lagi.'),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
-              AppButton(
-                label: 'Terima undangan',
-                isLoading: _saving,
-                onPressed: _saving ? null : () => _continue(auth, bankName),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              AppButton(
-                label: 'Tolak undangan',
-                variant: AppButtonVariant.neutral,
-                onPressed: _saving
-                    ? null
-                    : () => _leave(_destination(auth, accepted: false)),
-              ),
-            ],
-          );
+          return bankName == null ? _failure(auth) : _decision(auth, bankName);
         },
       ),
+    );
+  }
+
+  Widget _decision(AuthenticationStates auth, String bankName) {
+    final eligible = auth is! Authenticated ||
+        canRedeemInvite(auth.authEntity.nextStep, auth.authEntity.role);
+    final message = switch (auth) {
+      Authenticated() when !eligible =>
+        'Akun ini belum dapat menerima undangan. Gunakan akun Pengurus atau '
+            'akun Nasabah yang sudah selesai mendaftar.',
+      Authenticated() ||
+      RoleSelectionRequired() =>
+        'Lanjutkan dengan akun yang sedang Anda gunakan.',
+      _ => 'Anda akan melanjutkan pendaftaran atau masuk ke akun PILAH.',
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('Anda diundang untuk bergabung dengan'),
+        const SizedBox(height: AppSpacing.xs),
+        Semantics(
+          container: true,
+          headingLevel: 1,
+          child: Text(bankName, style: AppTextStyle.headline1),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Text(message),
+        const SizedBox(height: AppSpacing.xl),
+        if (eligible) ...[
+          if (_saveFailed) ...[
+            Semantics(
+              liveRegion: true,
+              child:
+                  const Text('Persetujuan belum tersimpan. Silakan coba lagi.'),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          AppButton(
+            label: 'Terima undangan',
+            isLoading: _saving,
+            onPressed: _saving ? null : () => _continue(auth, bankName),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        AppButton(
+          label: eligible ? 'Tolak undangan' : 'Kembali',
+          variant: AppButtonVariant.neutral,
+          onPressed: _saving
+              ? null
+              : () => _leave(_destination(auth, accepted: false)),
+        ),
+      ],
     );
   }
 }
