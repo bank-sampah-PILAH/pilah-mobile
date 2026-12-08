@@ -381,15 +381,35 @@ void main() {
           isTrue);
     });
 
-    testWidgets(
-        'a browser hash-path invite banks its token and goes through the gate',
+    testWidgets('a warm browser invite waits for an explicit decision',
         (tester) async {
+      stubDashboard();
+      api.on('POST', '/api/v1/invites/preview',
+          json: {'bank_sampah_nama': 'Bank Cempaka'});
+      api.on('POST', '/api/v1/invites/accept',
+          json: {'next_step': 'dashboard', 'nama': 'Bank Cempaka'});
       final router = await boot(tester);
 
-      await visit(tester, router, '/invite/web-token-9');
+      await visit(tester, router, '/invite/web-token-9?bank=Nama Palsu');
 
-      expect(shell.invites.token, isNull,
-          reason: 'the gate spends the token on its first attempt');
+      expect(find.text('Bank Cempaka'), findsOneWidget);
+      expect(find.text('Nama Palsu'), findsNothing);
+      expect(find.text('Lanjutkan dengan akun yang sedang Anda gunakan.'),
+          findsOneWidget);
+      expect(shell.invites.hasToken, isFalse);
+      expect(
+          api.requests
+              .where((r) => r.path.contains('/invites/'))
+              .map((r) => r.path),
+          ['/api/v1/invites/preview']);
+      expect(api.requests.last.json, {'token': 'web-token-9'});
+
+      await tester.tap(find.text('Terima undangan'));
+      await tester.pumpAndSettle();
+
+      expect(api.requests.where((r) => r.path.endsWith('/invites/accept')),
+          hasLength(1));
+      expect(shell.invites.hasToken, isFalse);
       expect(find.byType(DashboardPage), findsOneWidget);
     });
   });
