@@ -615,7 +615,7 @@ void main() {
       expect(find.text('Daftar Akun'), findsOneWidget);
       expect(find.text('Bank Cempaka'), findsOneWidget);
       expect(find.text('Masuk dengan Google'), findsOneWidget);
-      expect(find.text('Masuk dengan Email'), findsNothing);
+      expect(find.text('Masuk dengan Email'), findsOneWidget);
       expect(shell.invites.token, 'abc');
 
       shell.signedInAs(AuthenticationLoading());
@@ -649,6 +649,54 @@ void main() {
       expect(find.textContaining('Bank Cempaka'), findsOneWidget);
       expect(find.text('Simpan & Masuk Dashboard'), findsOneWidget);
       expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
+    });
+
+    testWidgets(
+        'password sign-in can retry then redeem the accepted invite once',
+        (tester) async {
+      shell.signedInAs(Unauthenticated());
+      api.on('POST', '/api/v1/invites/preview',
+          json: {'bank_sampah_nama': 'Bank Cempaka'});
+      api.on('POST', '/api/v1/invites/accept',
+          json: {'next_step': 'dashboard', 'nama': 'Bank Cempaka'});
+      api.delay('POST', '/api/v1/invites/accept', const Duration(seconds: 2));
+      final router = await boot(tester, initialLocation: '/invite/email-demo');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Terima undangan'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const ValueKey('login-email-field')),
+          ' demo@example.test ');
+      await tester.enterText(
+          find.byKey(const ValueKey('login-password-field')), 'demo-password');
+      final submit = find.byKey(const ValueKey('login-email-submit'));
+      await tester.tap(submit);
+      expect(shell.auth.lastEmail, 'demo@example.test');
+      expect(shell.auth.lastPassword, 'demo-password');
+      shell.signedInAs(AuthenticationFailure(message: 'Kata sandi salah.'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Kata sandi salah.'), findsOneWidget);
+      expect(router.routerDelegate.currentConfiguration.uri.path,
+          '/invite-registration');
+      expect(shell.invites.hasToken, isTrue);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.tap(submit);
+      expect(
+          shell.auth.calls.where((call) => call == 'postLogin'), hasLength(2));
+
+      shell.signedInAsRole('pengelola', bankStatus: 'active');
+      await tester.pump();
+      await tester.pump();
+      expect(router.routerDelegate.currentConfiguration.uri.toString(),
+          '/invite-processing');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(api.requests.where((r) => r.path.endsWith('/invites/accept')),
+          hasLength(1));
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/dashboard');
+      expect(shell.invites.hasToken, isFalse);
     });
 
     testWidgets('a fresh launch resumes an explicitly accepted invitation',
