@@ -79,10 +79,12 @@ class TestAuthenticationNotifier extends AuthenticationNotifier {
     setStateForTest(AuthenticationInitial());
   }
 
+  AuthenticationStates? restoredState;
+
   @override
   Future<void> checkSession() async {
     calls.add('checkSession');
-    final initialState = _initialState;
+    final initialState = restoredState ?? _initialState;
     setStateForTest(AuthenticationLoading());
     setStateForTest(initialState);
   }

@@ -635,14 +635,29 @@ void main() {
       expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
     });
 
-    testWidgets('a cold-start browser hash-path invite banks its token',
+    testWidgets('a cold invite restores the saved account before the choice',
         (tester) async {
-      shell.signedInAs(AuthenticationInitial());
+      shell.auth.restoredState = Authenticated(
+        authEntity: const AuthEntity(
+            name: 'Ayu Demo',
+            email: 'ayu@example.test',
+            photoUrl: '',
+            token: 'demo-session',
+            role: 'pengelola',
+            nextStep: 'dashboard'),
+      );
+      api.on('POST', '/api/v1/invites/preview',
+          json: {'bank_sampah_nama': 'Bank Cempaka'});
 
       await boot(tester, initialLocation: '/invite/cold-start-token');
       await tester.pumpAndSettle();
 
-      expect(shell.invites.token, 'cold-start-token');
+      expect(shell.auth.calls, ['checkSession']);
+      expect(find.text('Bank Cempaka'), findsOneWidget);
+      expect(find.text('Lanjutkan dengan akun yang sedang Anda gunakan.'),
+          findsOneWidget);
+      expect(shell.invites.hasToken, isFalse);
+      expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
     });
   });
 
