@@ -180,6 +180,12 @@ void main() {
     expect(labels.last, 'PILAH | Login');
   });
 
+  test('invite titles do not expose the token in browser history', () {
+    expect(browserTitleForPath('/invite/a-private-token'), 'PILAH | Undangan');
+    expect(browserTitleForPath('/invite'), 'PILAH | Undangan');
+    expect(browserTitleForPath('/invite-registration'), 'PILAH | Daftar Akun');
+  });
+
   group('web session roles', () {
     const rejectionTitle = 'Peran Tidak Didukung';
 
