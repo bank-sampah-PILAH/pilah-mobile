@@ -404,12 +404,14 @@ void main() {
               .map((r) => r.path),
           ['/api/v1/invites/preview']);
       expect(api.requests.last.json, {'token': 'web-token-9'});
+      expect(api.requests.last.headers, isNot(contains('Authorization')));
 
       await tester.tap(find.text('Terima undangan'));
       await tester.pumpAndSettle();
 
-      expect(api.requests.where((r) => r.path.endsWith('/invites/accept')),
-          hasLength(1));
+      final accept =
+          api.requests.singleWhere((r) => r.path.endsWith('/invites/accept'));
+      expect(accept.headers['Authorization'], 'Bearer token-123');
       expect(shell.invites.hasToken, isFalse);
       expect(find.byType(DashboardPage), findsOneWidget);
     });

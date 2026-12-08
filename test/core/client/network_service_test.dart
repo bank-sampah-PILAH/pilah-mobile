@@ -184,6 +184,27 @@ void main() {
     expect(logs.join('\n'), isNot(contains('do-not-log')));
   });
 
+  test('does not log invitation tokens from preview or acceptance', () async {
+    const preview = '/api/v1/invites/preview';
+    const accept = '/api/v1/invites/accept';
+    api.on('POST', preview, json: {'bank_sampah_nama': 'Bank Cempaka'});
+    api.on('POST', accept,
+        status: 400, json: {'error': 'Undangan tidak valid'});
+    final logs = <String>[];
+    void capture(LogEvent event) => logs.add(event.message.toString());
+    Logger.addLogListener(capture);
+    try {
+      await api.network.post(preview, data: {'token': 'private-invite-token'});
+      await expectLater(
+        api.network.post(accept, data: {'token': 'private-invite-token'}),
+        throwsA(isA<DioException>()),
+      );
+    } finally {
+      Logger.removeLogListener(capture);
+    }
+    expect(logs.join('\n'), isNot(contains('private-invite-token')));
+  });
+
   test('redacts device tokens from request and response logs', () async {
     final dio = Dio(BaseOptions(baseUrl: 'http://api.test'))
       ..httpClientAdapter = api
