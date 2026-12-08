@@ -26,6 +26,7 @@ import 'package:pilah_mobile/core/router/app_locations.dart';
 import 'package:pilah_mobile/core/router/app_router_config.dart';
 import 'package:pilah_mobile/features/authentication/presentation/states/authentication_states.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/forgot_password_page.dart';
+import 'package:pilah_mobile/features/authentication/domain/model/auth.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/login_page.dart';
 import 'package:pilah_mobile/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:pilah_mobile/features/harga/domain/entities/harga_entity.dart';
@@ -582,24 +583,56 @@ void main() {
       expect(find.byType(LoginPage), findsOneWidget);
     });
 
-    testWidgets('an invite token with no session is left banked',
+    testWidgets('accepting a native link keeps the bank through signup',
         (tester) async {
       shell.signedInAs(Unauthenticated());
+      api.on('POST', '/api/v1/invites/preview',
+          json: {'bank_sampah_nama': 'Bank Cempaka'});
       final router = await boot(tester);
-
       await visit(tester, router, '/invite?token=abc');
 
+      expect(shell.invites.token, isNull);
+      expect(find.text('Bank Cempaka'), findsOneWidget);
+      expect(
+          find.text(
+              'Anda akan melanjutkan pendaftaran atau masuk dengan Google.'),
+          findsOneWidget);
+      await tester.tap(find.text('Terima undangan'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Daftar Akun'), findsOneWidget);
+      expect(find.text('Bank Cempaka'), findsOneWidget);
+      expect(find.text('Masuk dengan Google'), findsOneWidget);
+      expect(find.text('Masuk dengan Email'), findsNothing);
       expect(shell.invites.token, 'abc');
-    });
 
-    testWidgets('a browser hash-path invite token with no session is banked',
-        (tester) async {
-      shell.signedInAs(Unauthenticated());
-      final router = await boot(tester);
+      shell.signedInAs(GoogleRegistrationPending(
+        registration: GoogleRegistrationRequired(
+          registrationToken: 'registration-token',
+          expiresIn: 600,
+          name: 'Ayu Demo',
+          email: 'ayu@example.test',
+          photoUrl: '',
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Daftar Akun'), findsOneWidget);
+      expect(find.textContaining('Bank Cempaka'), findsOneWidget);
+      expect(find.text('Nasabah'), findsNothing);
+      for (final checkbox in find.byType(Checkbox).evaluate().toList()) {
+        await tester
+            .tap(find.byElementPredicate((element) => element == checkbox));
+        await tester.pump();
+      }
+      await tester.tap(find.text('Lanjutkan'));
+      expect(shell.auth.lastRole, GoogleRegistrationRole.pengelola);
 
-      await visit(tester, router, '/invite/web-token-abc');
-
-      expect(shell.invites.token, 'web-token-abc');
+      shell.signedInAsRole('pengelola', step: 'complete_profile');
+      await tester.pumpAndSettle();
+      expect(find.byType(CompleteProfileScreen), findsOneWidget);
+      expect(find.textContaining('Bank Cempaka'), findsOneWidget);
+      expect(find.text('Simpan & Masuk Dashboard'), findsOneWidget);
+      expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
     });
 
     testWidgets('a cold-start browser hash-path invite banks its token',
