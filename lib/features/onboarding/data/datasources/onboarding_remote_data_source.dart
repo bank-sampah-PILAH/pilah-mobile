@@ -8,6 +8,7 @@ abstract class OnboardingRemoteDataSource {
   Future<OnboardingResult> completeProfile(CompleteProfileRequest request);
   Future<OnboardingResult> registerBankSampah(
       RegisterBankSampahRequest request);
+  Future<String> previewInvite(String token);
   Future<OnboardingResult> acceptInvite(String token);
   Future<List<BankSampahDirectoryEntity>> listBankSampahDirectory();
   Future<OnboardingResult> registerNasabah(RegisterNasabahRequest request);
@@ -57,6 +58,19 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
     );
     final json = response.data as Map<String, dynamic>;
     return OnboardingResult(nextStep: json['next_step']?.toString());
+  }
+
+  @override
+  Future<String> previewInvite(String token) async {
+    final response = await networkService.post(
+      Endpoints.invitesPreview,
+      data: {'token': token},
+    );
+    if (response.data case {'bank_sampah_nama': final String name}
+        when name.trim().isNotEmpty) {
+      return name.trim();
+    }
+    throw const FormatException('Nama bank sampah tidak tersedia.');
   }
 
   @override
