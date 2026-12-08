@@ -770,6 +770,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(router.routeInformationProvider.value.uri.path, '/select-role');
       expect(shell.invites.token, 'role-token');
+      await visit(tester, router, '/complete-profile');
+      expect(router.routeInformationProvider.value.uri.path, '/select-role');
+
+      shell.signedInAsRole('pengelola', step: 'complete_profile');
+      await tester.pumpAndSettle();
+      await visit(tester, router, '/invite-processing');
+      expect(find.byType(CompleteProfileScreen), findsOneWidget);
+      expect(find.textContaining('Bank Cempaka'), findsOneWidget);
       expect(api.requests.map((r) => r.path), ['/api/v1/invites/preview']);
     });
 
