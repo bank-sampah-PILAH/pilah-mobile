@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pilah_mobile/app.dart';
@@ -33,7 +32,6 @@ void main() {
   late StubApi api;
 
   setUp(() async {
-    FlutterSecureStorage.setMockInitialValues({});
     api = StubApi();
     shell = AppShell(api);
     await shell.registerDi();

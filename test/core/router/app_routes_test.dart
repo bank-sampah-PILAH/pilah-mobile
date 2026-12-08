@@ -78,7 +78,6 @@ void main() {
   late StubApi api;
 
   setUp(() async {
-    FlutterSecureStorage.setMockInitialValues({});
     api = StubApi();
     shell = AppShell(api);
     await shell.registerDi();
