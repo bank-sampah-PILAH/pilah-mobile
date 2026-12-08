@@ -100,17 +100,17 @@ class NetworkService {
     Map<String, String>? headers,
     Map<String, dynamic>? data,
     FormData? formData,
+    bool authenticated = true,
   }) async {
-    /// If a key of [other] is already in this map, its value is overwritten.
-    headers?.addAll(headersRequest());
+    final requestHeaders = (headers ?? <String, String>{})
+      ..addAll(headersRequest());
+    if (!authenticated) requestHeaders.remove('Authorization');
 
     Response response = await dio
         .post(environment.baseUrl + path,
             queryParameters: queryParams,
             data: formData ?? json.encode(data),
-            options: options.copyWith(
-              headers: headers ?? headersRequest(),
-            ))
+            options: options.copyWith(headers: requestHeaders))
         .timeout(globalTimeout);
     return response;
   }
@@ -333,7 +333,9 @@ Object? _responseBodyForLog(RequestOptions options, Object? data) {
 }
 
 Object? _requestBodyForLog(RequestOptions options) {
-  if (options.path.contains('/auth/')) return _redactedLogValue;
+  if (options.path.contains('/auth/') || options.path.contains('/invites/')) {
+    return _redactedLogValue;
+  }
   final data = options.data;
   try {
     final body = data is String ? jsonDecode(data) : data;

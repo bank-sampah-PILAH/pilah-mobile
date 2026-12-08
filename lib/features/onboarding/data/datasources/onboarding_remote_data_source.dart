@@ -65,6 +65,7 @@ class OnboardingRemoteDataSourceImpl implements OnboardingRemoteDataSource {
     final response = await networkService.post(
       Endpoints.invitesPreview,
       data: {'token': token},
+      authenticated: false,
     );
     if (response.data case {'bank_sampah_nama': final String name}
         when name.trim().isNotEmpty) {
