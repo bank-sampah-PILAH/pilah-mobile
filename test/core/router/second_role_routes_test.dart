@@ -116,13 +116,13 @@ void main() {
     expect(find.byType(BackButton), findsOneWidget);
     expect(find.text('Keluar'), findsNothing);
 
-    // An invite link opened by the same Nasabah is redeemed, not dropped, and
-    // the profile shows the role it added.
+    // After explicitly accepting an invite, a Nasabah can redeem it and see
+    // the new role in their profile.
     di<InviteTokenStore>().save('invite-token-abc');
     auth.onRefreshUser = () => auth.setStateForTest(Authenticated(
           authEntity: nasabah.withRoles(const ['nasabah', 'pengelola']),
         ));
-    router.go('/dashboard');
+    router.go('/invite-processing');
     await pumpToast(tester);
 
     expect(api.requests.map((r) => r.path), contains('/api/v1/invites/accept'));

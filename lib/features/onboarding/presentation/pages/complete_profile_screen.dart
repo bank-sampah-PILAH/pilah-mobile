@@ -491,6 +491,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
     // Watched, not only listened to: a role changed from the role page comes
     // back to this same screen, which must then draw the new role's form.
     final roleTitle = _changeableRoleTitle(ref.watch(authenticationProvider));
+    final inviteBankName = di<InviteTokenStore>().bankName;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) => _onPopInvoked(didPop),
@@ -498,7 +499,9 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
         backgroundColor: AppColors.surface, // Light gray background
         body: OnboardingFlowLayout(
           title: 'Lengkapi Profil Anda',
-          subtitle: 'Pastikan data diri Anda sesuai untuk verifikasi akun.',
+          subtitle: inviteBankName == null
+              ? 'Pastikan data diri Anda sesuai untuk verifikasi akun.'
+              : 'Lengkapi profil untuk bergabung dengan $inviteBankName.',
           onExit: _isLoading
               ? null
               : () => confirmExitOnboarding(context,

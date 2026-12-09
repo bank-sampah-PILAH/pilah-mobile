@@ -1,5 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pilah_mobile/core/client/app_environment.dart';
 import 'package:pilah_mobile/core/client/network_exception.dart';
@@ -106,6 +107,7 @@ class AppShell {
 
   /// Registers the service-locator entries the pages resolve at build time.
   Future<void> registerDi() async {
+    FlutterSecureStorage.setMockInitialValues({});
     invites = InviteTokenStore();
     di.registerSingleton<InviteTokenStore>(invites);
     di.registerSingleton<AppEnvironment>(StubEnvironment());

@@ -54,6 +54,7 @@ import 'package:pilah_mobile/features/transaksi/presentation/pages/transaksi_bar
 import 'package:pilah_mobile/features/transaksi/presentation/widgets/setoran_side_sheet.dart';
 
 import 'package:pilah_mobile/features/onboarding/presentation/pages/complete_profile_screen.dart';
+import 'package:pilah_mobile/features/onboarding/presentation/pages/invite_decision_page.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/pages/invite_gate_page.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/pages/register_bank_sampah_screen.dart';
 import 'package:pilah_mobile/features/onboarding/presentation/pages/register_nasabah_screen.dart';
@@ -68,109 +69,82 @@ class _AuthStateListenable extends ChangeNotifier {
 
 class AppRouterConfig {
   static final _AuthStateListenable _authStateChanges = _AuthStateListenable();
+  static const _inviteFlowPaths = {
+    inviteRegistrationLocation,
+    RoleSelectionPage.route,
+    ActiveRoleSelectionPage.route,
+    completeProfileLocation,
+    inviteProcessingLocation,
+  };
 
   static Listenable get authStateRefreshListenable => _authStateChanges;
 
   static void notifyAuthStateChanged() =>
       _authStateChanges.notifyAuthStateChanged();
 
-  static void _captureInviteToken(GoRouterState state) {
-    final path = state.uri.path;
-    String? inviteToken;
-    if (path == '/invite') {
-      inviteToken = state.uri.queryParameters['token'];
-    } else if (path.startsWith('/invite/')) {
-      inviteToken = state.pathParameters['token'];
-    }
-    if (inviteToken != null) {
-      di<InviteTokenStore>().save(inviteToken);
-    }
+  static Widget _inviteDecision(BuildContext context, GoRouterState state) {
+    final token = (state.pathParameters['token'] ??
+            state.uri.queryParameters['token'] ??
+            '')
+        .trim();
+    return InviteDecisionPage(key: ValueKey(token), token: token);
   }
 
   static final GoRouter _router = GoRouter(
     refreshListenable: _authStateChanges,
     initialLocation: SplashPage.route,
     navigatorKey: rootNavigatorKey,
-    // Global redirect: bank an incoming invite token, then act on it.
-    //
-    // It runs before any route-level redirect for every incoming URI —
-    // including the very first one when a deep link cold-starts the app — so
-    // A native `/invite?token=…` or browser `/invite/:token` token is captured
-    // before anything can route the user elsewhere.
-    //
-    // Capturing and prioritising deliberately happen in the same pass. go_router
-    // 17 runs this top-level redirect *at most once per navigation*, before
-    // route-level redirects and never again on whatever it resolves to (see
-    // `RouteConfiguration.applyTopLegacyRedirect`), so there is no second pass
-    // to defer the decision to. Banking the token here and hoping a later
-    // evaluation picks it up is precisely how a warm-start invite used to be
-    // swallowed: the tap landed on `/invite`, the token was stored, the route
-    // handed off to the splash, and an already-signed-in user was put straight
-    // back on their dashboard without `POST /invites/accept` ever being called.
-    //
-    // Where to go stays with [locationForAuthStep]; this only decides *whether*
-    // the invite outranks wherever the user was headed.
     redirect: (context, state) {
       final path = state.uri.path;
-      // Registration must be able to open these without a session or redeeming an invite.
+      // The agreement pages are part of registration, not an exit from it.
       if (path == LegalInformationPage.route ||
           LegalDocument.values.any((document) => document.path == path)) {
         return null;
       }
 
+      final store = di<InviteTokenStore>();
+      if (isInviteDecisionPath(path) || path == SplashPage.route) return null;
+      final accountState = ProviderScope.containerOf(context, listen: false)
+          .read(authenticationProvider);
+      if (!_inviteFlowPaths.contains(path)) {
+        // Back, ordinary login, or a different onboarding path abandons consent.
+        store.clear();
+      } else if (accountState is AuthenticationInitial) {
+        return '${SplashPage.route}?from=${Uri.encodeComponent(path)}';
+      }
+
+      final account = switch (accountState) {
+        Authenticated(:final authEntity) ||
+        RoleSelectionRequired(:final authEntity) =>
+          authEntity,
+        _ => null,
+      };
+      if (account != null) {
+        if (store.belongsTo(account.id)) {
+          store.bindAccount(account.id);
+        } else {
+          store.clear();
+        }
+      } else if (accountState is Unauthenticated && store.isBoundToAccount) {
+        store.clear();
+      }
       final restore = sessionRestoreRedirect(
-        sessionChecked: ProviderScope.containerOf(context, listen: false)
-            .read(authenticationProvider) is! AuthenticationInitial,
+        sessionChecked: accountState is! AuthenticationInitial,
         path: path,
         query: state.uri.query,
       );
       if (restore != null) return restore;
 
       final signedOut = signedOutRedirect(
-        signedOut: ProviderScope.containerOf(context, listen: false)
-            .read(authenticationProvider) is Unauthenticated,
+        signedOut: accountState is Unauthenticated,
         path: path,
       );
-      if (signedOut != null) return signedOut;
-
-      _captureInviteToken(state);
-
-      final accountState = ProviderScope.containerOf(context, listen: false)
-          .read(authenticationProvider);
-      if (accountState is RoleSelectionRequired) {
-        return path == ActiveRoleSelectionPage.route
-            ? null
-            : ActiveRoleSelectionPage.route;
-      }
-      if (path == ActiveRoleSelectionPage.route &&
-          accountState is Authenticated) {
-        return locationForAuthStep(
-          accountState.authEntity.nextStep,
-          role: accountState.authEntity.role,
-          hasPendingInvite: di<InviteTokenStore>().hasToken,
-        );
+      if (signedOut != null) {
+        store.clear();
+        return signedOut;
       }
 
-      final store = di<InviteTokenStore>();
-      if (!store.hasToken) return _roleRedirect(context, path);
-
-      // No session yet (signed out, or a cold start still restoring one): the
-      // token keeps until there is an account to redeem it with, and `/invite`
-      // falls through to its own redirect → splash → login. The login and
-      // splash flows re-check the store once they have a user.
-      final authState = ProviderScope.containerOf(context, listen: false)
-          .read(authenticationProvider);
-      if (authState is! Authenticated) return null;
-
-      // `null` means this account can't redeem an invite at all — in which
-      // case the token is dropped here rather than left to follow the next
-      // account onto this device. See [resolvePendingInvite].
-      final target = resolvePendingInvite(
-        step: authState.authEntity.nextStep,
-        role: authState.authEntity.role,
-      );
-      if (target == null || target == path) return _roleRedirect(context, path);
-      return target;
+      return _accountRedirect(context, path, accountState);
     },
     routes: <RouteBase>[
       GoRoute(
@@ -185,8 +159,12 @@ class AppRouterConfig {
       GoRoute(
         path: SplashPage.route,
         name: SplashPage.route,
-        builder: (context, state) =>
-            SplashPage(from: state.uri.queryParameters['from']),
+        builder: (context, state) => SplashPage(
+          from: state.uri.queryParameters['from'],
+          restoreInvite:
+              _inviteFlowPaths.contains(state.uri.queryParameters['from']) ||
+                  (!kIsWeb && !state.uri.queryParameters.containsKey('from')),
+        ),
       ),
       GoRoute(
         path: LoginPage.route,
@@ -194,22 +172,25 @@ class AppRouterConfig {
         builder: (context, state) => const LoginPage(),
       ),
       GoRoute(
+        path: inviteRegistrationLocation,
+        builder: (context, state) =>
+            LoginPage(inviteBankName: di<InviteTokenStore>().bankName),
+        redirect: (context, state) =>
+            di<InviteTokenStore>().bankName == null ? LoginPage.route : null,
+      ),
+      GoRoute(
         path: ActiveRoleSelectionPage.route,
-        builder: (context, state) => const ActiveRoleSelectionPage(),
+        builder: (context, state) => ActiveRoleSelectionPage(
+            inviteBankName: di<InviteTokenStore>().bankName),
       ),
       GoRoute(
         path: RoleSelectionPage.route,
         name: RoleSelectionPage.route,
-        builder: (context, state) => const RoleSelectionPage(),
+        builder: (context, state) =>
+            RoleSelectionPage(inviteBankName: di<InviteTokenStore>().bankName),
       ),
-      // Native query links and browser hash-path links both land here only when
-      // there is no session: signed-in users are sent to redemption above.
-      // The token is already banked; these routes hand off to session restore.
-      GoRoute(path: '/invite', redirect: (context, state) => SplashPage.route),
-      GoRoute(
-        path: '/invite/:token',
-        redirect: (context, state) => SplashPage.route,
-      ),
+      GoRoute(path: '/invite', builder: _inviteDecision),
+      GoRoute(path: '/invite/:token', builder: _inviteDecision),
       GoRoute(
         path: ForgotPasswordPage.route,
         name: ForgotPasswordPage.route,
@@ -312,9 +293,7 @@ class AppRouterConfig {
         path: CompleteProfileScreen.route,
         name: CompleteProfileScreen.route,
         builder: (context, state) {
-          // Invite mode is entirely driven by a token captured from a deep
-          // link: with no token there is nothing to join with, so the screen is
-          // a plain profile-completion form.
+          // Without an accepted invitation this is a plain profile form.
           return CompleteProfileScreen(
             isInviteMode: di<InviteTokenStore>().hasToken,
           );
@@ -565,6 +544,23 @@ class AppRouterConfig {
   static String? currentPath() {
     final shown = _router.routerDelegate.currentConfiguration;
     return shown.isEmpty ? null : shown.fullPath;
+  }
+
+  static String? _accountRedirect(
+      BuildContext context, String path, AuthenticationStates state) {
+    if (state is RoleSelectionRequired &&
+        path != ActiveRoleSelectionPage.route) {
+      return ActiveRoleSelectionPage.route;
+    }
+    if (state is! Authenticated) return null;
+
+    final user = state.authEntity;
+    final target = resolvePendingInvite(step: user.nextStep, role: user.role);
+    if (path == ActiveRoleSelectionPage.route) {
+      return target ?? locationForAuthStep(user.nextStep, role: user.role);
+    }
+    if (target != null && target != path) return target;
+    return _roleRedirect(context, path);
   }
 
   static String? _roleRedirect(BuildContext context, String path) {

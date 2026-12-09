@@ -14,6 +14,7 @@ import 'package:pilah_mobile/core/router/auth_routing.dart'
 import 'package:pilah_mobile/core/router/invite_token_store.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
+import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/design/widgets/app_button.dart';
 import 'package:pilah_mobile/design/widgets/app_field_label.dart';
@@ -27,6 +28,7 @@ import 'package:pilah_mobile/features/authentication/presentation/widgets/demo_l
 import 'package:pilah_mobile/features/authentication/presentation/widgets/demo_login_profile.dart';
 import 'package:pilah_mobile/features/authentication/presentation/widgets/login_header.dart';
 import 'package:pilah_mobile/features/authentication/presentation/pages/role_selection_page.dart';
+import 'package:pilah_mobile/features/onboarding/presentation/widgets/invite_panel.dart';
 import 'active_role_selection_page.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 
@@ -34,7 +36,9 @@ class LoginPage extends ConsumerStatefulWidget {
   @visibleForTesting
   final bool? debugShowDemoLogin;
 
-  const LoginPage({super.key, this.debugShowDemoLogin});
+  final String? inviteBankName;
+
+  const LoginPage({super.key, this.debugShowDemoLogin, this.inviteBankName});
 
   static const route = '/login';
 
@@ -94,9 +98,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     ref.listen(authenticationProvider, (previous, state) {
       _handleAuthenticationState(context, state);
     });
+    final state = ref.watch(authenticationProvider);
+    final bankName = widget.inviteBankName;
+    if (bankName != null) return _buildInviteRegistration(bankName, state);
     return Scaffold(
       backgroundColor: Colors.white,
-      body: _buildLoginBody(ref.watch(authenticationProvider)),
+      body: _buildLoginBody(state),
     );
   }
 
@@ -128,6 +135,43 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         message: state.message,
       );
     }
+  }
+
+  Widget _buildInviteRegistration(String bankName, AuthenticationStates state) {
+    final isLoading = state is AuthenticationLoading;
+    return InvitePanel(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            container: true,
+            headingLevel: 1,
+            child: Text('Daftar Akun', style: AppTextStyle.headline1),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          const Text('Untuk bergabung dengan'),
+          Text(bankName, style: AppTextStyle.title1),
+          const SizedBox(height: AppSpacing.lg),
+          const Text(
+              'Daftar dengan Google, atau masuk dengan akun PILAH Anda.'),
+          const SizedBox(height: AppSpacing.xl),
+          LoginButton(isLoading: isLoading),
+          const SizedBox(height: AppSpacing.lg),
+          _EmailPasswordLoginForm(
+            isLoading: isLoading,
+            emailController: _emailController,
+            passwordController: _passwordController,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          AppButton(
+            label: 'Batalkan pendaftaran',
+            variant: AppButtonVariant.neutral,
+            onPressed: isLoading ? null : () => context.go(LoginPage.route),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildLoginBody(AuthenticationStates state) {
