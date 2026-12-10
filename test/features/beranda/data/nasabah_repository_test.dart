@@ -142,6 +142,20 @@ void main() {
     expect(identity.alamat, '');
   });
 
+  test('profile reads a null alamat as an empty string (PIL-565)', () async {
+    respond('/api/v1/nasabah/me/profil', {
+      'id': 'u',
+      'nama': 'API name',
+      'email': 'api@example.test',
+      'alamat': null,
+      'role': 'nasabah'
+    });
+
+    final identity = await repository.profile();
+
+    expect(identity.alamat, '');
+  });
+
   test('updateProfile patches only the given fields and returns the result',
       () async {
     when(

@@ -9,7 +9,6 @@ import 'package:pilah_mobile/features/analytics/presentation/providers/analytics
 import 'package:pilah_mobile/features/transaksi/analytics/setoran_analytics.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
-import 'package:pilah_mobile/core/utils/formatter/setoran_subtotal.dart';
 import 'package:pilah_mobile/core/utils/uuid_v4.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
@@ -34,9 +33,11 @@ import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
 import 'package:pilah_mobile/design/layout/picker_presentation.dart';
 import 'package:pilah_mobile/features/transaksi/domain/entities/setoran_draft.dart';
 import 'package:pilah_mobile/features/transaksi/presentation/widgets/item_setoran_problem_reporter.dart';
+import 'package:pilah_mobile/features/transaksi/presentation/widgets/setoran_konfirmasi_simpan.dart';
 import 'package:pilah_mobile/features/transaksi/domain/entities/transaksi_entity.dart';
 import 'package:pilah_mobile/features/transaksi/domain/wa_deeplink.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:pilah_mobile/features/transaksi/domain/entities/setoran_draft_item.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 
 /// Membangun header wadah formulir. [startTutorial] memulai panduan setoran,
@@ -117,12 +118,12 @@ class SetoranTutorialProgress {
 /// satu tidak saling bertabrakan dan edit berat di kartu kosong tetap lolos.
 @visibleForTesting
 bool jenisSampahSudahAda(
-    List<Map<String, dynamic>> setoranItems, int index, String? newId) {
+    List<SetoranDraftItem> setoranItems, int index, String? newId) {
   if (newId == null) return false;
   return setoranItems
       .asMap()
       .entries
-      .any((e) => e.key != index && e.value['jenis_sampah_id'] == newId);
+      .any((e) => e.key != index && e.value.jenisSampahId == newId);
 }
 
 @visibleForTesting
@@ -165,9 +166,20 @@ class SetoranFormView extends ConsumerStatefulWidget {
 
 class SetoranFormViewState extends ConsumerState<SetoranFormView> {
   NasabahEntity? selectedCustomer;
-  List<Map<String, dynamic>> setoranItems = [];
+  List<SetoranDraftItem> setoranItems = [];
   bool _hasSubmitted = false;
   bool _isSaving = false;
+
+  /// Konfirmasi simpan sedang terbuka dan jawabannya belum ada.
+  ///
+  /// [_isSaving] baru menyala sesudah jawabannya diketahui, jadi ia tidak
+  /// menjaga jendela selama lembar konfirmasi terbuka. Hari ini route modal
+  /// itu memegang fokus dan menahan penunjuk, jadi tidak ada yang bisa masuk
+  /// dua kali -- tetapi perlindungannya milik route, bukan kode ini. Dengan
+  /// flag ini penjaganya ada di tempat yang dijaga: masuk kedua kali tidak
+  /// akan bertanya dua kali, dan karena itu tidak akan mengirim dua POST
+  /// dengan dua kunci idempotency.
+  bool _deciding = false;
   bool _saved = false;
   int _nextRow = 0;
   String? _idempotencyKey;
@@ -291,8 +303,8 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
         nasabahId: selectedCustomer?.id,
         items: setoranItems
             .map((item) => SetoranItemDraft(
-                  jenisSampahId: item['jenis_sampah_id'] as String?,
-                  berat: (item['berat'] as num?)?.toDouble() ?? 0,
+                  jenisSampahId: item.jenisSampahId,
+                  berat: item.beratKg,
                 ))
             .toList(growable: false),
       );
@@ -301,13 +313,7 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
     setState(() {
       // `baris` tells the cards apart for analytics only; the card keeps it
       // when it hands back the edited item.
-      setoranItems.add({
-        'jenis': null,
-        'jenis_sampah_id': null,
-        'harga': 0,
-        'berat': 1.0,
-        'baris': _nextRow++,
-      });
+      setoranItems.add(SetoranDraftItem(analyticsRow: _nextRow++));
     });
   }
 
@@ -370,7 +376,7 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
     // Pembekuan form memakai AbsorbPointer, yang menahan penunjuk tetapi bukan
     // tombol. Enter karena itu masih dapat sampai ke sini saat permintaan
     // sedang berjalan, jadi penjaganya ada di handler, bukan hanya di tombol.
-    if (_isSaving) return;
+    if (_isSaving || _deciding) return;
 
     setState(() => _hasSubmitted = true);
     _analytics.saveTapped(itemCount: setoranItems.length);
@@ -389,6 +395,11 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
       return;
     }
 
+    // Sesudah validasi dan sebelum apa pun dikirim: menyimpan memindahkan saldo
+    // nasabah. Kunci idempotency sengaja dibuat setelah jawabannya diketahui,
+    // supaya menolak tidak meninggalkan jejak untuk percobaan berikutnya.
+    if (!await _askToSave()) return;
+
     final idempotencyKey = _idempotencyKey ?? newTransaksiIdempotencyKey();
     _idempotencyKey = idempotencyKey;
     final request = TransaksiRequest(
@@ -396,8 +407,8 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
       idempotencyKey: idempotencyKey,
       items: setoranItems
           .map((item) => ItemSetoranRequest(
-                jenisSampahId: item['jenis_sampah_id'] as String,
-                berat: (item['berat'] as num?)?.toDouble() ?? 0,
+                jenisSampahId: item.jenisSampahId!,
+                berat: item.beratKg,
               ))
           .toList(),
     );
@@ -416,11 +427,11 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
     final waNama = selectedCustomer!.name;
     final waItems = setoranItems
         .map((item) => WaSetoranItem(
-              namaSampah: (item['jenis'] as String?) ?? '',
-              berat: (item['berat'] as num?)?.toDouble() ?? 0,
+              namaSampah: item.namaSampah ?? '',
+              berat: item.beratKg,
               // Only `{daftar_item_harga}` reads this; the form already holds
               // the per-kg price it used to compute the running total.
-              hargaPerKg: (item['harga'] as num?)?.toInt() ?? 0,
+              hargaPerKg: item.hargaPerKg,
             ))
         .toList(growable: false);
 
@@ -480,6 +491,49 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
       saldo: created.saldoSetelah,
     );
 
+    await _showHasilSimpan(
+      created: created,
+      waLink: waLink,
+      waTemplate: waTemplate,
+    );
+  }
+
+  /// Menanyakan konfirmasi untuk setoran yang sudah lolos validasi, dan
+  /// mencatat jawabannya.
+  ///
+  /// Menjawab false ketika formulir sudah tidak terpasang lagi, supaya
+  /// pemanggilnya berhenti dengan satu penjaga alih-alih dua.
+  Future<bool> _askToSave() async {
+    _deciding = true;
+    try {
+      final lanjut = await showSetoranKonfirmasiSimpan(
+        context,
+        namaNasabah: selectedCustomer!.name,
+        jumlahItem: setoranItems.length,
+        totalBeratKg: _totalBeratKg,
+        subtotal: grandTotal,
+      );
+      if (!mounted) return false;
+      _analytics.saveDecided(lanjut: lanjut);
+      return lanjut;
+    } finally {
+      // Dalam finally: menolak, menutup lembarnya, dan sebuah galat sama-sama
+      // harus membuka kuncinya, kalau tidak formulirnya tidak bisa dicoba
+      // lagi sama sekali.
+      _deciding = false;
+    }
+  }
+
+  /// Panel sukses sesudah setoran tercatat: kirim draft WhatsApp, atau selesai.
+  ///
+  /// Terpisah dari [_handleSubmit] supaya langkahnya terbaca sebagai periksa,
+  /// tanya, kirim, lalu laporkan, dan supaya kedua jalan keluar panel ini
+  /// berdiri sendiri alih-alih bersarang di dalam metode yang mengirimnya.
+  Future<void> _showHasilSimpan({
+    required TransaksiCreated created,
+    required Uri waLink,
+    required String? waTemplate,
+  }) async {
     // Bottom sheet pada telepon, dialog pada peramban — wadahnya dipilih oleh
     // showAdaptiveConfirmation. Tetap tidak dapat ditutup sembarangan: memilih
     // mengirim draft WhatsApp atau tidak adalah inti langkah ini.
@@ -605,13 +659,12 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
     return _draft.problems.isEmpty ? SetoranStep.siapSimpan : SetoranStep.item;
   }
 
-  int get grandTotal {
-    return setoranItems.fold(0, (sum, item) {
-      final harga = item['harga'] as int? ?? 0;
-      final berat = item['berat'] as num? ?? 1.0;
-      return sum + setoranSubtotal(harga, berat);
-    });
-  }
+  int get grandTotal =>
+      setoranItems.fold(0, (sum, item) => sum + item.estimatedSubtotal);
+
+  /// Berat seluruh item, untuk ringkasan konfirmasi simpan.
+  double get _totalBeratKg =>
+      setoranItems.fold(0, (sum, item) => sum + item.beratKg);
 
   void _startTutorial() => ShowcaseView.get().startShowCase(_tutorialKeys);
 
@@ -870,14 +923,14 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
   }
 
   /// Tells analytics when a card first holds a jenis and a weight.
-  void _reportItemFilled(Map<String, dynamic> item) {
-    final row = item['baris'];
+  void _reportItemFilled(SetoranDraftItem item) {
+    final row = item.analyticsRow;
     if (row == null) return;
     final filled = SetoranItemDraft(
-      jenisSampahId: item['jenis_sampah_id'] as String?,
-      berat: (item['berat'] as num?)?.toDouble() ?? 0,
+      jenisSampahId: item.jenisSampahId,
+      berat: item.beratKg,
     ).isValid;
-    if (filled) _analytics.itemFilled(row as Object);
+    if (filled) _analytics.itemFilled(row);
   }
 
   Widget _buildItemCard(int index) {
@@ -887,7 +940,7 @@ class SetoranFormViewState extends ConsumerState<SetoranFormView> {
       hasError: _flaggedItemIndexes.contains(index),
       errorText: _problems.messageFor(index),
       onChanged: (updatedItem) {
-        final newId = updatedItem['jenis_sampah_id'] as String?;
+        final newId = updatedItem.jenisSampahId;
         if (jenisSampahSudahAda(setoranItems, index, newId)) {
           AppNotification.showWarning(
             context,

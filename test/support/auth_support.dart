@@ -79,10 +79,12 @@ class TestAuthenticationNotifier extends AuthenticationNotifier {
     setStateForTest(AuthenticationInitial());
   }
 
+  AuthenticationStates? restoredState;
+
   @override
   Future<void> checkSession() async {
     calls.add('checkSession');
-    final initialState = _initialState;
+    final initialState = restoredState ?? _initialState;
     setStateForTest(AuthenticationLoading());
     setStateForTest(initialState);
   }
@@ -120,6 +122,9 @@ class TestAuthenticationNotifier extends AuthenticationNotifier {
 class _NoopAuthenticationUseCases implements AuthenticationUseCases {
   @override
   Future<bool> hasSession() async => false;
+
+  @override
+  Future<bool> isActiveRoleConfirmed() async => false;
 
   @override
   Future<Either<NetworkException, AuthEntity>> getMe() async =>
@@ -196,6 +201,9 @@ class _NoopAuthRepository implements AuthRepository {
 
   @override
   Future<bool> hasSession() async => false;
+
+  @override
+  Future<bool> isActiveRoleConfirmed() async => false;
 }
 
 AuthEntity testAuth({

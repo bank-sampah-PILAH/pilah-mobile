@@ -90,15 +90,14 @@ void main() {
     expect(refused.properties['tugas'], 'tambah_nasabah');
     // tanggal_lahir dropped out of this list with PIL-478: an empty birth
     // date is no longer a reason the form refuses to submit, so it can no
-    // longer be a field the refusal names.
+    // longer be a field the refusal names. alamat left it with PIL-565.
     expect(refused.properties['bidang'], [
       'nama',
       'jenis_kelamin',
       'email',
       'no_hp',
-      'alamat',
     ]);
-    expect(refused.properties['jumlah_masalah'], 5);
+    expect(refused.properties['jumlah_masalah'], 4);
 
     await fill(tester);
     await save(tester);
@@ -248,6 +247,40 @@ void main() {
           .expand((e) => e.properties.values.map((v) => v.toString()))
           .join(' ');
       expect(rejected, isNot(contains('tanggal_lahir')));
+      await settleToasts(tester);
+    });
+  });
+
+  group('alamat is optional (PIL-565)', () {
+    Future<void> saveWithAddress(WidgetTester tester, String alamat) async {
+      api.on('POST', _path, status: 201, json: nasabahRow('9'));
+      await open(tester);
+      await fill(tester);
+      await tester.enterText(find.byType(TextFormField).at(5), alamat);
+      await save(tester);
+    }
+
+    for (final alamat in ['', '   ']) {
+      testWidgets('a nasabah is created with the address "$alamat"',
+          (tester) async {
+        await saveWithAddress(tester, alamat);
+
+        final post = api.requests.firstWhere((r) => r.method == 'POST');
+        expect(post.json, containsPair('alamat', ''));
+        expect(find.text('Nasabah baru berhasil ditambahkan.'), findsOneWidget);
+        await settleToasts(tester);
+      });
+    }
+
+    testWidgets('an address that is too short is still refused and named',
+        (tester) async {
+      await saveWithAddress(tester, 'Jl. Mawar');
+
+      expect(find.text('Alamat minimal 10 karakter.'), findsOneWidget);
+      expect(api.requests.where((r) => r.method == 'POST'), isEmpty);
+      final refused =
+          analytics.events.singleWhere((e) => e.name == 'validasi_gagal');
+      expect(refused.properties['bidang'], ['alamat']);
       await settleToasts(tester);
     });
   });

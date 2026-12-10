@@ -44,4 +44,9 @@ abstract class AuthRepository {
 
   /// Whether a bearer token is currently persisted on the device.
   Future<bool> hasSession();
+
+  /// Whether the stored session's active role is one the user chose, rather
+  /// than the primary role a login defaults to. A restored session with this
+  /// set is not asked to pick again. See [SessionTokens.roleConfirmed].
+  Future<bool> isActiveRoleConfirmed();
 }

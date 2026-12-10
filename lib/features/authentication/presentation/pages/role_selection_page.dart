@@ -22,7 +22,9 @@ import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
 import 'package:pilah_mobile/services/di.dart';
 
 class RoleSelectionPage extends ConsumerStatefulWidget {
-  const RoleSelectionPage({super.key});
+  const RoleSelectionPage({super.key, this.inviteBankName});
+
+  final String? inviteBankName;
 
   static const route = '/choose-role';
 
@@ -77,6 +79,9 @@ class _RoleSelectionPageState extends ConsumerState<RoleSelectionPage> {
     super.initState();
     final state = ref.read(authenticationProvider);
     _registration = _registrationFrom(state);
+    if (_registration != null && widget.inviteBankName != null) {
+      _selectedRole = GoogleRegistrationRole.pengelola;
+    }
     if (_registration == null &&
         state is Authenticated &&
         state.authEntity.nextStep == 'complete_profile') {
@@ -174,36 +179,38 @@ class _RoleSelectionPageState extends ConsumerState<RoleSelectionPage> {
       _listen(context, state);
     });
     final state = ref.watch(authenticationProvider);
-    final registration = _registration;
-    final account = _account;
-    if (registration == null && account == null) {
+    if (_registration == null && _account == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) context.go(LoginPage.route);
       });
       return const Scaffold(body: SizedBox.shrink());
     }
+    return _buildRegistrationForm(state);
+  }
 
+  Widget _buildRegistrationForm(AuthenticationStates state) {
+    final registration = _registration;
+    final account = _account;
     final isLoading = state is GoogleRegistrationSubmitting || _isChangingRole;
     final isBusy = isLoading || _isChangingAccount;
-    final roleOptions = _roleOptions
-        .where((option) => isRoleSupportedOnPlatform(
-              option.value.wireValue,
-              isWeb: kIsWeb,
-            ))
-        .toList();
+    final bankName = widget.inviteBankName;
+    final roleOptions = _roleOptions.where((option) {
+      return bankName == null
+          ? isRoleSupportedOnPlatform(option.value.wireValue, isWeb: kIsWeb)
+          : option.value == GoogleRegistrationRole.pengelola;
+    }).toList();
+    // An existing account needs the profile step's logout, not a Google switch.
+    final onExit = account == null
+        ? _changeAccount
+        : () => confirmExitOnboarding(context, title: 'Batal Lengkapi Profil?');
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: OnboardingFlowLayout(
         title: 'Daftar Akun',
-        subtitle: 'Pilih peran yang sesuai untuk melanjutkan pendaftaran.',
-        // The account already exists once a role was saved; leaving it is
-        // the profile step's logout, not a Google account switch.
-        onExit: isBusy
-            ? null
-            : account != null
-                ? () => confirmExitOnboarding(context,
-                    title: 'Batal Lengkapi Profil?')
-                : _changeAccount,
+        subtitle: bankName == null
+            ? 'Pilih peran yang sesuai untuk melanjutkan pendaftaran.'
+            : 'Daftar sebagai Pengurus untuk bergabung dengan $bankName.',
+        onExit: isBusy ? null : onExit,
         progress: const OnboardingProgress(currentStep: 0),
         actions: OnboardingActions(
             secondary: account == null ? null : _backToProfile(isBusy),
@@ -276,7 +283,8 @@ class _RoleSelectionPageState extends ConsumerState<RoleSelectionPage> {
 
   Widget _buildRoleOptions(List<_RoleOption> roleOptions, bool isBusy) {
     return LayoutBuilder(builder: (context, constraints) {
-      final paired = constraints.maxWidth >= LayoutBreakpoint.mediumMinWidth &&
+      final paired = roleOptions.length > 1 &&
+          constraints.maxWidth >= LayoutBreakpoint.mediumMinWidth &&
           MediaQuery.textScalerOf(context).scale(16) <= 24;
       Widget roleCard(_RoleOption option) => _RoleCard(
             option: option,

@@ -55,6 +55,11 @@ List<Map<Object?, Object?>> _registered() {
       : (all as List<Object?>).map((e) => e as Map<Object?, Object?>).toList();
 }
 
+/// Whether the library holds back what it captures by itself, such as the
+/// screen recording and the heatmaps.
+bool _libraryOptedOut() =>
+    globalContext.getProperty<JSAny?>('__optedOut'.toJS).dartify() == true;
+
 PosthogWebClient _client({String? environment, String appVersion = ''}) =>
     PosthogWebClient(
       apiKey: 'phc_test_key',
@@ -77,6 +82,7 @@ void main() {
       ..delete('__initCalls'.toJS)
       ..delete('__initArgs'.toJS)
       ..delete('__optInOptions'.toJS)
+      ..delete('__optedOut'.toJS)
       ..delete('__toolbarState'.toJS)
       ..delete(toolbarLaunchStateKey.toJS)
       ..delete('__emptyLibraryLoaded'.toJS);
@@ -240,6 +246,25 @@ void main() {
     client.reset();
 
     expect(_libraryCalls(), contains('reset'));
+  });
+
+  test('forgetting the user after a stop leaves capturing off', () async {
+    final client = _client();
+    await client.start();
+    await client.stop();
+
+    client.reset();
+
+    expect(_libraryOptedOut(), isTrue);
+  });
+
+  test('forgetting the user while recording leaves capturing on', () async {
+    final client = _client();
+    await client.start();
+
+    client.reset();
+
+    expect(_libraryOptedOut(), isFalse);
   });
 
   test('identify does nothing after stop', () async {

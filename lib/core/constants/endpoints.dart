@@ -13,6 +13,7 @@ class Endpoints {
   static const String onboardingDiscardRegistration =
       "/api/v1/onboarding/discard-registration";
   static const String onboardingBankSampah = "/api/v1/onboarding/bank-sampah";
+  static const String invitesPreview = "/api/v1/invites/preview";
   static const String invitesAccept = "/api/v1/invites/accept";
   static const String onboardingNasabah = "/api/v1/onboarding/nasabah";
   static const String bankSampahDirectory = "/api/v1/bank-sampah";

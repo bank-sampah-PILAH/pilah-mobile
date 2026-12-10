@@ -136,6 +136,18 @@ void main() {
 
   /// Opens the panel from [openHost]'s page and fills in one nasabah and one
   /// item, skipping the first-time tutorial.
+  /// Answers the confirmation a valid form raises before anything is sent
+  /// (PIL-566). The POST only begins once this returns.
+  Future<void> confirmSave(WidgetTester tester) async {
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ya, Simpan'));
+    // Several frames rather than one jump: the confirmation's route needs a
+    // frame after its exit animation ends before it leaves the tree.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+
   Future<void> fillSetoran(WidgetTester tester) async {
     await tester.tap(find.text('Tambah Transaksi'));
     await tester.pumpAndSettle();
@@ -274,7 +286,7 @@ void main() {
 
     api.latency = const Duration(seconds: 1);
     await tester.tap(find.text('Simpan Transaksi'));
-    await tester.pump();
+    await confirmSave(tester);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump(const Duration(milliseconds: 100));
@@ -306,6 +318,7 @@ void main() {
     expect(form.hasUnsavedInput, isTrue, reason: 'filled in, not yet saved');
 
     await tester.tap(find.text('Simpan Transaksi'));
+    await confirmSave(tester);
     await tester.pumpAndSettle();
 
     expect(find.text('Kirim WhatsApp'), findsOneWidget,
@@ -367,6 +380,7 @@ void main() {
     await openHost(tester, const Size(1440, 900));
     await fillSetoran(tester);
     await tester.tap(find.text('Simpan Transaksi'));
+    await confirmSave(tester);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Selesai'));

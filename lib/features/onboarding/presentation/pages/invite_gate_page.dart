@@ -32,10 +32,8 @@ import 'package:pilah_mobile/services/di.dart';
 ///  4. The link or the call itself failed → the user's normal destination, with
 ///     the backend's own wording.
 ///
-/// Which branch applies is decided by the `POST /invites/accept` response, the
-/// only authority available: there is no invite-preview endpoint, so the app
-/// cannot compare the invite's target bank against the user's own bank locally.
-/// See [classifyInviteAcceptance] for how the two response shapes are read.
+/// The preview names the inviting bank, but only `POST /invites/accept`
+/// decides eligibility and the result. See [classifyInviteAcceptance].
 class InviteGatePage extends ConsumerStatefulWidget {
   const InviteGatePage({super.key});
 

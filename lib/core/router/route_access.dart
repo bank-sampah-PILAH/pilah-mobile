@@ -28,6 +28,7 @@ const _access = <String, Set<String>>{
   '/select-role': _anyRole, // Login: activate an already assigned role.
   '/forgot_password': _anyRole,
   '/invite': _anyRole,
+  inviteRegistrationLocation: _anyRole,
   '/legal': _anyRole,
   // Onboarding and invite redemption stay open to both app roles. The step the
   // server reports decides which one a session is sent to, and the second-role

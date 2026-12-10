@@ -138,7 +138,7 @@ void main() {
       await openProfile(tester,
           authNotifier: authNotifierIn(Authenticated(authEntity: account)),
           coordinator: coordinator);
-      final action = find.widgetWithText(AppButton, 'Pindah Role ke Pengurus');
+      final action = find.widgetWithText(AppButton, 'Ganti ke Pengurus');
       expect(action, findsOneWidget);
       final identityCard =
           find.ancestor(of: action, matching: find.byType(NasabahCard));
@@ -163,7 +163,7 @@ void main() {
       expect(find.text('Role saya'), findsOneWidget);
       expect(find.text('Jadi Pengurus'), findsOneWidget);
       expect(find.text('Daftar sebagai Nasabah'), findsNothing);
-      expect(find.text('Pindah Role ke Pengurus'), findsNothing);
+      expect(find.text('Ganti ke Pengurus'), findsNothing);
     });
 
     testWidgets('customer with both roles sees Role saya but no role to add',
@@ -190,7 +190,7 @@ void main() {
       expect(find.text('Role saya'), findsOneWidget);
       expect(find.text('Jadi Pengurus'), findsNothing);
       expect(find.text('Daftar sebagai Nasabah'), findsNothing);
-      expect(find.text('Pindah Role ke Pengurus'), findsOneWidget);
+      expect(find.text('Ganti ke Pengurus'), findsOneWidget);
     });
 
     testWidgets(

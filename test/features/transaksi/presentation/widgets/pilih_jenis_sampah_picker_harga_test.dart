@@ -7,6 +7,7 @@ import 'package:pilah_mobile/features/harga/presentation/states/harga_state.dart
 import 'package:pilah_mobile/features/transaksi/presentation/widgets/item_setoran_card.dart';
 
 import '../../../../support/harga_support.dart';
+import 'package:pilah_mobile/features/transaksi/domain/entities/setoran_draft_item.dart';
 import '../../../../support/stub_api.dart';
 
 class _Catalog extends TestHargaNotifier {
@@ -53,7 +54,7 @@ Future<void> _bukaPicker(
         builder: (context, state) => Scaffold(
           body: ItemSetoranCard(
             index: 0,
-            itemData: const {'berat': 1.0},
+            itemData: const SetoranDraftItem(beratKg: 1.0),
             hargaFor: hargaFor,
             onChanged: (_) {},
             onDelete: () {},

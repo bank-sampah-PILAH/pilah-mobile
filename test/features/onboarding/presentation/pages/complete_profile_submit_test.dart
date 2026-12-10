@@ -195,21 +195,58 @@ void main() {
     await settleToasts(tester);
   });
 
-  testWidgets('a nasabah must give an address, then banks the draft',
+  testWidgets('a nasabah banks a draft with no address at all (PIL-565)',
       (tester) async {
     await open(tester, _account(role: 'nasabah'));
     await fill(tester);
 
     await submit(tester);
-    expect(find.text('Alamat wajib diisi'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextFormField).at(3), 'Jl. Melati 1');
+    expect(find.text('Alamat wajib diisi'), findsNothing);
+    expect(find.text('route:/register-nasabah'), findsOneWidget);
+    final draft = onboarding.read(onboardingProvider.notifier).profileDraft!;
+    expect(draft.toJson(), containsPair('alamat', ''));
+    expect(api.requests, isEmpty);
+    await settleToasts(tester);
+  });
+
+  testWidgets('a nasabah who deletes a saved address sends it emptied',
+      (tester) async {
+    await open(
+        tester, _account(role: 'nasabah', alamat: 'Jl. Lama Nomor 1, Depok'));
+    await fill(tester);
+    await tester.enterText(find.byType(TextFormField).at(3), '');
+
+    await submit(tester);
+
+    expect(onboarding.read(onboardingProvider.notifier).profileDraft!.toJson(),
+        containsPair('alamat', ''));
+    await settleToasts(tester);
+  });
+
+  testWidgets('a pengelola save leaves the stored address alone',
+      (tester) async {
+    api.on('PUT', _profile, json: {'next_step': 'dashboard'});
+    await open(tester,
+        _account(bankStatus: 'active', alamat: 'Jl. Lama Nomor 1, Depok'));
+    await fill(tester);
+
+    await submit(tester);
+
+    expect(api.last.json.containsKey('alamat'), isFalse);
+    await settleToasts(tester);
+  });
+
+  testWidgets('a nasabah who gives an address keeps it in the draft',
+      (tester) async {
+    await open(tester, _account(role: 'nasabah'));
+    await fill(tester, alamat: true);
+
     await submit(tester);
 
     expect(find.text('route:/register-nasabah'), findsOneWidget);
     expect(onboarding.read(onboardingProvider.notifier).profileDraft!.alamat,
-        'Jl. Melati 1');
-    expect(api.requests, isEmpty);
+        'Jl. Melati No. 1');
     await settleToasts(tester);
   });
 

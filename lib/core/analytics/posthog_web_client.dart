@@ -155,7 +155,13 @@ class PosthogWebClient implements AnalyticsClient {
   void reset() {
     // Never loaded: nothing was identified, so there is nothing to forget.
     if (!_ready) return;
+    // The library forgets an opt-out along with the user. Left like that, what
+    // it sends by itself (the recording, the heatmaps, the load times) would
+    // start again for somebody who withdrew or signed out.
+    final optedOut =
+        _posthog.callMethod<JSBoolean>('has_opted_out_capturing'.toJS).toDart;
     _posthog.callMethod('reset'.toJS);
+    if (optedOut) _posthog.callMethod('opt_out_capturing'.toJS);
   }
 
   @override

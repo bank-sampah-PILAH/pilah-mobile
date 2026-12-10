@@ -10,6 +10,7 @@ import 'package:pilah_mobile/features/transaksi/presentation/widgets/item_setora
 import 'package:pilah_mobile/features/transaksi/presentation/widgets/pilih_jenis_sampah_picker.dart';
 
 import '../../../../support/harga_support.dart';
+import 'package:pilah_mobile/features/transaksi/domain/entities/setoran_draft_item.dart';
 import '../../../../support/stub_api.dart';
 
 class _Catalog extends TestHargaNotifier {
@@ -36,12 +37,12 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      final changes = <Map<String, dynamic>>[];
+      final changes = <SetoranDraftItem>[];
       final card = ItemSetoranCard(
         index: 0,
         itemData: editing
-            ? const {'berat': 2.5, 'jenis_sampah_id': 'pet'}
-            : const {'berat': 2.5},
+            ? const SetoranDraftItem(beratKg: 2.5, jenisSampahId: 'pet')
+            : const SetoranDraftItem(beratKg: 2.5),
         hargaFor: editing ? (_) => 800 : null,
         onChanged: changes.add,
         onDelete: () {},
@@ -102,12 +103,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(picker, findsNothing);
       expect(field.hitTestable(), findsOneWidget);
-      expect(changes.single, {
-        'berat': 2.5,
-        'jenis': 'Botol PET',
-        'jenis_sampah_id': 'pet',
-        'harga': editing ? 800 : 2000,
-      });
+      expect(
+          changes.single,
+          SetoranDraftItem(
+              beratKg: 2.5,
+              namaSampah: 'Botol PET',
+              jenisSampahId: 'pet',
+              hargaPerKg: editing ? 800 : 2000));
     });
   }
 
@@ -133,7 +135,7 @@ void main() {
           home: Scaffold(
             body: ItemSetoranCard(
               index: 0,
-              itemData: const {'berat': 2.5},
+              itemData: const SetoranDraftItem(beratKg: 2.5),
               onChanged: (_) {},
               onDelete: () {},
             ),

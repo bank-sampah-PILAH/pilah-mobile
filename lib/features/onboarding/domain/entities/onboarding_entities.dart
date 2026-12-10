@@ -20,16 +20,17 @@ class CompleteProfileRequest {
   /// Local number digits (e.g. `81234567890`); the backend normalizes it.
   final String noHp;
 
-  /// Required for a nasabah account, ignored by the backend for every other
-  /// role. Empty when this account isn't nasabah.
-  final String alamat;
+  /// Optional for a nasabah since PIL-565, and sent even when empty: that is
+  /// what clears a stored address. Null when the session is not asked for one,
+  /// which leaves the key out so the server keeps what it has.
+  final String? alamat;
 
   const CompleteProfileRequest({
     required this.nama,
     required this.jenisKelamin,
     this.tanggalLahir,
     required this.noHp,
-    this.alamat = '',
+    this.alamat,
   });
 
   Map<String, dynamic> toJson() => {
@@ -38,7 +39,7 @@ class CompleteProfileRequest {
         'tanggal_lahir':
             (tanggalLahir?.trim().isEmpty ?? true) ? null : tanggalLahir,
         'no_hp': noHp,
-        if (alamat.trim().isNotEmpty) 'alamat': alamat,
+        if (alamat != null) 'alamat': alamat!.trim(),
       };
 }
 

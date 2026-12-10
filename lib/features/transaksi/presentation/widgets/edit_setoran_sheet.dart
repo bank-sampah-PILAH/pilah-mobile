@@ -6,7 +6,6 @@ import 'package:pilah_mobile/core/bases/widgets/bottom_sheet_header.dart';
 import 'package:pilah_mobile/core/utils/avatar_style.dart';
 import 'package:pilah_mobile/core/utils/formatter/currency_formatter.dart';
 import 'package:pilah_mobile/core/utils/formatter/date_time_formatter.dart';
-import 'package:pilah_mobile/core/utils/formatter/setoran_subtotal.dart';
 import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/design/constants/form_style.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
@@ -24,6 +23,7 @@ import 'package:pilah_mobile/features/transaksi/presentation/providers/riwayat_a
 import 'package:pilah_mobile/features/transaksi/presentation/providers/transaksi_provider.dart';
 import 'package:pilah_mobile/features/transaksi/presentation/widgets/item_setoran_card.dart';
 import 'package:pilah_mobile/features/transaksi/presentation/widgets/item_setoran_problem_reporter.dart';
+import 'package:pilah_mobile/features/transaksi/domain/entities/setoran_draft_item.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 
 /// Membuka form koreksi setoran [id]. Mengembalikan true bila tersimpan.
@@ -54,7 +54,7 @@ class _EditSetoranSheetState extends ConsumerState<EditSetoranSheet> {
   final _catatan = TextEditingController();
   final _alasan = TextEditingController();
   TransaksiDetailEntity? _detail;
-  List<Map<String, dynamic>> _items = [];
+  List<SetoranDraftItem> _items = [];
   // Satu kunci per kartu, supaya menghapus kartu di tengah tidak menukar
   // isi kolom berat kartu di bawahnya.
   List<UniqueKey> _keys = [];
@@ -109,12 +109,12 @@ class _EditSetoranSheetState extends ConsumerState<EditSetoranSheet> {
       _detail = detail;
       _catatan.text = detail.catatan;
       _items = detail.items
-          .map<Map<String, dynamic>>((i) => {
-                'jenis': i.jenis,
-                'jenis_sampah_id': i.jenisSampahId,
-                'harga': i.hargaPerKg,
-                'berat': i.beratKg,
-              })
+          .map((i) => SetoranDraftItem(
+                namaSampah: i.jenis,
+                jenisSampahId: i.jenisSampahId,
+                hargaPerKg: i.hargaPerKg,
+                beratKg: i.beratKg.toDouble(),
+              ))
           .toList();
       _keys = List.generate(_items.length, (_) => UniqueKey());
       _originalKeys = List.of(_keys);
@@ -123,16 +123,14 @@ class _EditSetoranSheetState extends ConsumerState<EditSetoranSheet> {
 
   List<ItemSetoranRequest> get _requestItems => _items
       .map((i) => ItemSetoranRequest(
-            jenisSampahId: i['jenis_sampah_id'] as String,
-            berat: (i['berat'] as num).toDouble(),
+            jenisSampahId: i.jenisSampahId!,
+            berat: i.beratKg,
           ))
       .toList();
 
   bool get _itemsValid =>
       _items.isNotEmpty &&
-      _items.every((i) =>
-          ((i['jenis_sampah_id'] as String?) ?? '').isNotEmpty &&
-          ((i['berat'] as num?) ?? 0) > 0);
+      _items.every((i) => (i.jenisSampahId ?? '').isNotEmpty && i.beratKg > 0);
 
   bool get _itemsChanged {
     final detail = _detail;
@@ -141,8 +139,7 @@ class _EditSetoranSheetState extends ConsumerState<EditSetoranSheet> {
     final before = {
       for (final i in detail.items) i.jenisSampahId: i.beratKg.toDouble()
     };
-    return _items.any((i) =>
-        before[i['jenis_sampah_id']] != (i['berat'] as num?)?.toDouble());
+    return _items.any((i) => before[i.jenisSampahId] != i.beratKg);
   }
 
   ItemChangeCounts get _itemChanges {
@@ -159,8 +156,8 @@ class _EditSetoranSheetState extends ConsumerState<EditSetoranSheet> {
             origin: _originalKeys.contains(_keys[row])
                 ? _originalKeys.indexOf(_keys[row])
                 : null,
-            jenisSampahId: _items[row]['jenis_sampah_id'] as String?,
-            berat: (_items[row]['berat'] as num?)?.toDouble(),
+            jenisSampahId: _items[row].jenisSampahId,
+            berat: _items[row].beratKg,
           ),
       ],
     );
@@ -176,12 +173,8 @@ class _EditSetoranSheetState extends ConsumerState<EditSetoranSheet> {
       (_itemsChanged || _catatanChanged) &&
       _alasan.text.trim().isNotEmpty;
 
-  int get _total => _items.fold<int>(
-      0,
-      (sum, i) =>
-          sum +
-          setoranSubtotal(
-              (i['harga'] as int?) ?? 0, (i['berat'] as num?) ?? 0));
+  int get _total =>
+      _items.fold<int>(0, (sum, item) => sum + item.estimatedSubtotal);
 
   Future<void> _save() async {
     setState(() {
@@ -236,8 +229,7 @@ class _EditSetoranSheetState extends ConsumerState<EditSetoranSheet> {
   ItemSetoranProblemReporter get _problems => _EditItemProblems(_items);
 
   void _addItem() => setState(() {
-        _items.add(
-            {'jenis': null, 'jenis_sampah_id': null, 'harga': 0, 'berat': 1.0});
+        _items.add(const SetoranDraftItem());
         _keys.add(UniqueKey());
         _saveError = null;
       });
@@ -287,10 +279,10 @@ class _EditSetoranSheetState extends ConsumerState<EditSetoranSheet> {
               _keys.removeAt(i);
             }),
             onChanged: (updated) {
-              final newId = updated['jenis_sampah_id'] as String?;
+              final newId = updated.jenisSampahId;
               if (newId != null &&
-                  _items.indexed.any(
-                      (e) => e.$1 != i && e.$2['jenis_sampah_id'] == newId)) {
+                  _items.indexed
+                      .any((e) => e.$1 != i && e.$2.jenisSampahId == newId)) {
                 AppNotification.showWarning(
                   context,
                   title: 'Jenis Sudah Dipilih',
@@ -532,18 +524,16 @@ class _Chip extends StatelessWidget {
 class _EditItemProblems extends ItemSetoranProblemReporter {
   const _EditItemProblems(this.items);
 
-  final List<Map<String, dynamic>> items;
+  final List<SetoranDraftItem> items;
 
   @override
   int get itemCount => items.length;
 
   @override
-  bool hasJenis(int index) =>
-      ((items[index]['jenis_sampah_id'] as String?) ?? '').isNotEmpty;
+  bool hasJenis(int index) => (items[index].jenisSampahId ?? '').isNotEmpty;
 
   @override
-  bool hasPositiveBerat(int index) =>
-      ((items[index]['berat'] as num?) ?? 0) > 0;
+  bool hasPositiveBerat(int index) => items[index].beratKg > 0;
 
   @override
   bool reportsMissingJenis(int index) => true;

@@ -110,7 +110,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
 
     _nameController.text = draft.nama;
     _phoneController.text = draft.noHp;
-    _alamatController.text = draft.alamat;
+    _alamatController.text = draft.alamat ?? '';
     _gender = draft.jenisKelamin == _genderMaleApiValue
         ? _genderMaleLabel
         : 'Perempuan';
@@ -281,7 +281,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
           _gender == _genderMaleLabel ? _genderMaleApiValue : 'perempuan',
       tanggalLahir: _selectedDob != null ? _isoDate(_selectedDob!) : null,
       noHp: _phoneController.text.trim(),
-      alamat: _isNasabah ? _alamatController.text.trim() : '',
+      alamat: _isNasabah ? _alamatController.text.trim() : null,
     );
 
     final notifier = ref.read(onboardingProvider.notifier);
@@ -491,6 +491,7 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
     // Watched, not only listened to: a role changed from the role page comes
     // back to this same screen, which must then draw the new role's form.
     final roleTitle = _changeableRoleTitle(ref.watch(authenticationProvider));
+    final inviteBankName = di<InviteTokenStore>().bankName;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) => _onPopInvoked(didPop),
@@ -498,7 +499,9 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
         backgroundColor: AppColors.surface, // Light gray background
         body: OnboardingFlowLayout(
           title: 'Lengkapi Profil Anda',
-          subtitle: 'Pastikan data diri Anda sesuai untuk verifikasi akun.',
+          subtitle: inviteBankName == null
+              ? 'Pastikan data diri Anda sesuai untuk verifikasi akun.'
+              : 'Lengkapi profil untuk bergabung dengan $inviteBankName.',
           onExit: _isLoading
               ? null
               : () => confirmExitOnboarding(context,
@@ -606,9 +609,12 @@ class _CompleteProfileScreenState extends ConsumerState<CompleteProfileScreen> {
                   requiredMessage: 'Nomor HP wajib diisi',
                 ),
 
-                // Alamat: nasabah accounts only.
+                // Alamat: nasabah accounts only, and optional for them.
                 if (_isNasabah)
-                  OnboardingAddressField(controller: _alamatController),
+                  OnboardingAddressField(
+                    controller: _alamatController,
+                    isOptional: true,
+                  ),
                 Text(
                     'Data Anda aman dan hanya digunakan untuk keperluan verifikasi bank sampah.',
                     style:

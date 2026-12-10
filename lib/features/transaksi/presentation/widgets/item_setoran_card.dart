@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
 import 'package:pilah_mobile/core/utils/formatter/weight_formatter.dart';
-import 'package:pilah_mobile/core/utils/formatter/setoran_subtotal.dart';
 import 'package:pilah_mobile/design/constants/form_style.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
@@ -13,12 +12,13 @@ import 'package:pilah_mobile/design/constants/colors.dart';
 import 'package:pilah_mobile/core/utils/formatter/currency_formatter.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 import 'package:pilah_mobile/design/layout/picker_presentation.dart';
+import 'package:pilah_mobile/features/transaksi/domain/entities/setoran_draft_item.dart';
 import 'package:pilah_mobile/features/transaksi/presentation/widgets/pilih_jenis_sampah_picker.dart';
 
 class ItemSetoranCard extends StatelessWidget {
   final int index;
-  final Map<String, dynamic> itemData;
-  final ValueChanged<Map<String, dynamic>> onChanged;
+  final SetoranDraftItem itemData;
+  final ValueChanged<SetoranDraftItem> onChanged;
   final VoidCallback onDelete;
 
   /// Harga per kg yang dipakai ketika pengelola memilih jenis. Bawaannya harga
@@ -48,11 +48,11 @@ class ItemSetoranCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selectedType = itemData['jenis'] as String?;
-    final selectedId = itemData['jenis_sampah_id'] as String?;
-    final harga = itemData['harga'] as int? ?? 0;
-    final berat = itemData['berat'] as num? ?? 1.0;
-    final subtotal = setoranSubtotal(harga, berat);
+    final selectedType = itemData.namaSampah;
+    final selectedId = itemData.jenisSampahId;
+    final harga = itemData.hargaPerKg;
+    final berat = itemData.beratKg;
+    final subtotal = itemData.estimatedSubtotal;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -109,12 +109,11 @@ class ItemSetoranCard extends StatelessWidget {
                             ),
                           );
                           if (!context.mounted || picked == null) return;
-                          onChanged({
-                            ...itemData,
-                            'jenis': picked.name,
-                            'jenis_sampah_id': picked.id,
-                            'harga': hargaFor?.call(picked) ?? picked.price,
-                          });
+                          onChanged(itemData.copyWith(
+                            namaSampah: picked.name,
+                            jenisSampahId: picked.id,
+                            hargaPerKg: hargaFor?.call(picked) ?? picked.price,
+                          ));
                         },
                         child: Row(
                           children: [
@@ -277,11 +276,8 @@ class ItemSetoranCard extends StatelessWidget {
                   decoration: appBorderlessInputDecoration(),
                   onChanged: (value) {
                     final cleanValue = value.replaceAll(',', '.');
-                    final newBerat = num.tryParse(cleanValue) ?? 0.0;
-                    onChanged({
-                      ...itemData,
-                      'berat': newBerat,
-                    });
+                    final newBerat = double.tryParse(cleanValue) ?? 0.0;
+                    onChanged(itemData.copyWith(beratKg: newBerat));
                   },
                 ),
               ),

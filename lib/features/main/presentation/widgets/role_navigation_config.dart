@@ -18,6 +18,9 @@ class RoleNavigationConfig {
     this.transactionSelected = false,
     this.profileSelected = false,
     this.limitedNasabah = false,
+    this.switchRoleTarget,
+    this.onSwitchRole,
+    this.switchingRole = false,
   });
 
   final String? role;
@@ -36,6 +39,18 @@ class RoleNavigationConfig {
   final bool transactionSelected;
   final bool profileSelected;
   final bool limitedNasabah;
+
+  /// Peran lain yang dimiliki akun ini, atau null bila tidak ada peran untuk
+  /// berpindah. Shell yang mengisinya membuat rail dan drawer menampilkan
+  /// peran aktif beserta penggantinya.
+  final String? switchRoleTarget;
+  final VoidCallback? onSwitchRole;
+
+  /// Pergantian peran sedang berjalan: kontrolnya terkunci.
+  final bool switchingRole;
+
+  /// `true` bila ada peran untuk berpindah dan shell menyediakan aksinya.
+  bool get canSwitchRole => switchRoleTarget != null && onSwitchRole != null;
 
   /// Pengurus dengan menu Transaksi membuka Aktivitas sebagai "Riwayat" dari
   /// akordeon itu, bukan sebagai destinasi tersendiri.

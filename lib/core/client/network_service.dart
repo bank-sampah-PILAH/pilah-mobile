@@ -100,17 +100,17 @@ class NetworkService {
     Map<String, String>? headers,
     Map<String, dynamic>? data,
     FormData? formData,
+    bool authenticated = true,
   }) async {
-    /// If a key of [other] is already in this map, its value is overwritten.
-    headers?.addAll(headersRequest());
+    final requestHeaders = (headers ?? <String, String>{})
+      ..addAll(headersRequest());
+    if (!authenticated) requestHeaders.remove('Authorization');
 
     Response response = await dio
         .post(environment.baseUrl + path,
             queryParameters: queryParams,
             data: formData ?? json.encode(data),
-            options: options.copyWith(
-              headers: headers ?? headersRequest(),
-            ))
+            options: options.copyWith(headers: requestHeaders))
         .timeout(globalTimeout);
     return response;
   }
@@ -290,6 +290,7 @@ ${resp.statusCode}: ${resp.requestOptions.baseUrl}${resp.requestOptions.path}'''
   return handler.next(resp);
 }, onError: (err, handler) {
   if (kDebugMode) {
+    final privateInvite = _isInviteRequest(err.requestOptions);
     Logger().e({
       'api': '''
 ${err.response?.statusCode ?? 0}: ${err.requestOptions.baseUrl}${err.requestOptions.path}''',
@@ -307,9 +308,9 @@ ${err.response?.statusCode ?? 0}: ${err.requestOptions.baseUrl}${err.requestOpti
       // logger, and handing it an arbitrary non-encodable object risks throwing
       // *inside* the error interceptor — which Dio would then re-wrap as
       // another opaque `unknown`, hiding the very cause we're trying to see.
-      'error': err.error?.toString(),
+      'error': privateInvite ? _redactedLogValue : err.error?.toString(),
       'errorType': err.error?.runtimeType.toString(),
-      'message': err.message,
+      'message': privateInvite ? _redactedLogValue : err.message,
     });
   }
   return handler.next(err);
@@ -323,9 +324,13 @@ Map<String, dynamic> _headersForLog(Map<String, dynamic> headers) => {
             : entry.value,
     };
 
+bool _isInviteRequest(RequestOptions options) =>
+    options.path.contains('/invites/');
+
 Object? _responseBodyForLog(RequestOptions options, Object? data) {
   if (options.path.contains(_deviceTokenPath) ||
-      options.path.contains('/auth/')) {
+      options.path.contains('/auth/') ||
+      _isInviteRequest(options)) {
     return _redactedLogValue;
   }
   if (options.responseType == ResponseType.bytes) return 'bytes';
@@ -333,7 +338,9 @@ Object? _responseBodyForLog(RequestOptions options, Object? data) {
 }
 
 Object? _requestBodyForLog(RequestOptions options) {
-  if (options.path.contains('/auth/')) return _redactedLogValue;
+  if (options.path.contains('/auth/') || _isInviteRequest(options)) {
+    return _redactedLogValue;
+  }
   final data = options.data;
   try {
     final body = data is String ? jsonDecode(data) : data;

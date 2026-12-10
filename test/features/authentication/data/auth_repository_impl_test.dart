@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:pilah_mobile/features/authentication/data/auth_repository_impl.dart';
 import 'package:pilah_mobile/features/authentication/data/local/auth_local_data_sources.dart';
 import 'package:pilah_mobile/features/authentication/data/remote/auth_remote_data_sources.dart';
+import 'package:pilah_mobile/features/authentication/data/remote/model/request/post_login_request.dart';
 import 'package:pilah_mobile/features/authentication/data/remote/model/request/save_token_request.dart';
 import 'package:pilah_mobile/features/authentication/domain/model/auth.dart';
 import 'package:pilah_mobile/features/authentication/data/remote/model/responses/auth_response.dart';
@@ -21,7 +22,11 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(
-      const SaveTokenRequest(accessToken: '', refreshToken: ''),
+      const SaveTokenRequest(
+          accessToken: '', refreshToken: '', roleConfirmed: false),
+    );
+    registerFallbackValue(
+      const PostLoginRequest(email: '', password: ''),
     );
   });
 
@@ -29,6 +34,10 @@ void main() {
     remote = _MockAuthRemote();
     local = _MockAuthLocal();
     repo = AuthRepositoryImpl(remote, local);
+    // `saveToken` carries the stored confirmation over rather than
+    // re-defaulting it, so it reads the flag on every call. Tests that care
+    // about the value stub it again.
+    when(() => local.readRoleConfirmed()).thenAnswer((_) async => false);
   });
 
   test('does not save a session whose active role differs from the selection',
@@ -44,6 +53,39 @@ void main() {
     final result = await repo.selectRole('nasabah');
     expect(result.isLeft(), isTrue);
     verifyNever(() => local.saveToken(any()));
+  });
+
+  /// The picker's answer is the user's own choice, so the stored session says
+  /// so and a later restore resumes in it instead of asking again. A plain
+  /// login must not claim the same, since its role is only the account default.
+  test('an answered picker is stored as a confirmed role, a login is not',
+      () async {
+    const response = AuthResponse(
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      user: UserResponse(
+          id: 'u1', role: 'nasabah', roles: ['pengelola', 'nasabah']),
+    );
+    when(() => remote.selectRole('nasabah')).thenAnswer((_) async => response);
+    when(() => local.saveToken(any())).thenAnswer((_) async {});
+    expect((await repo.selectRole('nasabah')).isRight(), isTrue);
+    final selected = verify(() => local.saveToken(captureAny())).captured.single
+        as SaveTokenRequest;
+    expect(selected.roleConfirmed, isTrue);
+
+    when(() => remote.postLogin(any())).thenAnswer((_) async => response);
+    expect(
+        (await repo.postLogin('ayu@example.test', 'secret')).isRight(), isTrue);
+    final loggedIn = verify(() => local.saveToken(captureAny())).captured.single
+        as SaveTokenRequest;
+    expect(loggedIn.roleConfirmed, isFalse);
+  });
+
+  test('isActiveRoleConfirmed reports what the keystore holds', () async {
+    when(() => local.readRoleConfirmed()).thenAnswer((_) async => true);
+    expect(await repo.isActiveRoleConfirmed(), isTrue);
+    when(() => local.readRoleConfirmed()).thenAnswer((_) async => false);
+    expect(await repo.isActiveRoleConfirmed(), isFalse);
   });
 
   test('a superseded role activation returns a displayable session error',
@@ -243,6 +285,20 @@ void main() {
           as SaveTokenRequest;
       expect(saved.accessToken, 'access-x');
       expect(saved.refreshToken, 'refresh-x');
+      // Unconfirmed in, unconfirmed out: the role is untouched by this path.
+      expect(saved.roleConfirmed, isFalse);
+    });
+
+    test('saveToken carries a stored confirmation into the new record',
+        () async {
+      when(() => local.readRoleConfirmed()).thenAnswer((_) async => true);
+      when(() => local.saveToken(any())).thenAnswer((_) async {});
+
+      await repo.saveToken('access-x', 'refresh-x');
+
+      final saved = verify(() => local.saveToken(captureAny())).captured.single
+          as SaveTokenRequest;
+      expect(saved.roleConfirmed, isTrue);
     });
 
     test('a malformed 2xx body is a failure, not a crash', () async {

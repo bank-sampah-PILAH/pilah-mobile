@@ -39,6 +39,10 @@ class PreviewAuthenticationSession
   @override
   Future<bool> hasSession() async => _hasSession;
 
+  // The preview account holds one role, so it never meets the picker.
+  @override
+  Future<bool> isActiveRoleConfirmed() async => true;
+
   @override
   Future<Either<NetworkException, AuthEntity>> getMe() async =>
       const Right(auth);

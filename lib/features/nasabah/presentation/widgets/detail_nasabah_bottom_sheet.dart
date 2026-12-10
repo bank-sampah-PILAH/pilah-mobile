@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pilah_mobile/design/constants/font_size.dart';
+import 'package:pilah_mobile/design/constants/not_filled.dart';
 import 'package:pilah_mobile/design/layout/dialog_surface.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_confirm_dialog.dart';
 import 'package:pilah_mobile/core/bases/widgets/app_notification.dart';
@@ -69,7 +70,10 @@ class _DetailNasabahBottomSheetState
     final String email = _orDash(nasabah.email);
     final String jenisKelamin = _orDash(nasabah.jenisKelamin);
     final String tanggalLahir = _orDash(nasabah.tanggalLahir);
-    final String address = _orDash(nasabah.address);
+    // Optional since PIL-565, so say it was not given rather than draw a dash.
+    // Trimmed like `NasabahAddressField.errorFor`: spaces alone are no address.
+    final String address =
+        nasabah.address.trim().isEmpty ? notFilledLabel : nasabah.address;
     final String tanggalDaftar = _orDash(nasabah.tanggalDaftar);
     // Email nasabah berakun menjadi kunci penautan ke akunnya dan tidak dapat
     // diubah pengurus (PIL-288). Tanpa penanda ini, pengurus baru tahu batas

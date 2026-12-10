@@ -35,8 +35,8 @@ abstract class AnalyticsClient {
   void register(Map<String, Object?> properties);
 
   /// Forgets who the user was, so whoever uses the device next is not tied to
-  /// them. Works even after [stop], and does nothing if analytics never
-  /// started.
+  /// them. Works even after [stop], without undoing it, and does nothing if
+  /// analytics never started.
   void reset();
 
   /// Reports that the user is now looking at [name], with optional

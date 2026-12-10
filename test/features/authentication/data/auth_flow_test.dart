@@ -239,8 +239,8 @@ void main() {
     test('a storage failure while saving tokens is reported, not thrown',
         () async {
       final local = _MockLocal();
-      registerFallbackValue(
-          const SaveTokenRequest(accessToken: '', refreshToken: ''));
+      registerFallbackValue(const SaveTokenRequest(
+          accessToken: '', refreshToken: '', roleConfirmed: false));
       when(() => local.saveToken(any())).thenThrow(Exception('keystore'));
       final repository =
           AuthRepositoryImpl(AuthRemoteDataSourceImpl(api.network), local);

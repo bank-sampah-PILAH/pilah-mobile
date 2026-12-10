@@ -89,6 +89,23 @@ void main() {
     expect(api.requests, isEmpty);
   });
 
+  testWidgets('a bank sampah still has to give its address (PIL-565)',
+      (tester) async {
+    // The Nasabah address became optional on the same field widget; this one
+    // must not follow it.
+    mockImagePicker(writeTinyPng('bank_alamat.png').path);
+    await open(tester);
+    expect(find.textContaining('(opsional)'), findsNothing);
+
+    await fillForm(tester, alamat: '   ');
+    await tester.ensureVisible(find.text('Ajukan Pendaftaran'));
+    await tester.tap(find.text('Ajukan Pendaftaran'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Alamat wajib diisi'), findsOneWidget);
+    expect(api.requests, isEmpty);
+  });
+
   testWidgets('a malformed phone number is rejected', (tester) async {
     mockImagePicker(writeTinyPng('bank_a.png').path);
     await open(tester);
