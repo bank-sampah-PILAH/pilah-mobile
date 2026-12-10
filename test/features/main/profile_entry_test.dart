@@ -15,25 +15,43 @@ import '../../support/pump_app.dart';
 void main() {
   var profileTaps = 0;
 
-  RoleNavigationConfig config() => RoleNavigationConfig(
-        role: 'pengelola',
+  RoleNavigationConfig config({
+    String role = 'pengelola',
+    String? switchTo,
+  }) =>
+      RoleNavigationConfig(
+        role: role,
         currentIndex: 0,
         profileName: 'Sari Dewi',
         profileEmail: 'sari@example.test',
         onProfile: () => profileTaps++,
         onSelected: (_) {},
+        // What a Pengurus rail carries above its menu in the shell. Without
+        // them the rail is shorter than the real one and a short window would
+        // not overflow here at all.
+        bankSampahNama: 'Bank Sampah Melati Bersih',
+        onHome: () {},
+        onAddTransaction: role == 'pengelola' ? () {} : null,
+        switchRoleTarget: switchTo,
+        onSwitchRole: switchTo == null ? null : () {},
       );
 
   Finder revealed(Finder text) =>
       find.ancestor(of: text, matching: find.byType(RevealInReplay));
 
-  Future<void> pumpRail(WidgetTester tester, Size window) {
+  Future<void> pumpRail(
+    WidgetTester tester,
+    Size window, {
+    String role = 'pengelola',
+    String? switchTo,
+  }) {
     profileTaps = 0;
     return pumpRouted(
       tester,
       Scaffold(
         body: Row(children: [
-          RoleNavigationRail(navigation: config()),
+          RoleNavigationRail(
+              navigation: config(role: role, switchTo: switchTo)),
           const Expanded(child: SizedBox.shrink()),
         ]),
       ),
@@ -92,6 +110,54 @@ void main() {
       expect(revealed(find.text('Profil saya')), findsOneWidget);
       expect(revealed(find.text('Sari Dewi')), findsNothing);
     });
+
+    // Tristan's review: the email moved from a line of the card to a hover
+    // tooltip, and the card's `excludeSemantics` hides that tooltip, so a
+    // screen reader lost the email the card used to show.
+    testWidgets('still tells a screen reader the email', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpRail(tester, const Size(1440, 900));
+
+      expect(
+          find.bySemanticsLabel(RegExp('sari@example\\.test')), findsOneWidget);
+      handle.dispose();
+    });
+
+    // Gabriel's measurement: NavigationRail does not scroll, so on a
+    // dual-role Pengurus at 820 x 680 the caption under the avatar pushed the
+    // rail's foot 1 px past the window (21 px at 660). Below the rail's
+    // caption height the caption goes, as the role card's "Peran aktif" line
+    // does; the tooltip still names the card.
+    testWidgets('drops the narrow-rail caption on a short window',
+        (tester) async {
+      await pumpRail(tester, const Size(820, 680), switchTo: 'nasabah');
+
+      final card = find.byKey(RoleNavigationRail.profileKey);
+      expect(find.descendant(of: card, matching: find.text('Profil')),
+          findsNothing);
+      expect(find.byTooltip('Sari Dewi'), findsOneWidget);
+      await tester.tap(card);
+      expect(profileTaps, 1);
+    });
+
+    testWidgets('keeps the narrow-rail caption where it fits', (tester) async {
+      await pumpRail(tester, const Size(820, 900), switchTo: 'nasabah');
+
+      final card = find.byKey(RoleNavigationRail.profileKey);
+      expect(find.descendant(of: card, matching: find.text('Profil')),
+          findsOneWidget);
+    });
+
+    // Aldo's review: a Nasabah rail already has a "Profil" destination, so on
+    // the narrow rail the caption made two entries with the same word.
+    testWidgets('says "Profil" once on a Nasabah narrow rail', (tester) async {
+      await pumpRail(tester, const Size(820, 900), role: 'nasabah');
+
+      expect(find.text('Profil'), findsOneWidget);
+      final card = find.byKey(RoleNavigationRail.profileKey);
+      expect(find.descendant(of: card, matching: find.text('Profil')),
+          findsNothing);
+    });
   });
 
   group('the drawer profile card', () {
@@ -116,6 +182,17 @@ void main() {
 
       await tester.tap(find.text('Profil saya'));
       expect(profileTaps, 1);
+    });
+
+    testWidgets('keeps the email for a long press and a screen reader',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpDrawer(tester);
+
+      expect(find.byTooltip('sari@example.test'), findsOneWidget);
+      expect(
+          find.bySemanticsLabel(RegExp('sari@example\\.test')), findsOneWidget);
+      handle.dispose();
     });
   });
 }
