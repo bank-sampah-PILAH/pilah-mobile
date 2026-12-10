@@ -28,6 +28,14 @@ class ProfileEntryLabel extends StatelessWidget {
   static const chevron =
       Icon(Icons.chevron_right, size: 20, color: AppColors.inkSoft);
 
+  /// What a screen reader announces for the whole card.
+  ///
+  /// The card merges its children with `excludeSemantics`, which also drops
+  /// the email tooltip, so the email that used to be a visible line is named
+  /// here instead.
+  static String semanticsLabel({required String name, String email = ''}) =>
+      email.isEmpty ? 'Buka profil, $name' : 'Buka profil, $name, $email';
+
   final String name;
 
   @override

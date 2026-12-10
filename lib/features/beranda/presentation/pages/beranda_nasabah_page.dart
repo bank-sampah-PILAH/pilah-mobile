@@ -160,14 +160,20 @@ class _HomeSessionState extends ConsumerState<_HomeSession>
                           color: NasabahStyle.emeraldDark),
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  FixedText(
-                    ProfileEntryLabel.shortLabel,
-                    style: _text(11,
-                        weight: AppFontWeight.medium,
-                        color: _muted,
-                        height: 1.2),
-                  ),
+                  // App bar setinggi 56 piksel. Pada ukuran teks sistem
+                  // terbesar (2.0) avatar dan label butuh sekitar 58, jadi di
+                  // atas ambang teks besar yang dipakai halaman lain labelnya
+                  // dilepas; tooltip 'Profil' tetap menamai tombolnya.
+                  if (MediaQuery.textScalerOf(context).scale(16) <= 24) ...[
+                    const SizedBox(height: 2),
+                    FixedText(
+                      ProfileEntryLabel.shortLabel,
+                      style: _text(11,
+                          weight: AppFontWeight.medium,
+                          color: _muted,
+                          height: 1.2),
+                    ),
+                  ],
                 ],
               ),
             ),

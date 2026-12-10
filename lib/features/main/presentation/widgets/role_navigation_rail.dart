@@ -152,6 +152,13 @@ class RoleNavigationRail extends StatelessWidget {
                               name: name,
                               email: navigation.profileEmail?.trim() ?? '',
                               extended: extended,
+                              // Label "Profil" rail sempit hanya bila
+                              // menunya belum punya Profil (Nasabah punya)
+                              // dan jendelanya cukup tinggi untuk 22 piksel
+                              // tambahan di kolom yang tidak bergulir ini.
+                              showCaption: !RoleDestinations.listsProfile(
+                                      destinations) &&
+                                  context.hasRoomForProfileCaption,
                               onTap: navigation.profileSelected
                                   ? null
                                   : navigation.onProfile,
@@ -367,12 +374,14 @@ class _RailHeader extends StatelessWidget {
 
 /// Akun yang sedang masuk, menempel di dasar rail.
 ///
-/// Pada rail yang sempit hanya avatar, dengan nama sebagai tooltip.
+/// Pada rail yang sempit avatar dengan nama sebagai tooltip, dan label
+/// "Profil" di bawahnya bila [showCaption].
 class _ProfileFooter extends StatelessWidget {
   const _ProfileFooter({
     required this.name,
     required this.email,
     required this.extended,
+    required this.showCaption,
     required this.onTap,
     required this.selected,
   });
@@ -381,6 +390,7 @@ class _ProfileFooter extends StatelessWidget {
   final String name;
   final String email;
   final bool extended;
+  final bool showCaption;
   final VoidCallback? onTap;
 
   @override
@@ -429,14 +439,16 @@ class _ProfileFooter extends StatelessWidget {
                 padding: const EdgeInsets.all(4),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Tooltip(message: name, child: avatar),
-                  const SizedBox(height: AppSpacing.xs),
-                  FixedText(
-                    ProfileEntryLabel.shortLabel,
-                    style: AppTextStyle.small.copyWith(
-                      color: AppColors.inkSoft,
-                      fontWeight: AppFontWeight.medium,
+                  if (showCaption) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    FixedText(
+                      ProfileEntryLabel.shortLabel,
+                      style: AppTextStyle.small.copyWith(
+                        color: AppColors.inkSoft,
+                        fontWeight: AppFontWeight.medium,
+                      ),
                     ),
-                  ),
+                  ],
                 ]),
               ),
       ),
@@ -446,10 +458,11 @@ class _ProfileFooter extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       child: Semantics(
         button: true,
-        label: 'Buka profil, $name',
+        label: ProfileEntryLabel.semanticsLabel(name: name, email: email),
         excludeSemantics: true,
         // Email tidak lagi jadi baris kartu ("Profil saya" menggantikannya),
-        // tetapi tetap terbaca saat kursor diarahkan ke kartu.
+        // tetapi tetap terbaca saat kursor diarahkan ke kartu, dan pembaca
+        // layar mendengarnya lewat label di atas.
         child: extended && email.isNotEmpty
             ? Tooltip(message: email, child: card)
             : card,

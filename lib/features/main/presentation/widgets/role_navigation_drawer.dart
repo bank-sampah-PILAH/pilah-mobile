@@ -366,7 +366,7 @@ class _ProfileFooter extends StatelessWidget {
         key: RoleNavigationDrawer.profileKey,
         button: true,
         selected: selected,
-        label: 'Buka profil, $name',
+        label: ProfileEntryLabel.semanticsLabel(name: name, email: email),
         excludeSemantics: true,
         // Sama dengan rail: email pindah dari baris kartu ke tooltip (tekan
         // lama di ponsel).

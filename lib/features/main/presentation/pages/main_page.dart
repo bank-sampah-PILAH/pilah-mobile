@@ -29,7 +29,7 @@ import 'package:pilah_mobile/features/transaksi/presentation/providers/setoran_s
 import 'package:pilah_mobile/features/transaksi/presentation/widgets/setoran_side_sheet.dart';
 
 /// Indeks branch profil staff di `StatefulShellRoute`, di luar lima destinasi.
-const _profileBranch = 7;
+const _profileBranch = RoleDestinations.profileBranch;
 const _scheduleBranch = 4;
 const _savingsBranch = 5;
 
