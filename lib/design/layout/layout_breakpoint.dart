@@ -69,6 +69,18 @@ enum LayoutBreakpoint {
   /// jendela browser pada layar 768 dan 800 piksel.
   static const double railRoleCaptionMinHeight = 760;
 
+  /// Tinggi jendela minimum untuk label "Profil" di bawah avatar pada rail
+  /// sempit, dalam logical pixel.
+  ///
+  /// Kolom yang sama dengan [railRoleCaptionMinHeight], tetapi untuk rail
+  /// sempit, yang kartu perannya sudah berupa ikon. Diukur pada rail Pengurus
+  /// dua peran selebar 820, lengkap dengan header bank dan tombol Tambah
+  /// Transaksi: dengan label masih muat pada 690 dan terpotong 1 piksel pada
+  /// 680 (21 pada 660). Labelnya 22 piksel, jadi tanpa label rail itu muat
+  /// sampai sekitar 660. Batasnya diberi jarak 30 piksel dari 690 untuk
+  /// perbedaan font dan zoom pada peramban.
+  static const double railProfileCaptionMinHeight = 720;
+
   /// Mengklasifikasikan [width] logical pixel ke dalam satu blok.
   ///
   /// Batas dimiliki oleh blok yang lebih lebar: tepat 600 adalah [medium] dan
@@ -102,4 +114,11 @@ extension LayoutBreakpointContext on BuildContext {
   bool get hasRoomForRoleCaption =>
       MediaQuery.sizeOf(this).height >=
       LayoutBreakpoint.railRoleCaptionMinHeight;
+
+  /// Apakah jendela ini cukup tinggi untuk label "Profil" pada rail sempit.
+  ///
+  /// Lihat [LayoutBreakpoint.railProfileCaptionMinHeight].
+  bool get hasRoomForProfileCaption =>
+      MediaQuery.sizeOf(this).height >=
+      LayoutBreakpoint.railProfileCaptionMinHeight;
 }

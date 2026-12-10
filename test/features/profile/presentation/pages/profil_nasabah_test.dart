@@ -229,6 +229,38 @@ void main() {
       expect(find.text('siti@example.test'), findsOneWidget);
     });
 
+    // Usability test, 4 Dec 2026: initials in a circle did not read as a
+    // button, so the avatar now says what it opens.
+    testWidgets('avatar Beranda diberi label "Profil" di bawahnya',
+        (tester) async {
+      await openProfile(tester, route: '/dashboard');
+      final label = find.descendant(
+          of: find.byTooltip('Profil'), matching: find.text('Profil'));
+      expect(label, findsOneWidget);
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/profile');
+    });
+
+    // Gabriel's and Pascal's review: the app bar is 56 px tall, and at the
+    // largest system text size (2.0) the avatar, the gap and the scaled caption
+    // need about 58. A release build clips that silently. Above the codebase's
+    // large-text threshold the caption goes and the tooltip carries the word.
+    testWidgets('avatar Beranda tanpa label pada teks terbesar, tetap muat',
+        (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openProfile(tester, route: '/dashboard');
+
+      final entry = find.byTooltip('Profil');
+      expect(entry, findsOneWidget);
+      expect(find.descendant(of: entry, matching: find.text('Profil')),
+          findsNothing);
+      // Only Beranda is under test: the Profil page behind the tap has a
+      // large-text overflow of its own, outside this change.
+      expect(tester.takeException(), isNull);
+    });
+
     for (final user in [
       (name: 'Siti Aminah', email: 'siti@example.test'),
       (name: 'Budi Santoso', email: 'budi@example.test'),

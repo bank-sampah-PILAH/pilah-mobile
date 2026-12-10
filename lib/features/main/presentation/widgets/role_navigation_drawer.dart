@@ -7,6 +7,7 @@ import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/bank_sampah_label.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_destinations.dart';
+import 'package:pilah_mobile/design/widgets/profile_entry_label.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_navigation_config.dart';
 import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_transaction_menu.dart';
@@ -325,70 +326,52 @@ class _ProfileFooter extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(12),
-        child: Semantics(
-          key: RoleNavigationDrawer.profileKey,
-          button: true,
-          selected: selected,
-          label: 'Buka profil, $name',
-          excludeSemantics: true,
-          child: DecoratedBox(
-            key: RoleNavigationDrawer.profileCardKey,
-            decoration: BoxDecoration(
-              color: selected ? AppColors.greenLight : null,
-              border: Border.all(color: AppColors.border),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 18,
-                      backgroundColor: AppColors.greenDark,
-                      child: Text(
-                        initialsOf(name),
-                        style: AppTextStyle.extraSmall.copyWith(
-                          color: Colors.white,
-                          fontWeight: AppFontWeight.semibold,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyle.small.copyWith(
-                              fontWeight: AppFontWeight.semibold,
-                              color: AppColors.black,
-                            ),
-                          ),
-                          if (email.isNotEmpty)
-                            Text(
-                              email,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTextStyle.extraSmall
-                                  .copyWith(color: AppColors.grey100),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
+  Widget build(BuildContext context) {
+    final card = DecoratedBox(
+      key: RoleNavigationDrawer.profileCardKey,
+      decoration: BoxDecoration(
+        color: selected ? AppColors.greenLight : null,
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: AppColors.greenDark,
+                child: Text(
+                  initialsOf(name),
+                  style: AppTextStyle.extraSmall.copyWith(
+                    color: Colors.white,
+                    fontWeight: AppFontWeight.semibold,
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(child: ProfileEntryLabel(name: name)),
+              ProfileEntryLabel.chevron,
+            ],
           ),
         ),
-      );
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Semantics(
+        key: RoleNavigationDrawer.profileKey,
+        button: true,
+        selected: selected,
+        label: ProfileEntryLabel.semanticsLabel(name: name, email: email),
+        excludeSemantics: true,
+        // Sama dengan rail: email pindah dari baris kartu ke tooltip (tekan
+        // lama di ponsel).
+        child: email.isEmpty ? card : Tooltip(message: email, child: card),
+      ),
+    );
+  }
 }

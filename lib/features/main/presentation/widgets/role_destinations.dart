@@ -39,6 +39,16 @@ abstract final class RoleDestinations {
   /// akordeon Transaksi, bukan sebagai destinasi tersendiri.
   static const riwayatBranch = 3;
 
+  /// Branch Profil.
+  static const profileBranch = 7;
+
+  /// `true` bila [destinations] memuat Profil sebagai menu tersendiri.
+  ///
+  /// Nasabah punya; Pengurus tidak, dan hanya bisa mencapai Profil lewat
+  /// kartu profil di kaki rail atau drawer.
+  static bool listsProfile(List<RoleDestination> destinations) => destinations
+      .any((destination) => destination.branchIndex == profileBranch);
+
   /// Posisi Aktivitas pada [destinations], atau null bila tidak ada.
   static int? riwayatIndex(List<RoleDestination> destinations) {
     final index = destinations
