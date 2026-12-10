@@ -10,7 +10,7 @@ import 'package:pilah_mobile/design/constants/nasabah_style.dart';
 import 'package:pilah_mobile/design/constants/radius.dart';
 import 'package:pilah_mobile/design/widgets/app_tap_target.dart';
 import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
-import 'package:pilah_mobile/features/main/presentation/widgets/profile_entry_label.dart';
+import 'package:pilah_mobile/design/widgets/profile_entry_label.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_card.dart';
 import 'package:pilah_mobile/design/widgets/nasabah_page_app_bar.dart';
 import 'package:clock/clock.dart';

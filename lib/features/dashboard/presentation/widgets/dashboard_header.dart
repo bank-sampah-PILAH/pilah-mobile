@@ -11,7 +11,7 @@ import 'package:pilah_mobile/features/authentication/presentation/providers/auth
 import 'package:pilah_mobile/design/widgets/app_tap_target.dart';
 import 'package:pilah_mobile/core/privacy/replay_privacy.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
-import 'package:pilah_mobile/features/main/presentation/widgets/profile_entry_label.dart';
+import 'package:pilah_mobile/design/widgets/profile_entry_label.dart';
 import 'package:pilah_mobile/design/constants/font_weight.dart';
 
 class DashboardHeader extends ConsumerWidget {

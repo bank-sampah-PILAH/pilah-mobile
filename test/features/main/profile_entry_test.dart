@@ -146,6 +146,11 @@ void main() {
       final card = find.byKey(RoleNavigationRail.profileKey);
       expect(find.descendant(of: card, matching: find.text('Profil')),
           findsOneWidget);
+      // The narrow card is an avatar over one word, the way the menu above it
+      // reads; a chevron belongs to the wide card's row only.
+      expect(
+          find.descendant(of: card, matching: find.byIcon(Icons.chevron_right)),
+          findsNothing);
     });
 
     // Aldo's review: a Nasabah rail already has a "Profil" destination, so on

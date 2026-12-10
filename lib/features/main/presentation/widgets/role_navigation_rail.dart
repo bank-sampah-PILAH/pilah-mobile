@@ -8,7 +8,7 @@ import 'package:pilah_mobile/design/constants/text_style.dart';
 import 'package:pilah_mobile/design/constants/spacing.dart';
 import 'package:pilah_mobile/design/layout/layout_breakpoint.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_destinations.dart';
-import 'package:pilah_mobile/features/main/presentation/widgets/profile_entry_label.dart';
+import 'package:pilah_mobile/design/widgets/profile_entry_label.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_navigation_config.dart';
 import 'package:pilah_mobile/features/profile/presentation/widgets/role_switcher.dart';
 import 'package:pilah_mobile/features/main/presentation/widgets/role_transaction_menu.dart';
