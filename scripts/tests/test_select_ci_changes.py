@@ -189,6 +189,19 @@ class SelectCiChangesTest(unittest.TestCase):
             )
         )
 
+    def test_a_change_to_the_browser_coverage_script_runs_it(self):
+        # Otherwise a PR that only edits the script never runs it, and the first
+        # run is on the staging push.
+        self.assertTrue(is_web_diff(["scripts/collect_browser_coverage.sh"]))
+
+    def test_a_change_to_a_workflow_that_collects_browser_coverage_runs_it(self):
+        # Tristan's review on #324: both workflows call the collector, so a PR
+        # that edits only the workflow would otherwise skip the step it edits,
+        # and `verify` would accept the skip.
+        for workflow in (".github/workflows/ci.yml", ".github/workflows/cd-production.yml"):
+            with self.subTest(workflow=workflow):
+                self.assertTrue(is_web_diff([workflow]))
+
     def test_non_web_diff_does_not_schedule_browser_suite(self):
         self.assertFalse(
             is_web_diff(
