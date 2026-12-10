@@ -49,6 +49,16 @@ class RoleNavigationRail extends StatelessWidget {
     return position < 0 ? null : position;
   }
 
+  /// Apakah kartu profil rail sempit diberi label "Profil" di bawah avatar.
+  ///
+  /// Tidak bila menunya sudah punya Profil (Nasabah punya), dan tidak bila
+  /// jendelanya terlalu pendek untuk 22 piksel tambahan di kolom yang tidak
+  /// bergulir ini.
+  static bool _showsProfileCaption(
+          BuildContext context, List<RoleDestination> destinations) =>
+      !RoleDestinations.listsProfile(destinations) &&
+      context.hasRoomForProfileCaption;
+
   /// Label bank sampah, atau label umum bila namanya tidak diketahui.
   @override
   Widget build(BuildContext context) {
@@ -152,13 +162,8 @@ class RoleNavigationRail extends StatelessWidget {
                               name: name,
                               email: navigation.profileEmail?.trim() ?? '',
                               extended: extended,
-                              // Label "Profil" rail sempit hanya bila
-                              // menunya belum punya Profil (Nasabah punya)
-                              // dan jendelanya cukup tinggi untuk 22 piksel
-                              // tambahan di kolom yang tidak bergulir ini.
-                              showCaption: !RoleDestinations.listsProfile(
-                                      destinations) &&
-                                  context.hasRoomForProfileCaption,
+                              showCaption:
+                                  _showsProfileCaption(context, destinations),
                               onTap: navigation.profileSelected
                                   ? null
                                   : navigation.onProfile,
